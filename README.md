@@ -26,6 +26,9 @@ Using any of these gives a link error.
   `bid128_to_binary{32,64,80,128}`
 - The `bid32_*` and `bid64_*` operations, and libgcc's `__bid_*td*` functions.
 
+`COVERAGE.md` lists every function. `LIBBID_QUIRKS.md` lists the odd behaviors that are
+copied, and the known differences from libbid.
+
 ## The eight configurations
 
 libbid is built in one of eight configurations. The options keep libbid's makefile
@@ -43,6 +46,16 @@ Each build installs `bid_conf.h` and `bid_functions.h` fixed to its configuratio
 program that asks them for another one does not compile. They are Intel's headers,
 changed as little as possible, and they work in C and C++. They also declare
 functions that this library does not provide.
+
+## Use
+
+Install it, and use its headers and library in place of libbid's:
+
+    cmake --install build --prefix /where/you/like
+    cc -I/where/you/like/include program.c -L/where/you/like/lib -lbid -lm
+
+A program that uses its own copy of libbid's headers needs only the library. Build it
+in the same configuration as the program.
 
 ## Build
 

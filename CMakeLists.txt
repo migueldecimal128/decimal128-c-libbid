@@ -82,6 +82,22 @@ foreach(t ${TESTS_000})
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
 
+add_test(NAME coverage COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/coverage.py
+    ${CMAKE_NM} "${SYMBOL_PREFIX}" $<TARGET_FILE:bid> ${CMAKE_CURRENT_SOURCE_DIR}/include/bid_functions.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/COVERAGE.md)
+add_test(NAME install COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/install_check.py
+    ${CMAKE_COMMAND} ${CMAKE_CURRENT_BINARY_DIR} ${CMAKE_C_COMPILER}
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_headers.c ${CMAKE_CURRENT_BINARY_DIR}/installed)
+
+# Intel's example program for this configuration, unchanged.
+set(EXAMPLE ${CMAKE_CURRENT_BINARY_DIR}/example)
+configure_file(tests/intel/examples/main.c_${CONFIG} ${EXAMPLE}/main.c COPYONLY)
+configure_file(tests/intel/examples/decimal.h_${CONFIG} ${EXAMPLE}/decimal.h COPYONLY)
+add_executable(intel_example ${EXAMPLE}/main.c)
+target_compile_options(intel_example PRIVATE -w)
+target_link_libraries(intel_example PRIVATE bid)
+add_test(NAME intel_example COMMAND intel_example)
+
 # Intel's readtest, unchanged (tests/intel). Functions the library lacks are dummies.
 set(INTEL ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel)
 add_library(readtest_obj OBJECT tests/intel/readtest.c)
