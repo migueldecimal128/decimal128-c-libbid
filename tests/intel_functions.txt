@@ -1,3 +1,3 @@
 # The functions tested so far. Every test line for each one must pass.
-# readtest itself needs __bid128_to_string and __bid128_from_string to run any
-# decimal128 test, so nothing can be listed before those two exist.
+bid128_from_string
+bid128_to_string

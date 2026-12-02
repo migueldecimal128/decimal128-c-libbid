@@ -4,14 +4,16 @@ A drop-in replacement for the decimal128 (`bid128_*`) part of Intel's libbid
 (IntelRDFPMathLib20U4): same function names, same linker symbols, same
 `libbid.a`.
 
-**Status: early.** Only `__bid128_add` exists, and only in configuration `000`.
+**Status: early.** Only `__bid128_add`, `__bid128_to_string` and
+`__bid128_from_string` exist, and only in configuration `000`.
 The headers that programs will include are not here yet. Everything below
 describes the goal.
 
 ## What is included
 
 - The `bid128_*` functions, plus conversions between decimal128 and decimal32/64.
-- Results and status flags identical to libbid's, including libbid's bugs.
+- Results and status flags identical to libbid's, including libbid's bugs
+  (`LIBBID_QUIRKS.md`).
 - One exception: transcendental functions (`exp`, `log`, `pow`, ...) are correctly
   rounded, where libbid's sometimes are not.
 
@@ -65,5 +67,6 @@ fails there.
 
 ## License
 
-MIT (`LICENSE`). The files in `tests/intel/` are Intel's, under Intel's
+MIT (`LICENSE`). `src/bid128_from_string.c` is derived from Intel's code, and the
+files in `tests/intel/` are Intel's. Both are under Intel's
 BSD-3 license (`LICENSE.intel`).
