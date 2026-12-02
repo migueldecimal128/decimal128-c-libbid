@@ -6,8 +6,8 @@ A drop-in replacement for the decimal128 (`bid128_*`) part of Intel's libbid
 
 **Status: early.** Only `to_string`, `from_string`, `add`, `sub`, `mul`,
 `div`, `fma`, `sqrt`, the 20 comparisons, rounding
-to a whole number, conversions to and from integers, and
-the exponent functions exist, and only in configuration `000`.
+to a whole number, conversions to and from integers, the
+exponent functions, and the checks, sign and ordering functions exist, and only in configuration `000`.
 The headers that programs will include are not here yet. Everything below
 describes the goal.
 

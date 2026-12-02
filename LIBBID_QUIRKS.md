@@ -23,7 +23,7 @@ is what a reader would expect, not always a rule in the standard.
 
 ## `bid128_scalbn`, `ldexp`, `scalbln` (`bid128_scalb.c`, `bid128_ldexp.c`)
 
-No test in this repo covers these two.
+The tests are in `tests/test_misc.c`.
 
 | | What libbid does | Expected |
 |---|---|---|
