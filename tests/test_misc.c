@@ -25,12 +25,16 @@ static void check(const char *name, BID_UINT128 r, uint64_t hi, uint64_t lo, uns
 }
 
 static void scalb(const char *name, BID_UINT128 x, int n, unsigned int flagsIn, uint64_t hi, uint64_t lo, unsigned int flagsOut) {
+    BID_UINT128 r;
     unsigned int f = flagsIn;
-    check(name, __bid128_scalbn(x, n, 0, &f), hi, lo, f, flagsOut);
+    r = __bid128_scalbn(x, n, 0, &f);
+    check(name, r, hi, lo, f, flagsOut);
     f = flagsIn;
-    check(name, __bid128_ldexp(x, n, 0, &f), hi, lo, f, flagsOut);
+    r = __bid128_ldexp(x, n, 0, &f);
+    check(name, r, hi, lo, f, flagsOut);
     f = flagsIn;
-    check(name, __bid128_scalbln(x, n, 0, &f), hi, lo, f, flagsOut);
+    r = __bid128_scalbln(x, n, 0, &f);
+    check(name, r, hi, lo, f, flagsOut);
 }
 
 int main(void) {
