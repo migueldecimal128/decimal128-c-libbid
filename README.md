@@ -4,9 +4,8 @@ A drop-in replacement for the decimal128 (`bid128_*`) part of Intel's libbid
 (IntelRDFPMathLib20U4): same function names, same linker symbols, same
 `libbid.a`.
 
-**Status: in progress.** The library and its headers work in all eight
-configurations. Still missing: the DPD conversions, and everything that involves decimal32
-or decimal64. Calling a missing function gives a link error.
+**Status: every planned function is in,** in all eight configurations. Speed has not
+been measured.
 
 ## What is included
 
@@ -69,8 +68,8 @@ of a fused multiply-add with a NaN, follow libbid (`ctxNanOperand2_ctxnull` and
 ## Intel's tests
 
 `tests/intel/` holds Intel's test program and test data, unchanged.
-`tests/intel_functions.txt` lists the functions tested so far, and
-`tests/intel_planned.txt` lists all the functions to come. To run the planned tests
+`tests/intel_functions.txt` lists the functions tested, and
+`tests/intel_planned.txt` the functions planned. To run the planned tests
 on Intel's own library, add `-DINTEL_LIBBID=/path/to/libbid.a`.
 
 On ARM, Intel's own library fails the lines in `tests/intel_skip_arm64.txt`, so they
@@ -78,6 +77,6 @@ are skipped when testing it. They are not skipped for this library.
 
 ## License
 
-MIT (`LICENSE`). `src/bid128_from_string.c`, `src/bid128_strtod.c` and the headers in
+MIT (`LICENSE`). `src/bid128_formats.c`, `src/bid128_from_string.c`, `src/bid128_strtod.c` and the headers in
 `include/` are derived from Intel's, and the files in `tests/intel/` are Intel's. All are under Intel's
 BSD-3 license (`LICENSE.intel`).

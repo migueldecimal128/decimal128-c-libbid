@@ -62,6 +62,25 @@ BID_THREAD _IDEC_flags _IDEC_glbflags = BID_EXACT_STATUS;
         RETURN(T) d128bid_##name(VAL(x), VAL(y) CALL_##kind);                              \
     }
 
+// The same for functions whose names do not start with bid128_.
+#define ONE_NAMED(kind, T, name, core, X)                                                  \
+    T d128bid_##core(X CORE_##kind);                                                       \
+    RESULT(T) name(OUT(T) ARG(X, x) PARAM_##kind) {                                        \
+        RETURN(T) d128bid_##core(VAL(x) CALL_##kind);                                      \
+    }
+
+#define TWO_NAMED(kind, T, name, core, X, Y)                                               \
+    T d128bid_##core(X, Y CORE_##kind);                                                    \
+    RESULT(T) name(OUT(T) ARG(X, x), ARG(Y, y) PARAM_##kind) {                             \
+        RETURN(T) d128bid_##core(VAL(x), VAL(y) CALL_##kind);                              \
+    }
+
+#define THREE_NAMED(kind, T, name, core, X, Y, Z)                                          \
+    T d128bid_##core(X, Y, Z CORE_##kind);                                                 \
+    RESULT(T) name(OUT(T) ARG(X, x), ARG(Y, y), ARG(Z, z) PARAM_##kind) {                  \
+        RETURN(T) d128bid_##core(VAL(x), VAL(y), VAL(z) CALL_##kind);                      \
+    }
+
 #define TO_INT(T, type)                                                                    \
     ONE(F, T, to_##type##_rnint, BID_UINT128)                                              \
     ONE(F, T, to_##type##_rninta, BID_UINT128)                                             \
@@ -167,6 +186,34 @@ ONE(N, BID_UINT128, from_int32, int)
 ONE(N, BID_UINT128, from_uint32, unsigned int)
 ONE(N, BID_UINT128, from_int64, BID_SINT64)
 ONE(N, BID_UINT128, from_uint64, BID_UINT64)
+
+// Other formats, and operations that mix decimal64 (d) and decimal128 (q).
+ONE_NAMED(F, BID_UINT128, bid64_to_bid128, from_bid64, BID_UINT64)
+ONE_NAMED(F, BID_UINT128, bid32_to_bid128, from_bid32, BID_UINT32)
+ONE_NAMED(RF, BID_UINT64, bid128_to_bid64, to_bid64, BID_UINT128)
+ONE_NAMED(RF, BID_UINT32, bid128_to_bid32, to_bid32, BID_UINT128)
+ONE_NAMED(N, BID_UINT128, bid_to_dpd128, to_dpd, BID_UINT128)
+ONE_NAMED(N, BID_UINT128, bid_dpd_to_bid128, from_dpd, BID_UINT128)
+ONE_NAMED(RF, BID_UINT128, bid128d_sqrt, d_sqrt, BID_UINT64)
+TWO_NAMED(RF, BID_UINT128, bid128dd_add, dd_add, BID_UINT64, BID_UINT64)
+TWO_NAMED(RF, BID_UINT128, bid128dq_add, dq_add, BID_UINT64, BID_UINT128)
+TWO_NAMED(RF, BID_UINT128, bid128qd_add, qd_add, BID_UINT128, BID_UINT64)
+TWO_NAMED(RF, BID_UINT128, bid128dd_sub, dd_sub, BID_UINT64, BID_UINT64)
+TWO_NAMED(RF, BID_UINT128, bid128dq_sub, dq_sub, BID_UINT64, BID_UINT128)
+TWO_NAMED(RF, BID_UINT128, bid128qd_sub, qd_sub, BID_UINT128, BID_UINT64)
+TWO_NAMED(RF, BID_UINT128, bid128dd_mul, dd_mul, BID_UINT64, BID_UINT64)
+TWO_NAMED(RF, BID_UINT128, bid128dq_mul, dq_mul, BID_UINT64, BID_UINT128)
+TWO_NAMED(RF, BID_UINT128, bid128qd_mul, qd_mul, BID_UINT128, BID_UINT64)
+TWO_NAMED(RF, BID_UINT128, bid128dd_div, dd_div, BID_UINT64, BID_UINT64)
+TWO_NAMED(RF, BID_UINT128, bid128dq_div, dq_div, BID_UINT64, BID_UINT128)
+TWO_NAMED(RF, BID_UINT128, bid128qd_div, qd_div, BID_UINT128, BID_UINT64)
+THREE_NAMED(RF, BID_UINT128, bid128ddd_fma, ddd_fma, BID_UINT64, BID_UINT64, BID_UINT64)
+THREE_NAMED(RF, BID_UINT128, bid128ddq_fma, ddq_fma, BID_UINT64, BID_UINT64, BID_UINT128)
+THREE_NAMED(RF, BID_UINT128, bid128dqd_fma, dqd_fma, BID_UINT64, BID_UINT128, BID_UINT64)
+THREE_NAMED(RF, BID_UINT128, bid128dqq_fma, dqq_fma, BID_UINT64, BID_UINT128, BID_UINT128)
+THREE_NAMED(RF, BID_UINT128, bid128qdd_fma, qdd_fma, BID_UINT128, BID_UINT64, BID_UINT64)
+THREE_NAMED(RF, BID_UINT128, bid128qdq_fma, qdq_fma, BID_UINT128, BID_UINT64, BID_UINT128)
+THREE_NAMED(RF, BID_UINT128, bid128qqd_fma, qqd_fma, BID_UINT128, BID_UINT128, BID_UINT64)
 
 // Functions with a shape of their own.
 

@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Writes a dummy for every function Intel's readtest needs that the library does not
 # have. A dummy prints MISSING and stops the program.
-#   intel_stubs.py <nm> <symbol prefix> <library> <output.c> <readtest object>
+#   intel_stubs.py <nm> <symbol prefix> <output.c> <readtest object> <library>...
 import re, subprocess, sys
 
-nm, prefix, library, output, obj = sys.argv[1:]
+nm, prefix, output, obj = sys.argv[1:5]
+libraries = sys.argv[5:]
 
 def symbols(path, undefined):
     out = subprocess.run([nm, path], capture_output=True, text=True, check=True).stdout
@@ -15,7 +16,8 @@ def symbols(path, undefined):
             found.add(f[-1][len(prefix):] if f[-1].startswith(prefix) else f[-1])
     return found
 
-missing = {s for s in symbols(obj, True) - symbols(library, False)
+defined = set().union(*(symbols(library, False) for library in libraries))
+missing = {s for s in symbols(obj, True) - defined
            if re.match(r"_*(bid|binary)", s)}
 with open(output, "w") as f:
     f.write("#include <stdio.h>\n#include <stdlib.h>\n")

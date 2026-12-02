@@ -1,4 +1,4 @@
-# The functions tested so far. Every test line for each one must pass.
+# The functions tested. Every test line for each one must pass.
 bid128_abs
 bid128_add
 bid128_cbrt
@@ -89,6 +89,8 @@ bid128_signaling_not_greater
 bid128_signaling_not_less
 bid128_sqrt
 bid128_sub
+bid128_to_bid32
+bid128_to_bid64
 bid128_to_int16_ceil
 bid128_to_int16_floor
 bid128_to_int16_int
@@ -172,5 +174,29 @@ bid128_to_uint8_xrnint
 bid128_to_uint8_xrninta
 bid128_totalOrder
 bid128_totalOrderMag
+bid128d_sqrt
+bid128dd_add
+bid128dd_div
+bid128dd_mul
+bid128dd_sub
+bid128ddd_fma
+bid128ddq_fma
+bid128dq_add
+bid128dq_div
+bid128dq_mul
+bid128dq_sub
+bid128dqd_fma
+bid128dqq_fma
+bid128qd_add
+bid128qd_div
+bid128qd_mul
+bid128qd_sub
+bid128qdd_fma
+bid128qdq_fma
+bid128qqd_fma
+bid32_to_bid128
+bid64_to_bid128
+bid_dpd_to_bid128
 bid_strtod128
+bid_to_dpd128
 bid_wcstod128

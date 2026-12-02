@@ -27,7 +27,7 @@ configure_file(include/bid_functions.h ${INCLUDE}/bid_functions.h COPYONLY)
 set(ENGINE ${CMAKE_CURRENT_SOURCE_DIR}/engine)
 file(GLOB ENGINE_SOURCES CONFIGURE_DEPENDS ${ENGINE}/primitive/src/*.c ${ENGINE}/core/src/*.c)
 add_library(engine OBJECT ${ENGINE_SOURCES})
-add_library(bid STATIC src/bid128_arith.c src/bid128_compare.c src/bid128_composite.c src/bid128_exponent.c src/bid128_noncomp.c src/bid128_from_int.c src/bid128_round_integral.c src/bid128_to_int.c src/bid128_from_string.c src/bid128_strtod.c src/bid128_to_string.c src/bid128_transcendental.c
+add_library(bid STATIC src/bid128_arith.c src/bid128_compare.c src/bid128_composite.c src/bid128_exponent.c src/bid128_formats.c src/bid128_noncomp.c src/bid128_from_int.c src/bid128_round_integral.c src/bid128_to_int.c src/bid128_from_string.c src/bid128_strtod.c src/bid128_to_string.c src/bid128_transcendental.c
     src/entry.c $<TARGET_OBJECTS:engine>)
 target_compile_options(bid PRIVATE -Wall -Wextra)
 target_include_directories(bid PUBLIC $<BUILD_INTERFACE:${INCLUDE}>)
@@ -92,13 +92,17 @@ target_compile_definitions(readtest_obj PRIVATE LINUX __intptr_t_defined
 # readtest prints int8 results as char and expects negative values, which plain char
 # cannot hold on ARM Linux.
 target_compile_options(readtest_obj PRIVATE -w -O0 -fsigned-char)
+# readtest needs four functions that this library does not provide.
+add_library(intel_helpers STATIC tests/intel_helpers.c)
+target_compile_options(intel_helpers PRIVATE -w)
+target_link_libraries(intel_helpers PUBLIC bid)
 add_custom_command(OUTPUT intel_stubs.c
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel_stubs.py
-        ${CMAKE_NM} "${SYMBOL_PREFIX}" $<TARGET_FILE:bid> intel_stubs.c $<TARGET_OBJECTS:readtest_obj>
-    DEPENDS tests/intel_stubs.py bid readtest_obj $<TARGET_OBJECTS:readtest_obj>
+        ${CMAKE_NM} "${SYMBOL_PREFIX}" intel_stubs.c $<TARGET_OBJECTS:readtest_obj> $<TARGET_FILE:bid> $<TARGET_FILE:intel_helpers>
+    DEPENDS tests/intel_stubs.py bid intel_helpers readtest_obj $<TARGET_OBJECTS:readtest_obj>
     VERBATIM)
 add_executable(readtest $<TARGET_OBJECTS:readtest_obj> ${CMAKE_CURRENT_BINARY_DIR}/intel_stubs.c)
-target_link_libraries(readtest PRIVATE bid)
+target_link_libraries(readtest PRIVATE intel_helpers bid)
 add_test(NAME intel COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel_run.py
     $<TARGET_FILE:readtest> ${INTEL}/readtest.in
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel_functions.txt)

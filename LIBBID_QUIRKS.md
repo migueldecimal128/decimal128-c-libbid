@@ -52,6 +52,15 @@ The tests are in `tests/test_misc.c`.
 | Q17 | `pow` of a zero to a positive power has exponent 0 | an exponent that depends on the inputs |
 | Q18 | 1 to the power of a signaling NaN is 1, with invalid raised | NaN |
 
+## Other formats (`bid64_to_bid128.c`, `bid32_to_bid128.c`, `bid_internal.h`)
+
+The tests are in `tests/test_misc.c`.
+
+| | What libbid does | Expected |
+|---|---|---|
+| Q19 | Widening a NaN from decimal32 or decimal64 multiplies its payload by a power of ten, and narrowing one divides it, so a small payload is lost | the same payload |
+| Q20 | As Q7, when converting to decimal32 or decimal64: an inexact flag already set makes an exact tiny result underflow | no underflow |
+
 ## With global settings (`bid128_modf.c`, `bid128_noncomp.c`)
 
 The tests are in `tests/test_headers.c`.

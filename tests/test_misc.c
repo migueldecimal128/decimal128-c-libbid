@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Small things readtest does not check, including Q8, Q9 and Q15 to Q18 in LIBBID_QUIRKS.md. Also
+// Small things readtest does not check, including Q8, Q9 and Q15 to Q20 in LIBBID_QUIRKS.md. Also
 // links against Intel's libbid.a.
 #include <stdint.h>
 #include <stdio.h>
@@ -12,6 +12,9 @@ BID_UINT128 __bid128_scalbn(BID_UINT128, int, unsigned int, unsigned int *);
 BID_UINT128 __bid128_ldexp(BID_UINT128, int, unsigned int, unsigned int *);
 BID_UINT128 __bid128_scalbln(BID_UINT128, long, unsigned int, unsigned int *);
 BID_UINT128 __bid128_nan(const char *);
+BID_UINT128 __bid64_to_bid128(unsigned long long, unsigned int *);
+unsigned long long __bid128_to_bid64(BID_UINT128, unsigned int, unsigned int *);
+unsigned int __bid128_to_bid32(BID_UINT128, unsigned int, unsigned int *);
 BID_UINT128 __bid128_exp10(BID_UINT128, unsigned int, unsigned int *);
 BID_UINT128 __bid128_cbrt(BID_UINT128, unsigned int, unsigned int *);
 BID_UINT128 __bid128_log1p(BID_UINT128, unsigned int, unsigned int *);
@@ -75,6 +78,25 @@ int main(void) {
     f = 0;
     r = __bid128_pow(unit, snan, 0, &f);
     check("Q18", r, E0, 1, f, 0x01);
+
+    f = 0;
+    r = __bid64_to_bid128(0x7c00000000000007u, &f);
+    check("Q19", r, 0x7c00000000000000u, 7000000000000000000u, f, 0);
+    BID_UINT128 nan7 = {{7, 0x7c00000000000000u}};
+    r.w[1] = __bid128_to_bid64(nan7, 0, &f);
+    r.w[0] = 0;
+    check("Q19 back", r, 0x7c00000000000000u, 0, f, 0);
+    // 10E-399 is exactly 1E-398
+    BID_UINT128 tiny = {{10, (uint64_t)(6176 - 399) << 49}};
+    r.w[1] = __bid128_to_bid64(tiny, 0, &f);
+    check("exact", r, 1, 0, f, 0);
+    f = 0x20;
+    r.w[1] = __bid128_to_bid64(tiny, 0, &f);
+    check("Q20", r, 1, 0, f, 0x30);
+    BID_UINT128 tiny32 = {{10, (uint64_t)(6176 - 102) << 49}};
+    f = 0x20;
+    r.w[1] = __bid128_to_bid32(tiny32, 0, &f);
+    check("Q20 bid32", r, 1, 0, f, 0x30);
 
     check("nan(NULL)", __bid128_nan(NULL), 0x7c00000000000000u, 0, 0, 0);
     check("nan(12)", __bid128_nan("12"), 0x7c00000000000000u, 12, 0, 0);
