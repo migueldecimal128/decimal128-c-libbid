@@ -1,10 +1,14 @@
 # The functions tested so far. Every test line for each one must pass.
 bid128_abs
 bid128_add
+bid128_cbrt
 bid128_class
 bid128_copy
 bid128_copySign
 bid128_div
+bid128_exp
+bid128_exp10
+bid128_expm1
 bid128_fdim
 bid128_fma
 bid128_fmod
@@ -29,6 +33,9 @@ bid128_ldexp
 bid128_llquantexp
 bid128_llrint
 bid128_llround
+bid128_log
+bid128_log10
+bid128_log1p
 bid128_logb
 bid128_lrint
 bid128_lround
@@ -45,6 +52,7 @@ bid128_nextafter
 bid128_nextdown
 bid128_nexttoward
 bid128_nextup
+bid128_pow
 bid128_quantexp
 bid128_quantize
 bid128_quantum

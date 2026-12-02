@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Small things readtest does not check, including Q8 and Q9 in LIBBID_QUIRKS.md. Also
+// Small things readtest does not check, including Q8, Q9 and Q15 to Q18 in LIBBID_QUIRKS.md. Also
 // links against Intel's libbid.a.
 #include <stdint.h>
 #include <stdio.h>
@@ -12,6 +12,10 @@ BID_UINT128 __bid128_scalbn(BID_UINT128, int, unsigned int, unsigned int *);
 BID_UINT128 __bid128_ldexp(BID_UINT128, int, unsigned int, unsigned int *);
 BID_UINT128 __bid128_scalbln(BID_UINT128, long, unsigned int, unsigned int *);
 BID_UINT128 __bid128_nan(const char *);
+BID_UINT128 __bid128_exp10(BID_UINT128, unsigned int, unsigned int *);
+BID_UINT128 __bid128_cbrt(BID_UINT128, unsigned int, unsigned int *);
+BID_UINT128 __bid128_log1p(BID_UINT128, unsigned int, unsigned int *);
+BID_UINT128 __bid128_pow(BID_UINT128, BID_UINT128, unsigned int, unsigned int *);
 int __bid_is754(void);
 int __bid_is754R(void);
 
@@ -48,6 +52,29 @@ int main(void) {
     BID_UINT128 ten = {{10, 0}};
     scalb("exact", ten, -1, 0, 0, 1, 0);
     scalb("Q9", ten, -1, 0x20, 0, 1, 0x30);
+
+    const uint64_t E0 = 0x3040000000000000u, SIGN = 0x8000000000000000u;
+    BID_UINT128 zero = {{0, E0}}, negZero = {{0, SIGN | E0}}, zero3 = {{0, 0x3046000000000000u}};
+    BID_UINT128 unit = {{1, E0}}, two = {{2, E0}}, three = {{3, E0}}, negThree = {{3, SIGN | E0}};
+    BID_UINT128 negInf = {{0, 0xf800000000000000u}}, snan = {{9, 0x7e00000000000000u}}, r;
+    unsigned int f = 0;
+    r = __bid128_cbrt(negZero, 0, &f);
+    check("Q15", r, SIGN, 0, f, 0);
+    r = __bid128_exp10(negInf, 0, &f);
+    check("Q15", r, 0, 0, f, 0);
+    r = __bid128_log1p(zero, 1, &f);
+    check("Q16 down", r, SIGN | E0, 0, f, 0);
+    r = __bid128_log1p(zero, 0, &f);
+    check("log1p(0)", r, E0, 0, f, 0);
+    r = __bid128_pow(zero3, two, 0, &f);
+    check("Q17", r, E0, 0, f, 0);
+    r = __bid128_pow(negZero, three, 0, &f);
+    check("Q17 odd", r, SIGN | E0, 0, f, 0);
+    r = __bid128_pow(negZero, negThree, 0, &f);
+    check("pow(-0,-3)", r, 0xf800000000000000u, 0, f, 0x04);
+    f = 0;
+    r = __bid128_pow(unit, snan, 0, &f);
+    check("Q18", r, E0, 1, f, 0x01);
 
     check("nan(NULL)", __bid128_nan(NULL), 0x7c00000000000000u, 0, 0, 0);
     check("nan(12)", __bid128_nan("12"), 0x7c00000000000000u, 12, 0, 0);

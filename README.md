@@ -5,7 +5,7 @@ A drop-in replacement for the decimal128 (`bid128_*`) part of Intel's libbid
 `libbid.a`.
 
 **Status: in progress.** The library and its headers work in all eight
-configurations. Still missing: the DPD conversions, `exp`, `log`, `pow` and the like, and everything that involves decimal32
+configurations. Still missing: the DPD conversions, and everything that involves decimal32
 or decimal64. Calling a missing function gives a link error.
 
 ## What is included

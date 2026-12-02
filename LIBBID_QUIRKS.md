@@ -41,6 +41,17 @@ Both have the odd cases of `bid128_from_string` too. The tests are in
 | Q13 | With no number in the text, the end is after the leading spaces | the start of the text |
 | Q14 | A sign and a point, such as `-.`, are a zero | no number |
 
+## Math functions, for zeros, infinities and NaNs
+
+The tests are in `tests/test_misc.c`.
+
+| | What libbid does | Expected |
+|---|---|---|
+| Q15 | `cbrt` of a zero, and `exp10` of -Infinity, have the smallest exponent | exponent of the input / 3, and 0 |
+| Q16 | `log1p(+0)` is -0 when rounding down | +0 |
+| Q17 | `pow` of a zero to a positive power has exponent 0 | an exponent that depends on the inputs |
+| Q18 | 1 to the power of a signaling NaN is 1, with invalid raised | NaN |
+
 ## With global settings (`bid128_modf.c`, `bid128_noncomp.c`)
 
 The tests are in `tests/test_headers.c`.
@@ -77,3 +88,15 @@ each one is not known beyond these examples. readtest has no line for either.
   -2147483648 and invalid outside the 32-bit range. This library uses the real size
   of `long` everywhere. readtest's 64-bit lines pass here on ARM; on macOS arm64,
   2,075 of them fail in libbid. A libbid built with `-DBID_SIZE_LONG=8` should agree.
+
+## Math functions (decided 2026-12-02)
+
+- **D4.** `exp`, `exp10`, `expm1`, `log`, `log10`, `log1p`, `pow` and `cbrt` are
+  computed by this library's own methods, correctly rounded. For inputs that are not
+  a zero, infinity or NaN, these can differ from libbid:
+  - **the value.** Often by a digit or two in the last place. Sometimes by a lot: libbid's
+    `pow(10, -1E+34)`, rounding up, is -843641E-6176, and it should be 1E-6176.
+  - **the flags.** libbid marks `log10(0.001)` = -3 as inexact, and marks `exp(1E-35)`
+    as exact. It can raise divide-by-zero in `pow`, and does not raise it for `log1p(-1)`.
+  - **the exponent, for the same value.** libbid's `exp(1E-35)` is 1E+0; this library's
+    is 1 written with 34 digits.
