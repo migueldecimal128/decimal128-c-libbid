@@ -4,8 +4,8 @@ A drop-in replacement for the decimal128 (`bid128_*`) part of Intel's libbid
 (IntelRDFPMathLib20U4): same function names, same linker symbols, same
 `libbid.a`.
 
-**Status: every planned function is in,** in all eight configurations. Speed has not
-been measured.
+**Status: every planned function is in,** in all eight configurations. Speed is in
+`bench/RESULTS.md`.
 
 ## What is included
 
