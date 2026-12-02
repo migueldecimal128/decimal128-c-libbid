@@ -5,7 +5,7 @@ A drop-in replacement for the decimal128 (`bid128_*`) part of Intel's libbid
 `libbid.a`.
 
 **Status: early.** Only `to_string`, `from_string`, `add`, `sub`, `mul`,
-`div`, `fma` and `sqrt` exist, and only in configuration `000`.
+`div`, `fma`, `sqrt` and the 20 comparisons exist, and only in configuration `000`.
 The headers that programs will include are not here yet. Everything below
 describes the goal.
 
