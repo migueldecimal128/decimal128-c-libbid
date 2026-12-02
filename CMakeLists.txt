@@ -61,6 +61,11 @@ foreach(t test_headers test_headers_cxx)
     target_link_libraries(${t} PRIVATE bid)
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
+find_package(Threads REQUIRED)
+add_executable(test_threads tests/test_threads.c)
+target_compile_options(test_threads PRIVATE -Wall -Wextra)
+target_link_libraries(test_threads PRIVATE bid Threads::Threads)
+add_test(NAME test_threads COMMAND test_threads)
 # Asking the headers for another configuration must not compile.
 math(EXPR OTHER "1 - ${LIBBID_GLOBAL_RND}")
 add_test(NAME header_guard COMMAND ${CMAKE_C_COMPILER} -fsyntax-only -I${INCLUDE}
