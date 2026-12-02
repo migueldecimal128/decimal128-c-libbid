@@ -1,0 +1,304 @@
+// SPDX-License-Identifier: MIT
+// The library's functions, in the configuration being built. Each line of the table
+// below becomes one function: its arguments follow libbid's rules for the
+// configuration, and it calls the d128bid_* function of the same name.
+//
+// The public headers are included, so a signature that differs from libbid's does not
+// compile.
+#include "bid_conf.h"
+#include "bid_functions.h"
+
+#if DECIMAL_GLOBAL_ROUNDING
+BID_THREAD _IDEC_round _IDEC_glbround = BID_ROUNDING_TO_NEAREST;
+#define RND _IDEC_glbround
+#elif DECIMAL_CALL_BY_REFERENCE
+#define RND *prnd_mode
+#else
+#define RND rnd_mode
+#endif
+
+#if DECIMAL_GLOBAL_EXCEPTION_FLAGS
+BID_THREAD _IDEC_flags _IDEC_glbflags = BID_EXACT_STATUS;
+#define FLAGS (&_IDEC_glbflags)
+#else
+#define FLAGS pfpsf
+#endif
+
+// Parts of a declaration, of a d128bid_* declaration, and of a call to it, for a
+// function with rounding and flags (RF), flags only (F), or neither (N).
+#define PARAM_RF _RND_MODE_PARAM _EXC_FLAGS_PARAM
+#define PARAM_F _EXC_FLAGS_PARAM
+#define PARAM_N
+#define CORE_RF , _IDEC_round, _IDEC_flags *
+#define CORE_F , _IDEC_flags *
+#define CORE_N
+#define CALL_RF , RND, FLAGS
+#define CALL_F , FLAGS
+#define CALL_N
+
+#if DECIMAL_CALL_BY_REFERENCE
+#define RESULT(T) void
+#define OUT(T) T *pres,
+#define RETURN(T) *pres = (T)
+#define ARG(T, x) T *p##x
+#define VAL(x) *p##x
+#else
+#define RESULT(T) T
+#define OUT(T)
+#define RETURN(T) return (T)
+#define ARG(T, x) T x
+#define VAL(x) x
+#endif
+
+#define ONE(kind, T, name, X)                                                              \
+    T d128bid_##name(X CORE_##kind);                                                       \
+    RESULT(T) bid128_##name(OUT(T) ARG(X, x) PARAM_##kind) {                               \
+        RETURN(T) d128bid_##name(VAL(x) CALL_##kind);                                      \
+    }
+
+#define TWO(kind, T, name, X, Y)                                                           \
+    T d128bid_##name(X, Y CORE_##kind);                                                    \
+    RESULT(T) bid128_##name(OUT(T) ARG(X, x), ARG(Y, y) PARAM_##kind) {                    \
+        RETURN(T) d128bid_##name(VAL(x), VAL(y) CALL_##kind);                              \
+    }
+
+#define TO_INT(T, type)                                                                    \
+    ONE(F, T, to_##type##_rnint, BID_UINT128)                                              \
+    ONE(F, T, to_##type##_rninta, BID_UINT128)                                             \
+    ONE(F, T, to_##type##_int, BID_UINT128)                                                \
+    ONE(F, T, to_##type##_floor, BID_UINT128)                                              \
+    ONE(F, T, to_##type##_ceil, BID_UINT128)                                               \
+    ONE(F, T, to_##type##_xrnint, BID_UINT128)                                             \
+    ONE(F, T, to_##type##_xrninta, BID_UINT128)                                            \
+    ONE(F, T, to_##type##_xint, BID_UINT128)                                               \
+    ONE(F, T, to_##type##_xfloor, BID_UINT128)                                             \
+    ONE(F, T, to_##type##_xceil, BID_UINT128)
+
+TWO(RF, BID_UINT128, add, BID_UINT128, BID_UINT128)
+TWO(RF, BID_UINT128, sub, BID_UINT128, BID_UINT128)
+TWO(RF, BID_UINT128, mul, BID_UINT128, BID_UINT128)
+TWO(RF, BID_UINT128, div, BID_UINT128, BID_UINT128)
+TWO(RF, BID_UINT128, quantize, BID_UINT128, BID_UINT128)
+TWO(RF, BID_UINT128, fdim, BID_UINT128, BID_UINT128)
+ONE(RF, BID_UINT128, sqrt, BID_UINT128)
+ONE(RF, BID_UINT128, nearbyint, BID_UINT128)
+ONE(RF, BID_UINT128, round_integral_exact, BID_UINT128)
+ONE(F, BID_UINT128, round_integral_nearest_even, BID_UINT128)
+ONE(F, BID_UINT128, round_integral_nearest_away, BID_UINT128)
+ONE(F, BID_UINT128, round_integral_negative, BID_UINT128)
+ONE(F, BID_UINT128, round_integral_positive, BID_UINT128)
+ONE(F, BID_UINT128, round_integral_zero, BID_UINT128)
+TWO(F, int, quiet_equal, BID_UINT128, BID_UINT128)
+TWO(F, int, quiet_greater, BID_UINT128, BID_UINT128)
+TWO(F, int, quiet_greater_equal, BID_UINT128, BID_UINT128)
+TWO(F, int, quiet_greater_unordered, BID_UINT128, BID_UINT128)
+TWO(F, int, quiet_less, BID_UINT128, BID_UINT128)
+TWO(F, int, quiet_less_equal, BID_UINT128, BID_UINT128)
+TWO(F, int, quiet_less_unordered, BID_UINT128, BID_UINT128)
+TWO(F, int, quiet_not_equal, BID_UINT128, BID_UINT128)
+TWO(F, int, quiet_not_greater, BID_UINT128, BID_UINT128)
+TWO(F, int, quiet_not_less, BID_UINT128, BID_UINT128)
+TWO(F, int, quiet_ordered, BID_UINT128, BID_UINT128)
+TWO(F, int, quiet_unordered, BID_UINT128, BID_UINT128)
+TWO(F, int, signaling_greater, BID_UINT128, BID_UINT128)
+TWO(F, int, signaling_greater_equal, BID_UINT128, BID_UINT128)
+TWO(F, int, signaling_greater_unordered, BID_UINT128, BID_UINT128)
+TWO(F, int, signaling_less, BID_UINT128, BID_UINT128)
+TWO(F, int, signaling_less_equal, BID_UINT128, BID_UINT128)
+TWO(F, int, signaling_less_unordered, BID_UINT128, BID_UINT128)
+TWO(F, int, signaling_not_greater, BID_UINT128, BID_UINT128)
+TWO(F, int, signaling_not_less, BID_UINT128, BID_UINT128)
+TWO(F, BID_UINT128, minnum, BID_UINT128, BID_UINT128)
+TWO(F, BID_UINT128, maxnum, BID_UINT128, BID_UINT128)
+TWO(F, BID_UINT128, minnum_mag, BID_UINT128, BID_UINT128)
+TWO(F, BID_UINT128, maxnum_mag, BID_UINT128, BID_UINT128)
+TWO(F, BID_UINT128, rem, BID_UINT128, BID_UINT128)
+TWO(F, BID_UINT128, fmod, BID_UINT128, BID_UINT128)
+TWO(F, BID_UINT128, nextafter, BID_UINT128, BID_UINT128)
+TWO(F, BID_UINT128, nexttoward, BID_UINT128, BID_UINT128)
+ONE(F, BID_UINT128, quantum, BID_UINT128)
+ONE(F, BID_UINT128, logb, BID_UINT128)
+ONE(F, BID_UINT128, nextup, BID_UINT128)
+ONE(F, BID_UINT128, nextdown, BID_UINT128)
+ONE(F, int, quantexp, BID_UINT128)
+ONE(F, long long int, llquantexp, BID_UINT128)
+ONE(F, int, ilogb, BID_UINT128)
+TWO(RF, BID_UINT128, scalbn, BID_UINT128, int)
+TWO(RF, BID_UINT128, ldexp, BID_UINT128, int)
+TWO(RF, BID_UINT128, scalbln, BID_UINT128, long int)
+TO_INT(char, int8)
+TO_INT(short, int16)
+TO_INT(int, int32)
+TO_INT(BID_SINT64, int64)
+TO_INT(unsigned char, uint8)
+TO_INT(unsigned short, uint16)
+TO_INT(unsigned int, uint32)
+TO_INT(BID_UINT64, uint64)
+ONE(RF, long int, lrint, BID_UINT128)
+ONE(RF, long long int, llrint, BID_UINT128)
+ONE(F, long int, lround, BID_UINT128)
+ONE(F, long long int, llround, BID_UINT128)
+ONE(N, int, isSigned, BID_UINT128)
+ONE(N, int, isNormal, BID_UINT128)
+ONE(N, int, isSubnormal, BID_UINT128)
+ONE(N, int, isFinite, BID_UINT128)
+ONE(N, int, isZero, BID_UINT128)
+ONE(N, int, isInf, BID_UINT128)
+ONE(N, int, isNaN, BID_UINT128)
+ONE(N, int, isSignaling, BID_UINT128)
+ONE(N, int, isCanonical, BID_UINT128)
+ONE(N, int, radix, BID_UINT128)
+ONE(N, BID_UINT128, copy, BID_UINT128)
+ONE(N, BID_UINT128, negate, BID_UINT128)
+ONE(N, BID_UINT128, abs, BID_UINT128)
+TWO(N, BID_UINT128, copySign, BID_UINT128, BID_UINT128)
+TWO(N, int, sameQuantum, BID_UINT128, BID_UINT128)
+TWO(N, int, totalOrder, BID_UINT128, BID_UINT128)
+TWO(N, int, totalOrderMag, BID_UINT128, BID_UINT128)
+ONE(N, BID_UINT128, from_int32, int)
+ONE(N, BID_UINT128, from_uint32, unsigned int)
+ONE(N, BID_UINT128, from_int64, BID_SINT64)
+ONE(N, BID_UINT128, from_uint64, BID_UINT64)
+
+// Functions with a shape of their own.
+
+BID_UINT128 d128bid_fma(BID_UINT128, BID_UINT128, BID_UINT128, _IDEC_round, _IDEC_flags *);
+int d128bid_class(BID_UINT128);
+BID_UINT128 d128bid_frexp(BID_UINT128, int *);
+BID_UINT128 d128bid_modf(BID_UINT128, BID_UINT128 *, _IDEC_flags *);
+BID_UINT128 d128bid_from_string(char *, _IDEC_round, _IDEC_flags *);
+void d128bid_to_string(char *, BID_UINT128, _IDEC_flags *);
+BID_UINT128 d128bid_nan(const char *, _IDEC_round, _IDEC_flags *);
+BID_UINT128 d128bid_inf(void);
+
+RESULT(BID_UINT128) bid128_fma(OUT(BID_UINT128) ARG(BID_UINT128, x), ARG(BID_UINT128, y), ARG(BID_UINT128, z) PARAM_RF) {
+    RETURN(BID_UINT128) d128bid_fma(VAL(x), VAL(y), VAL(z) CALL_RF);
+}
+
+RESULT(BID_UINT128) bid128_frexp(OUT(BID_UINT128) ARG(BID_UINT128, x), int *exp) {
+    RETURN(BID_UINT128) d128bid_frexp(VAL(x), exp);
+}
+
+RESULT(BID_UINT128) bid128_modf(OUT(BID_UINT128) ARG(BID_UINT128, x), BID_UINT128 *pint PARAM_F) {
+    BID_UINT128 whole;
+    BID_UINT128 part = d128bid_modf(VAL(x), &whole, FLAGS);
+#if DECIMAL_GLOBAL_ROUNDING
+    _IDEC_glbround = 0; // as libbid (LIBBID_QUIRKS.md Q10)
+#endif
+    *pint = whole;
+    RETURN(BID_UINT128) part;
+}
+
+RESULT(BID_UINT128) bid128_from_string(OUT(BID_UINT128) char *ps PARAM_RF) {
+    RETURN(BID_UINT128) d128bid_from_string(ps CALL_RF);
+}
+
+void bid128_to_string(char *str, ARG(BID_UINT128, x) PARAM_F) {
+    d128bid_to_string(str, VAL(x), FLAGS);
+}
+
+// With global settings, reading the tag uses them and may raise flags, as in libbid
+// (LIBBID_QUIRKS.md Q11).
+RESULT(BID_UINT128) bid128_nan(OUT(BID_UINT128) const char *tagp) {
+#if DECIMAL_GLOBAL_ROUNDING
+    _IDEC_round round = _IDEC_glbround;
+#else
+    _IDEC_round round = BID_ROUNDING_TO_NEAREST;
+#endif
+#if DECIMAL_GLOBAL_EXCEPTION_FLAGS
+    _IDEC_flags *flags = &_IDEC_glbflags;
+#else
+    _IDEC_flags ignored = 0;
+    _IDEC_flags *flags = &ignored;
+#endif
+    RETURN(BID_UINT128) d128bid_nan(tagp, round, flags);
+}
+
+// Rounding modes other than the five are ignored.
+#define VALID_ROUND(r) ((r) <= BID_ROUNDING_TIES_AWAY)
+
+#if DECIMAL_CALL_BY_REFERENCE
+
+void bid128_class(int *pres, BID_UINT128 *px) { *pres = d128bid_class(*px); }
+void bid128_inf(BID_UINT128 *pres) { *pres = d128bid_inf(); }
+void bid_is754(int *retval) { *retval = 0; }
+void bid_is754R(int *retval) { *retval = 1; }
+
+void bid_signalException(_IDEC_flags *pflagsmask _EXC_FLAGS_PARAM) { *FLAGS |= *pflagsmask & BID_IEEE_FLAGS; }
+void bid_lowerFlags(_IDEC_flags *pflagsmask _EXC_FLAGS_PARAM) { *FLAGS &= ~(*pflagsmask & BID_IEEE_FLAGS); }
+
+void bid_testFlags(_IDEC_flags *praised, _IDEC_flags *pflagsmask _EXC_FLAGS_PARAM) {
+    *praised = *FLAGS & *pflagsmask & BID_IEEE_FLAGS;
+}
+
+void bid_testSavedFlags(_IDEC_flags *praised, _IDEC_flags *psavedflags, _IDEC_flags *pflagsmask) {
+    *praised = *psavedflags & *pflagsmask & BID_IEEE_FLAGS;
+}
+
+void bid_restoreFlags(_IDEC_flags *pflagsvalues, _IDEC_flags *pflagsmask _EXC_FLAGS_PARAM) {
+    // In two steps, as libbid, in case the pointers are the same.
+    *FLAGS = *FLAGS & ~(*pflagsmask & BID_IEEE_FLAGS);
+    *FLAGS = *FLAGS | (*pflagsvalues & *pflagsmask & BID_IEEE_FLAGS);
+}
+
+void bid_saveFlags(_IDEC_flags *pflagsvalues, _IDEC_flags *pflagsmask _EXC_FLAGS_PARAM) {
+    *pflagsvalues = *FLAGS & *pflagsmask & BID_IEEE_FLAGS;
+}
+
+void bid_getDecimalRoundingDirection(_IDEC_round *rounding_mode _RND_MODE_PARAM) { *rounding_mode = RND; }
+
+void bid_setDecimalRoundingDirection(_IDEC_round *rounding_mode _RND_MODE_PARAM) {
+    if (VALID_ROUND(*rounding_mode)) {
+        RND = *rounding_mode;
+    }
+}
+
+#else
+
+class_t bid128_class(BID_UINT128 x) { return (class_t)d128bid_class(x); }
+BID_UINT128 bid128_inf(void) { return d128bid_inf(); }
+int bid_is754(void) { return 0; }
+int bid_is754R(void) { return 1; }
+
+void bid_signalException(_IDEC_flags flagsmask _EXC_FLAGS_PARAM) { *FLAGS |= flagsmask & BID_IEEE_FLAGS; }
+void bid_lowerFlags(_IDEC_flags flagsmask _EXC_FLAGS_PARAM) { *FLAGS &= ~(flagsmask & BID_IEEE_FLAGS); }
+_IDEC_flags bid_testFlags(_IDEC_flags flagsmask _EXC_FLAGS_PARAM) { return *FLAGS & flagsmask & BID_IEEE_FLAGS; }
+_IDEC_flags bid_testSavedFlags(_IDEC_flags savedflags, _IDEC_flags flagsmask) { return savedflags & flagsmask & BID_IEEE_FLAGS; }
+
+void bid_restoreFlags(_IDEC_flags flagsvalues, _IDEC_flags flagsmask _EXC_FLAGS_PARAM) {
+    *FLAGS = (*FLAGS & ~(flagsmask & BID_IEEE_FLAGS)) | (flagsvalues & flagsmask & BID_IEEE_FLAGS);
+}
+
+_IDEC_flags bid_saveFlags(_IDEC_flags flagsmask _EXC_FLAGS_PARAM) { return *FLAGS & flagsmask & BID_IEEE_FLAGS; }
+
+#if DECIMAL_GLOBAL_ROUNDING
+_IDEC_round bid_getDecimalRoundingDirection(void) { return _IDEC_glbround; }
+
+void bid_setDecimalRoundingDirection(_IDEC_round rounding_mode) {
+    if (VALID_ROUND(rounding_mode)) {
+        _IDEC_glbround = rounding_mode;
+    }
+}
+#else
+_IDEC_round bid_getDecimalRoundingDirection(_IDEC_round rnd_mode) { return rnd_mode; }
+
+_IDEC_round bid_setDecimalRoundingDirection(_IDEC_round rounding_mode, _IDEC_round rnd_mode) {
+    return (VALID_ROUND(rounding_mode)) ? rounding_mode : rnd_mode;
+}
+#endif
+#endif
+
+// These take their arguments the same way in every configuration.
+void bid_feclearexcept(int excepts _EXC_FLAGS_PARAM) { *FLAGS &= ~((_IDEC_flags)excepts & DEC_FE_ALL_EXCEPT); }
+void bid_feraiseexcept(int excepts _EXC_FLAGS_PARAM) { *FLAGS |= (_IDEC_flags)excepts & DEC_FE_ALL_EXCEPT; }
+int bid_fetestexcept(int excepts _EXC_FLAGS_PARAM) { return (int)(*FLAGS & (_IDEC_flags)excepts & DEC_FE_ALL_EXCEPT); }
+
+void bid_fegetexceptflag(fexcept_t *flagp, int excepts _EXC_FLAGS_PARAM) {
+    _IDEC_flags mask = (_IDEC_flags)excepts & DEC_FE_ALL_EXCEPT;
+    *flagp = (fexcept_t)((*flagp & ~mask) | (*FLAGS & mask));
+}
+
+void bid_fesetexceptflag(const fexcept_t *flagp, int excepts _EXC_FLAGS_PARAM) {
+    _IDEC_flags mask = (_IDEC_flags)excepts & DEC_FE_ALL_EXCEPT;
+    *FLAGS = (*FLAGS & ~mask) | (*flagp & mask);
+}

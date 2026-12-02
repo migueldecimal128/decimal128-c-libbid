@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 cmake_minimum_required(VERSION 3.20)
-project(decimal128_c_libbid C)
+project(decimal128_c_libbid C CXX)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -13,29 +13,64 @@ endif()
 set(LIBBID_CALL_BY_REF 0 CACHE STRING "Pass operands and results by reference (0/1)")
 set(LIBBID_GLOBAL_RND 0 CACHE STRING "Rounding mode is a global variable (0/1)")
 set(LIBBID_GLOBAL_FLAGS 0 CACHE STRING "Status flags are a global variable (0/1)")
-# Refuse the other seven configurations until they exist, rather than build a
-# library with the wrong prototypes.
-if(LIBBID_CALL_BY_REF OR LIBBID_GLOBAL_RND OR LIBBID_GLOBAL_FLAGS)
-    message(FATAL_ERROR "Only configuration 000 is implemented so far")
+set(CONFIG "${LIBBID_CALL_BY_REF}${LIBBID_GLOBAL_RND}${LIBBID_GLOBAL_FLAGS}")
+if(NOT CONFIG MATCHES "^[01][01][01]$")
+    message(FATAL_ERROR "The three LIBBID options must each be 0 or 1")
 endif()
+# The installed bid_conf.h is fixed to this configuration.
+set(INCLUDE ${CMAKE_CURRENT_BINARY_DIR}/include)
+configure_file(include/bid_conf.h.in ${INCLUDE}/bid_conf.h @ONLY)
+configure_file(include/bid_functions.h ${INCLUDE}/bid_functions.h COPYONLY)
 
 # The engine is compiled directly into libbid.a, so the library is one
 # self-contained archive.
 set(ENGINE ${CMAKE_CURRENT_SOURCE_DIR}/engine)
 file(GLOB ENGINE_SOURCES CONFIGURE_DEPENDS ${ENGINE}/primitive/src/*.c ${ENGINE}/core/src/*.c)
 add_library(engine OBJECT ${ENGINE_SOURCES})
-add_library(bid STATIC src/bid128_arith.c src/bid128_compare.c src/bid128_composite.c src/bid128_exponent.c src/bid128_noncomp.c src/bid128_from_int.c src/bid128_round_integral.c src/bid128_to_int.c src/bid128_from_string.c src/bid128_to_string.c $<TARGET_OBJECTS:engine>)
+add_library(bid STATIC src/bid128_arith.c src/bid128_compare.c src/bid128_composite.c src/bid128_exponent.c src/bid128_noncomp.c src/bid128_from_int.c src/bid128_round_integral.c src/bid128_to_int.c src/bid128_from_string.c src/bid128_to_string.c
+    src/entry.c $<TARGET_OBJECTS:engine>)
 target_compile_options(bid PRIVATE -Wall -Wextra)
+target_include_directories(bid PUBLIC $<BUILD_INTERFACE:${INCLUDE}>)
 foreach(t engine bid)
     set_target_properties(${t} PROPERTIES POSITION_INDEPENDENT_CODE ON)
     target_include_directories(${t} PRIVATE ${ENGINE}/core/include ${ENGINE}/primitive/include)
     target_compile_options(${t} PRIVATE -fwrapv) # the engine relies on wrapping arithmetic
+    target_compile_options(${t} PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/src/engine_names.h)
     target_compile_definitions(${t} PRIVATE VERIFY_ENABLED=$<CONFIG:Debug>)
 endforeach()
 target_link_libraries(bid PUBLIC m)
 
+install(TARGETS bid ARCHIVE DESTINATION lib)
+install(FILES ${INCLUDE}/bid_conf.h ${INCLUDE}/bid_functions.h DESTINATION include)
+
 enable_testing()
-foreach(t test_add test_misc test_strings)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(SYMBOL_PREFIX "")
+if(APPLE)
+    set(SYMBOL_PREFIX "_")
+endif()
+add_test(NAME symbols COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_symbols.py
+    ${CMAKE_NM} "${SYMBOL_PREFIX}" $<TARGET_FILE:bid>)
+
+# The headers, as C and as C++.
+configure_file(tests/test_headers.c ${CMAKE_CURRENT_BINARY_DIR}/test_headers_cxx.cpp COPYONLY)
+add_executable(test_headers tests/test_headers.c)
+add_executable(test_headers_cxx ${CMAKE_CURRENT_BINARY_DIR}/test_headers_cxx.cpp)
+foreach(t test_headers test_headers_cxx)
+    target_compile_options(${t} PRIVATE -Wall -Wextra -Wno-unused-variable)
+    target_link_libraries(${t} PRIVATE bid)
+    add_test(NAME ${t} COMMAND ${t})
+endforeach()
+# Asking the headers for another configuration must not compile.
+math(EXPR OTHER "1 - ${LIBBID_GLOBAL_RND}")
+add_test(NAME header_guard COMMAND ${CMAKE_C_COMPILER} -fsyntax-only -I${INCLUDE}
+    -DDECIMAL_GLOBAL_ROUNDING=${OTHER} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_headers.c)
+set_tests_properties(header_guard PROPERTIES WILL_FAIL TRUE)
+set(TESTS_000 "")
+if(CONFIG STREQUAL "000")
+    set(TESTS_000 test_add test_misc test_strings) # they declare the functions themselves
+endif()
+foreach(t ${TESTS_000})
     add_executable(${t} tests/${t}.c)
     target_compile_options(${t} PRIVATE -Wall -Wextra)
     target_link_libraries(${t} PRIVATE bid)
@@ -43,7 +78,6 @@ foreach(t test_add test_misc test_strings)
 endforeach()
 
 # Intel's readtest, unchanged (tests/intel). Functions the library lacks are dummies.
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(INTEL ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel)
 add_library(readtest_obj OBJECT tests/intel/readtest.c)
 target_compile_definitions(readtest_obj PRIVATE LINUX __intptr_t_defined
@@ -53,10 +87,6 @@ target_compile_definitions(readtest_obj PRIVATE LINUX __intptr_t_defined
 # readtest prints int8 results as char and expects negative values, which plain char
 # cannot hold on ARM Linux.
 target_compile_options(readtest_obj PRIVATE -w -O0 -fsigned-char)
-set(SYMBOL_PREFIX "")
-if(APPLE)
-    set(SYMBOL_PREFIX "_")
-endif()
 add_custom_command(OUTPUT intel_stubs.c
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel_stubs.py
         ${CMAKE_NM} "${SYMBOL_PREFIX}" $<TARGET_FILE:bid> intel_stubs.c $<TARGET_OBJECTS:readtest_obj>

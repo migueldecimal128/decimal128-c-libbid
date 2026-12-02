@@ -26,3 +26,23 @@ jobs:
         run: cmake --build build -j
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  # The other seven configurations (000 is covered above), on x86-64 and arm64.
+  configurations:
+    name: configuration ${{ matrix.config }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+        config: ["001", "010", "011", "100", "101", "110", "111"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: |
+          c=${{ matrix.config }}
+          cmake -S . -B build -DLIBBID_CALL_BY_REF=${c:0:1} -DLIBBID_GLOBAL_RND=${c:1:1} -DLIBBID_GLOBAL_FLAGS=${c:2:1}
+      - name: Build
+        run: cmake --build build -j
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

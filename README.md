@@ -4,13 +4,10 @@ A drop-in replacement for the decimal128 (`bid128_*`) part of Intel's libbid
 (IntelRDFPMathLib20U4): same function names, same linker symbols, same
 `libbid.a`.
 
-**Status: early.** Only `to_string`, `from_string`, `add`, `sub`, `mul`,
-`div`, `fma`, `sqrt`, the 20 comparisons, rounding
-to a whole number, conversions to and from integers, the
-exponent functions, the checks, sign and ordering functions, minimum and maximum, remainders,
-`fdim` and `modf` exist, and only in configuration `000`.
-The headers that programs will include are not here yet. Everything below
-describes the goal.
+**Status: in progress.** The library and its headers work in all eight
+configurations. Still missing: `bid_strtod128` and `bid_wcstod128`, the DPD
+conversions, `exp`, `log`, `pow` and the like, and everything that involves decimal32
+or decimal64. Calling a missing function gives a link error.
 
 ## What is included
 
@@ -44,6 +41,11 @@ names, and all default to 0. Each build makes its own `libbid.a`.
 
 "Configuration `010`" lists the three options in that order.
 
+Each build installs `bid_conf.h` and `bid_functions.h` fixed to its configuration. A
+program that asks them for another one does not compile. They are Intel's headers,
+changed as little as possible, and they work in C and C++. They also declare
+functions that this library does not provide.
+
 ## Build
 
 Needs Python 3, and gcc or clang, on a little-endian 64-bit machine. No Windows support yet.
@@ -57,6 +59,9 @@ Needs Python 3, and gcc or clang, on a little-endian 64-bit machine. No Windows 
 `engine/` is a copy of the `core` and `primitive` sources and headers of
 decimal128-c at commit `e9803e71a208c4b26f2faf7807b39b6ac6a59147`. Fixes made in
 decimal128-c after that commit have to be copied here by hand.
+
+The build gives its global names a prefix (`src/engine_names.h`), so they cannot
+clash with a program's own.
 
 One change has been made to the copy: which NaN an operation returns, and the flags
 of a fused multiply-add with a NaN, follow libbid (`ctxNanOperand2_ctxnull` and
@@ -74,6 +79,6 @@ are skipped when testing it. They are not skipped for this library.
 
 ## License
 
-MIT (`LICENSE`). `src/bid128_from_string.c` is derived from Intel's code, and the
-files in `tests/intel/` are Intel's. Both are under Intel's
+MIT (`LICENSE`). `src/bid128_from_string.c` and the headers in `include/` are derived
+from Intel's, and the files in `tests/intel/` are Intel's. All are under Intel's
 BSD-3 license (`LICENSE.intel`).

@@ -21,10 +21,10 @@ static BID_UINT128 integral(BID_UINT128 x, Round round, bool suppressInexact, _I
     BID_UINT128 name(BID_UINT128 x, _IDEC_flags *pfpsf);                                   \
     BID_UINT128 name(BID_UINT128 x, _IDEC_flags *pfpsf) { return integral(x, round, true, pfpsf); }
 
-ROUND_MODE(__bid128_round_integral_exact, false)
-ROUND_MODE(__bid128_nearbyint, true)
-FIXED(__bid128_round_integral_nearest_even, ROUND_TIES_TO_EVEN)
-FIXED(__bid128_round_integral_nearest_away, ROUND_TIES_TO_AWAY)
-FIXED(__bid128_round_integral_negative, ROUND_TOWARD_NEGATIVE)
-FIXED(__bid128_round_integral_positive, ROUND_TOWARD_POSITIVE)
-FIXED(__bid128_round_integral_zero, ROUND_TOWARD_ZERO)
+ROUND_MODE(d128bid_round_integral_exact, false)
+ROUND_MODE(d128bid_nearbyint, true)
+FIXED(d128bid_round_integral_nearest_even, ROUND_TIES_TO_EVEN)
+FIXED(d128bid_round_integral_nearest_away, ROUND_TIES_TO_AWAY)
+FIXED(d128bid_round_integral_negative, ROUND_TOWARD_NEGATIVE)
+FIXED(d128bid_round_integral_positive, ROUND_TOWARD_POSITIVE)
+FIXED(d128bid_round_integral_zero, ROUND_TOWARD_ZERO)

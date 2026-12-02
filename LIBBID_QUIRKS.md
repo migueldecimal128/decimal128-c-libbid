@@ -30,6 +30,15 @@ The tests are in `tests/test_misc.c`.
 | Q8 | A coefficient just below 10^33, whose high word equals 10^33's, is not padded by its last possible digit, so it overflows one exponent early | a finite result |
 | Q9 | As Q7: an inexact flag already set makes an exact tiny result underflow | no underflow |
 
+## With global settings (`bid128_modf.c`, `bid128_noncomp.c`)
+
+The tests are in `tests/test_headers.c`.
+
+| | What libbid does | Expected |
+|---|---|---|
+| Q10 | With a global rounding mode, `bid128_modf` sets it to nearest-even and leaves it there | the mode is unchanged |
+| Q11 | `bid128_nan` reads its tag with the global rounding mode, and raises global flags | no effect on either |
+
 # Known differences: libbid bugs not copied
 
 ## `bid128_fma` (`bid128_fma.c`)

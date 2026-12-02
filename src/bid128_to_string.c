@@ -3,12 +3,12 @@
 
 #include "bid128_internal.h"
 
-void __bid128_to_string(char *str, BID_UINT128 x, _IDEC_flags *pfpsf);
+void d128bid_to_string(char *str, BID_UINT128 x, _IDEC_flags *pfpsf);
 
 // libbid's format: a sign, the coefficient's digits, E, the exponent's sign and the
 // exponent. NaN payloads are not shown, a coefficient above 10^34 - 1 prints as 0, and
 // no flag is raised.
-void __bid128_to_string(char *str, BID_UINT128 x, _IDEC_flags *pfpsf) {
+void d128bid_to_string(char *str, BID_UINT128 x, _IDEC_flags *pfpsf) {
     (void)pfpsf;
     uint64_t hi = x.w[1];
     *str++ = ((hi >> 63) != 0) ? '-' : '+';

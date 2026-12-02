@@ -37,7 +37,7 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "bid128_internal.h"
 
-BID_UINT128 __bid128_from_string(char *ps, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_from_string(char *ps, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 enum { TO_NEAREST = 0, DOWN = 1, UP = 2, TO_ZERO = 3, TIES_AWAY = 4 };
 enum { OVERFLOW = 0x08, UNDERFLOW = 0x10, INEXACT = 0x20 };
@@ -113,7 +113,7 @@ static BID_UINT128 underflow(uint64_t sign, int expon, u128 coeff, _IDEC_round r
 }
 
 // bid_get_BID128: coeff <= 10^34, biased exponent in any range.
-BID_UINT128 shim_getBid128(uint64_t sign, int expon, u128 coeff, _IDEC_round rnd, _IDEC_flags *pfpsf) {
+BID_UINT128 d128bid_getBid128(uint64_t sign, int expon, u128 coeff, _IDEC_round rnd, _IDEC_flags *pfpsf) {
     const u128 ten33 = pow10_128(DIGITS - 1);
     if (coeff == ten33 * 10) {
         expon++;
@@ -143,7 +143,7 @@ BID_UINT128 shim_getBid128(uint64_t sign, int expon, u128 coeff, _IDEC_round rnd
     return packCoeff(sign, expon, coeff);
 }
 
-BID_UINT128 __bid128_from_string(char *ps, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+BID_UINT128 d128bid_from_string(char *ps, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     if (ps == NULL) {
         return pack(QNAN, 0);
     }
@@ -257,7 +257,7 @@ BID_UINT128 __bid128_from_string(char *ps, _IDEC_round rnd_mode, _IDEC_flags *pf
     }
     if (total <= DIGITS) {
         expon += BIAS - (total - before) - (int)pointZeros;
-        return shim_getBid128(sign, expon, coeff, rnd_mode, pfpsf);
+        return d128bid_getBid128(sign, expon, coeff, rnd_mode, pfpsf);
     }
 
     expon += before + BIAS - DIGITS - (int)pointZeros;
@@ -306,5 +306,5 @@ BID_UINT128 __bid128_from_string(char *ps, _IDEC_round rnd_mode, _IDEC_flags *pf
     if (inexact) {
         *pfpsf |= INEXACT;
     }
-    return shim_getBid128(sign, expon, coeff, rnd_mode, pfpsf);
+    return d128bid_getBid128(sign, expon, coeff, rnd_mode, pfpsf);
 }

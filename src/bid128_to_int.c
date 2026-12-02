@@ -72,14 +72,14 @@ static uint64_t toUnsigned(BID_UINT128 x, Round round, bool exact, uint64_t max,
     UNSIGNED(prefix##_xceil, type, ROUND_TOWARD_POSITIVE, true, max)
 
 // libbid's int8 type is plain char.
-SIGNED_ALL(__bid128_to_int8, char, INT8_MIN, INT8_MAX)
-SIGNED_ALL(__bid128_to_int16, short, INT16_MIN, INT16_MAX)
-SIGNED_ALL(__bid128_to_int32, int, INT32_MIN, INT32_MAX)
-SIGNED_ALL(__bid128_to_int64, long long, INT64_MIN, INT64_MAX)
-UNSIGNED_ALL(__bid128_to_uint8, unsigned char, UINT8_MAX)
-UNSIGNED_ALL(__bid128_to_uint16, unsigned short, UINT16_MAX)
-UNSIGNED_ALL(__bid128_to_uint32, unsigned int, UINT32_MAX)
-UNSIGNED_ALL(__bid128_to_uint64, unsigned long long, UINT64_MAX)
+SIGNED_ALL(d128bid_to_int8, char, INT8_MIN, INT8_MAX)
+SIGNED_ALL(d128bid_to_int16, short, INT16_MIN, INT16_MAX)
+SIGNED_ALL(d128bid_to_int32, int, INT32_MIN, INT32_MAX)
+SIGNED_ALL(d128bid_to_int64, long long, INT64_MIN, INT64_MAX)
+UNSIGNED_ALL(d128bid_to_uint8, unsigned char, UINT8_MAX)
+UNSIGNED_ALL(d128bid_to_uint16, unsigned short, UINT16_MAX)
+UNSIGNED_ALL(d128bid_to_uint32, unsigned int, UINT32_MAX)
+UNSIGNED_ALL(d128bid_to_uint64, unsigned long long, UINT64_MAX)
 
 // long has its real size. libbid takes it as 32 bits on 64-bit ARM (LIBBID_QUIRKS.md D3).
 
@@ -88,23 +88,23 @@ static Round rintRound(_IDEC_round rnd) {
     return (rnd < 5) ? shim_round(rnd) : ROUND_TOWARD_ZERO;
 }
 
-long __bid128_lrint(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
-long long __bid128_llrint(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
-long __bid128_lround(BID_UINT128 x, _IDEC_flags *pfpsf);
-long long __bid128_llround(BID_UINT128 x, _IDEC_flags *pfpsf);
+long d128bid_lrint(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+long long d128bid_llrint(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+long d128bid_lround(BID_UINT128 x, _IDEC_flags *pfpsf);
+long long d128bid_llround(BID_UINT128 x, _IDEC_flags *pfpsf);
 
-long __bid128_lrint(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+long d128bid_lrint(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     return (long)toSigned(x, rintRound(rnd_mode), true, LONG_MIN, LONG_MAX, pfpsf);
 }
 
-long long __bid128_llrint(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+long long d128bid_llrint(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     return toSigned(x, rintRound(rnd_mode), true, INT64_MIN, INT64_MAX, pfpsf);
 }
 
-long __bid128_lround(BID_UINT128 x, _IDEC_flags *pfpsf) {
+long d128bid_lround(BID_UINT128 x, _IDEC_flags *pfpsf) {
     return (long)toSigned(x, ROUND_TIES_TO_AWAY, false, LONG_MIN, LONG_MAX, pfpsf);
 }
 
-long long __bid128_llround(BID_UINT128 x, _IDEC_flags *pfpsf) {
+long long d128bid_llround(BID_UINT128 x, _IDEC_flags *pfpsf) {
     return toSigned(x, ROUND_TIES_TO_AWAY, false, INT64_MIN, INT64_MAX, pfpsf);
 }

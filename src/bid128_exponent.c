@@ -19,22 +19,22 @@ static int biasedExponent(uint64_t hi) {
 
 static bool isSpecial(uint64_t hi) { return (hi & SPECIAL) == SPECIAL; }
 
-BID_UINT128 __bid128_quantize(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
-BID_UINT128 __bid128_quantum(BID_UINT128 x, _IDEC_flags *pfpsf);
-int __bid128_quantexp(BID_UINT128 x, _IDEC_flags *pfpsf);
-long long __bid128_llquantexp(BID_UINT128 x, _IDEC_flags *pfpsf);
-BID_UINT128 __bid128_scalbn(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
-BID_UINT128 __bid128_ldexp(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
-BID_UINT128 __bid128_scalbln(BID_UINT128 x, long n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
-int __bid128_ilogb(BID_UINT128 x, _IDEC_flags *pfpsf);
-BID_UINT128 __bid128_logb(BID_UINT128 x, _IDEC_flags *pfpsf);
-BID_UINT128 __bid128_frexp(BID_UINT128 x, int *exp);
-BID_UINT128 __bid128_nextup(BID_UINT128 x, _IDEC_flags *pfpsf);
-BID_UINT128 __bid128_nextdown(BID_UINT128 x, _IDEC_flags *pfpsf);
-BID_UINT128 __bid128_nextafter(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
-BID_UINT128 __bid128_nexttoward(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_quantize(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_quantum(BID_UINT128 x, _IDEC_flags *pfpsf);
+int d128bid_quantexp(BID_UINT128 x, _IDEC_flags *pfpsf);
+long long d128bid_llquantexp(BID_UINT128 x, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_scalbn(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_ldexp(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_scalbln(BID_UINT128 x, long n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+int d128bid_ilogb(BID_UINT128 x, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_logb(BID_UINT128 x, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_frexp(BID_UINT128 x, int *exp);
+BID_UINT128 d128bid_nextup(BID_UINT128 x, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_nextdown(BID_UINT128 x, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_nextafter(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_nexttoward(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
 
-BID_UINT128 __bid128_quantize(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+BID_UINT128 d128bid_quantize(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     Flags flags = flags_make();
     Context ctx = context_make(shim_round(rnd_mode), &flags);
     D128 r = d128_quantize_ctx(shim_decode(x), shim_decode(y), &ctx);
@@ -42,7 +42,7 @@ BID_UINT128 __bid128_quantize(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode
     return shim_encode(r);
 }
 
-BID_UINT128 __bid128_quantum(BID_UINT128 x, _IDEC_flags *pfpsf) {
+BID_UINT128 d128bid_quantum(BID_UINT128 x, _IDEC_flags *pfpsf) {
     (void)pfpsf;
     uint64_t hi = x.w[1];
     BID_UINT128 res = {{1, (uint64_t)biasedExponent(hi) << 49}};
@@ -55,7 +55,7 @@ BID_UINT128 __bid128_quantum(BID_UINT128 x, _IDEC_flags *pfpsf) {
     return res;
 }
 
-int __bid128_quantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
+int d128bid_quantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
     if (isSpecial(x.w[1])) {
         *pfpsf |= 0x01;
         return INT_MIN;
@@ -63,7 +63,7 @@ int __bid128_quantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
     return biasedExponent(x.w[1]) - 6176;
 }
 
-long long __bid128_llquantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
+long long d128bid_llquantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
     if (isSpecial(x.w[1])) {
         *pfpsf |= 0x01;
         return LLONG_MIN;
@@ -71,7 +71,7 @@ long long __bid128_llquantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
     return biasedExponent(x.w[1]) - 6176;
 }
 
-BID_UINT128 __bid128_scalbn(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+BID_UINT128 d128bid_scalbn(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     const int maxExpon = 12287;
     D128 d = shim_decode(x);
     if (d128_isNAN(d)) {
@@ -98,19 +98,19 @@ BID_UINT128 __bid128_scalbn(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_fl
             expon = INT_MAX;
         }
     }
-    return shim_getBid128(sign, (int)expon, coeff, rnd_mode, pfpsf);
+    return d128bid_getBid128(sign, (int)expon, coeff, rnd_mode, pfpsf);
 }
 
-BID_UINT128 __bid128_ldexp(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    return __bid128_scalbn(x, n, rnd_mode, pfpsf);
+BID_UINT128 d128bid_ldexp(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+    return d128bid_scalbn(x, n, rnd_mode, pfpsf);
 }
 
-BID_UINT128 __bid128_scalbln(BID_UINT128 x, long n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+BID_UINT128 d128bid_scalbln(BID_UINT128 x, long n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     int n1 = (n > INT_MAX) ? INT_MAX : (n < INT_MIN) ? INT_MIN : (int)n;
-    return __bid128_scalbn(x, n1, rnd_mode, pfpsf);
+    return d128bid_scalbn(x, n1, rnd_mode, pfpsf);
 }
 
-int __bid128_ilogb(BID_UINT128 x, _IDEC_flags *pfpsf) {
+int d128bid_ilogb(BID_UINT128 x, _IDEC_flags *pfpsf) {
     D128 d = shim_decode(x);
     if (!d128_isFNZ(d)) {
         *pfpsf |= 0x01;
@@ -119,7 +119,7 @@ int __bid128_ilogb(BID_UINT128 x, _IDEC_flags *pfpsf) {
     return d128_sciExp(d);
 }
 
-BID_UINT128 __bid128_logb(BID_UINT128 x, _IDEC_flags *pfpsf) {
+BID_UINT128 d128bid_logb(BID_UINT128 x, _IDEC_flags *pfpsf) {
     Flags flags = flags_make();
     Context ctx = context_make(ROUND_TIES_TO_EVEN, &flags);
     D128 r = d128_logB_ctxnull(shim_decode(x), &ctx);
@@ -127,7 +127,7 @@ BID_UINT128 __bid128_logb(BID_UINT128 x, _IDEC_flags *pfpsf) {
     return shim_encode(r);
 }
 
-BID_UINT128 __bid128_frexp(BID_UINT128 x, int *exp) {
+BID_UINT128 d128bid_frexp(BID_UINT128 x, int *exp) {
     uint64_t hi = x.w[1];
     *exp = 0;
     if (isSpecial(hi)) {
@@ -157,10 +157,10 @@ static BID_UINT128 next(BID_UINT128 x, bool up, _IDEC_flags *pfpsf) {
     return shim_encode(r);
 }
 
-BID_UINT128 __bid128_nextup(BID_UINT128 x, _IDEC_flags *pfpsf) { return next(x, true, pfpsf); }
-BID_UINT128 __bid128_nextdown(BID_UINT128 x, _IDEC_flags *pfpsf) { return next(x, false, pfpsf); }
+BID_UINT128 d128bid_nextup(BID_UINT128 x, _IDEC_flags *pfpsf) { return next(x, true, pfpsf); }
+BID_UINT128 d128bid_nextdown(BID_UINT128 x, _IDEC_flags *pfpsf) { return next(x, false, pfpsf); }
 
-BID_UINT128 __bid128_nextafter(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
+BID_UINT128 d128bid_nextafter(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
     D128 dx = shim_decode(x);
     D128 dy = shim_decode(y);
     if (d128_isNAN(dx) || d128_isNAN(dy)) {
@@ -190,6 +190,6 @@ BID_UINT128 __bid128_nextafter(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf)
     return shim_encode(r);
 }
 
-BID_UINT128 __bid128_nexttoward(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
-    return __bid128_nextafter(x, y, pfpsf);
+BID_UINT128 d128bid_nexttoward(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
+    return d128bid_nextafter(x, y, pfpsf);
 }
