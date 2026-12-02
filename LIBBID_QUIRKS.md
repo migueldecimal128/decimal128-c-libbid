@@ -23,10 +23,10 @@ is what a reader would expect, not always a rule in the standard.
 
 # Known differences: libbid bugs not copied
 
+## `bid128_fma` (`bid128_fma.c`)
+
 Found on 2026-12-02 by comparing with libbid on macOS arm64. Which inputs trigger
 each one is not known beyond these examples. readtest has no line for either.
-
-## `bid128_fma` (`bid128_fma.c`)
 
 - **D1, wrong underflow flag.** libbid raises underflow and inexact, in every rounding
   mode, although the exact result is at least 1E-6143. This library raises only
@@ -41,3 +41,10 @@ each one is not known beyond these examples. readtest has no line for either.
   - -1000000000000000000000000000000000E+34 × 1E+6111 +
     5000000000000000000000000000000000E+6111
   - -1E+6111 × 1000000000000000000000000000000000E+34 + the same addend
+
+## `bid128_lrint`, `bid128_lround` (`bid_conf.h`, `BID_SIZE_LONG`)
+
+- **D3, `long` taken as 32 bits on 64-bit ARM.** libbid's default there gives
+  -2147483648 and invalid outside the 32-bit range. This library uses the real size
+  of `long` everywhere. readtest's 64-bit lines pass here on ARM; on macOS arm64,
+  2,075 of them fail in libbid. A libbid built with `-DBID_SIZE_LONG=8` should agree.

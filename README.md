@@ -5,7 +5,8 @@ A drop-in replacement for the decimal128 (`bid128_*`) part of Intel's libbid
 `libbid.a`.
 
 **Status: early.** Only `to_string`, `from_string`, `add`, `sub`, `mul`,
-`div`, `fma`, `sqrt` and the 20 comparisons exist, and only in configuration `000`.
+`div`, `fma`, `sqrt`, the 20 comparisons, rounding
+to a whole number, and conversions to and from integers exist, and only in configuration `000`.
 The headers that programs will include are not here yet. Everything below
 describes the goal.
 
@@ -66,8 +67,8 @@ of a fused multiply-add with a NaN, follow libbid (`ctxNanOperand2_ctxnull` and
 `tests/intel_planned.txt` lists all the functions to come. To run the planned tests
 on Intel's own library, add `-DINTEL_LIBBID=/path/to/libbid.a`.
 
-On ARM, `tests/intel_skip_arm64.txt` drops the test lines that Intel's own library
-fails there.
+On ARM, Intel's own library fails the lines in `tests/intel_skip_arm64.txt`, so they
+are skipped when testing it. They are not skipped for this library.
 
 ## License
 

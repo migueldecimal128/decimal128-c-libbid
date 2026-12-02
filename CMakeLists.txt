@@ -24,7 +24,7 @@ endif()
 set(ENGINE ${CMAKE_CURRENT_SOURCE_DIR}/engine)
 file(GLOB ENGINE_SOURCES CONFIGURE_DEPENDS ${ENGINE}/primitive/src/*.c ${ENGINE}/core/src/*.c)
 add_library(engine OBJECT ${ENGINE_SOURCES})
-add_library(bid STATIC src/bid128_arith.c src/bid128_compare.c src/bid128_from_string.c src/bid128_to_string.c $<TARGET_OBJECTS:engine>)
+add_library(bid STATIC src/bid128_arith.c src/bid128_compare.c src/bid128_from_int.c src/bid128_round_integral.c src/bid128_to_int.c src/bid128_from_string.c src/bid128_to_string.c $<TARGET_OBJECTS:engine>)
 target_compile_options(bid PRIVATE -Wall -Wextra)
 foreach(t engine bid)
     set_target_properties(${t} PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -62,17 +62,17 @@ add_custom_command(OUTPUT intel_stubs.c
     VERBATIM)
 add_executable(readtest $<TARGET_OBJECTS:readtest_obj> ${CMAKE_CURRENT_BINARY_DIR}/intel_stubs.c)
 target_link_libraries(readtest PRIVATE bid)
-set(INTEL_SKIP "")
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
-    set(INTEL_SKIP ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel_skip_arm64.txt)
-endif()
 add_test(NAME intel COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel_run.py
     $<TARGET_FILE:readtest> ${INTEL}/readtest.in
-    ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel_functions.txt ${INTEL_SKIP})
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel_functions.txt)
 
 # Optional: run every planned function's tests on Intel's own library.
 set(INTEL_LIBBID "" CACHE FILEPATH "Intel's libbid.a, built in the same configuration")
 if(INTEL_LIBBID)
+    set(INTEL_SKIP "")
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
+        set(INTEL_SKIP ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel_skip_arm64.txt)
+    endif()
     add_executable(readtest_intel $<TARGET_OBJECTS:readtest_obj>)
     target_link_libraries(readtest_intel PRIVATE ${INTEL_LIBBID} m)
     add_test(NAME intel_baseline COMMAND ${Python3_EXECUTABLE}
