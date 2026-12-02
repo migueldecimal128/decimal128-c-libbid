@@ -17,7 +17,7 @@ jobs:
         cc: [gcc, clang]
         build: [Debug, Release]
         include:
-          - {os: macos-latest, cc: clang, build: Release}   # arm64
+          - {os: ubuntu-24.04-arm, cc: clang, build: Release}   # arm64
     steps:
       - uses: actions/checkout@v4
       - name: Configure
