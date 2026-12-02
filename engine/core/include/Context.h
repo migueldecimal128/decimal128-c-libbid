@@ -129,7 +129,7 @@ D128 ctxSignalSNanOperandFound_ctxnull(Context *ctxnull, D128 nan);
 // quieted, with invalidOperation signaled.
 D128 ctxNanOperand1_ctxnull(Context *ctxnull, D128 x);
 // Selects and propagates the NaN of a two-operand operation: x's, unless only
-// y is a NaN or only y is signaling. If either operand is signaling, the
+// y is a NaN (libbid's choice). If either operand is signaling, the
 // result is quieted and invalidOperation is signaled.
 D128 ctxNanOperand2_ctxnull(Context *ctxnull, D128 x, D128 y);
 

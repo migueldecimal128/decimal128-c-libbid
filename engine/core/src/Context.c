@@ -46,7 +46,7 @@ D128 ctxSignalSNanOperandFound_ctxnull(Context *ctxnull, D128 nan) {
 
 D128 ctxNanOperand2_ctxnull(Context *ctxnull, D128 x, D128 y) {
     verify("", d128_isNAN(x) || d128_isNAN(y));
-    bool takeY = !d128_isNAN(x) || (d128_isSNAN(y) && !d128_isSNAN(x));
+    bool takeY = !d128_isNAN(x);
     D128 theNaN = (takeY) ? y : x;
     verify("", d128_isNAN(theNaN));
     bool isSignaling = d128_isSNAN(x) || d128_isSNAN(y);

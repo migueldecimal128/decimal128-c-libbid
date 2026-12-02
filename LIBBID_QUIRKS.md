@@ -20,3 +20,24 @@ is what a reader would expect, not always a rule in the standard.
 | Q7 | `.` is zero | NaN |
 
 `bid_internal.h`: Q5 and Q6 are in `handle_UF_128`.
+
+# Known differences: libbid bugs not copied
+
+Found on 2026-12-02 by comparing with libbid on macOS arm64. Which inputs trigger
+each one is not known beyond these examples. readtest has no line for either.
+
+## `bid128_fma` (`bid128_fma.c`)
+
+- **D1, wrong underflow flag.** libbid raises underflow and inexact, in every rounding
+  mode, although the exact result is at least 1E-6143. This library raises only
+  inexact. The results are the same.
+  - 369229998781608334145703841640976E-6176 × -15E-34 + 1E-6142, and the same with the
+    addend written 1000000000000000000000000000000000E-6175
+  - -15E-6176 × 369229998781608334145703841640976E-34 + the same two addends
+- **D2, wrong result for an overflow.** The exact result is
+  -9.999999999999999999999999999999995E+6177. Ties-to-even should give -Infinity with
+  overflow and inexact; libbid gives a finite number and no flags. libbid is wrong in
+  the other rounding modes too.
+  - -1000000000000000000000000000000000E+34 × 1E+6111 +
+    5000000000000000000000000000000000E+6111
+  - -1E+6111 × 1000000000000000000000000000000000E+34 + the same addend

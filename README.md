@@ -4,8 +4,8 @@ A drop-in replacement for the decimal128 (`bid128_*`) part of Intel's libbid
 (IntelRDFPMathLib20U4): same function names, same linker symbols, same
 `libbid.a`.
 
-**Status: early.** Only `__bid128_add`, `__bid128_to_string` and
-`__bid128_from_string` exist, and only in configuration `000`.
+**Status: early.** Only `to_string`, `from_string`, `add`, `sub`, `mul`,
+`div`, `fma` and `sqrt` exist, and only in configuration `000`.
 The headers that programs will include are not here yet. Everything below
 describes the goal.
 
@@ -54,6 +54,10 @@ Needs Python 3, and gcc or clang, on a little-endian 64-bit machine. No Windows 
 `engine/` is a copy of the `core` and `primitive` sources and headers of
 decimal128-c at commit `e9803e71a208c4b26f2faf7807b39b6ac6a59147`. Fixes made in
 decimal128-c after that commit have to be copied here by hand.
+
+One change has been made to the copy: which NaN an operation returns, and the flags
+of a fused multiply-add with a NaN, follow libbid (`ctxNanOperand2_ctxnull` and
+`fmaNanOperand_ctxnull`).
 
 ## Intel's tests
 

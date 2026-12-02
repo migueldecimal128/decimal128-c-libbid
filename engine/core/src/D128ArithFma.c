@@ -323,36 +323,12 @@ static D128 fmaSlow_rnd_ctxnull(D128 x, D128 y, D128 a, U256 prod, Round roundin
                                       (int)d128_qExp(a), aCoeff, zeroSign, rounding, ctxnull);
 }
 
-// NaN propagation across three operands. sNaN priority: if any operand is
-// sNaN, signal invalid-op and pick an sNaN to quiet; otherwise pick the
-// first qNaN in (x, y, a) order. IEEE 754 also requires invalid-op to be
-// raised if the product would have been 0*INF, even when a NaN is being
-// propagated.
+// NaN propagation across three operands, in libbid's order: y, then a, then x.
+// Any sNaN signals invalid-op. 0*INF with a NaN addend does not.
 static D128 fmaNanOperand_ctxnull(D128 x, D128 y, D128 a, Context *ctxnull) {
-    bool hasSNAN = d128_isSNAN(x) || d128_isSNAN(y) || d128_isSNAN(a);
-
-    D128 pickedNaN;
-    if (hasSNAN) {
-        if (d128_isSNAN(x)) { pickedNaN = x; }
-        else if (d128_isSNAN(y)) { pickedNaN = y; }
-        else { pickedNaN = a; }
-    } else {
-        if (d128_isNAN(x)) { pickedNaN = x; }
-        else if (d128_isNAN(y)) { pickedNaN = y; }
-        else { pickedNaN = a; }
-    }
-
-    D128 quieted = d128_quieted(pickedNaN);
-
-    if (hasSNAN) {
+    D128 quieted = d128_quieted((d128_isNAN(y)) ? y : (d128_isNAN(a)) ? a : x);
+    if (d128_isSNAN(x) || d128_isSNAN(y) || d128_isSNAN(a)) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_SNAN_OPERAND, quieted);
-    }
-    // No sNaN: if the NaN is only a AND the product is 0*INF, still signal.
-    bool aIsTheOnlyNaN = !d128_isNAN(x) && !d128_isNAN(y) && d128_isNAN(a);
-    if (aIsTheOnlyNaN) {
-        if ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))) {
-            return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_MUL_ZERO_BY_INFINITY, quieted);
-        }
     }
     return quieted;
 }
