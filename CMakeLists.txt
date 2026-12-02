@@ -39,3 +39,41 @@ add_executable(test_add tests/test_add.c)
 target_compile_options(test_add PRIVATE -Wall -Wextra)
 target_link_libraries(test_add PRIVATE bid)
 add_test(NAME test_add COMMAND test_add)
+
+# Intel's readtest, unchanged (tests/intel). Functions the library lacks are dummies.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(INTEL ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel)
+add_library(readtest_obj OBJECT tests/intel/readtest.c)
+target_compile_definitions(readtest_obj PRIVATE LINUX __intptr_t_defined
+    DECIMAL_CALL_BY_REFERENCE=${LIBBID_CALL_BY_REF}
+    DECIMAL_GLOBAL_ROUNDING=${LIBBID_GLOBAL_RND}
+    DECIMAL_GLOBAL_EXCEPTION_FLAGS=${LIBBID_GLOBAL_FLAGS})
+target_compile_options(readtest_obj PRIVATE -w -O0)
+set(SYMBOL_PREFIX "")
+if(APPLE)
+    set(SYMBOL_PREFIX "_")
+endif()
+add_custom_command(OUTPUT intel_stubs.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel_stubs.py
+        ${CMAKE_NM} "${SYMBOL_PREFIX}" $<TARGET_FILE:bid> intel_stubs.c $<TARGET_OBJECTS:readtest_obj>
+    DEPENDS tests/intel_stubs.py bid readtest_obj $<TARGET_OBJECTS:readtest_obj>
+    VERBATIM)
+add_executable(readtest $<TARGET_OBJECTS:readtest_obj> ${CMAKE_CURRENT_BINARY_DIR}/intel_stubs.c)
+target_link_libraries(readtest PRIVATE bid)
+set(INTEL_SKIP "")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
+    set(INTEL_SKIP ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel_skip_arm64.txt)
+endif()
+add_test(NAME intel COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel_run.py
+    $<TARGET_FILE:readtest> ${INTEL}/readtest.in
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel_functions.txt ${INTEL_SKIP})
+
+# Optional: run every planned function's tests on Intel's own library.
+set(INTEL_LIBBID "" CACHE FILEPATH "Intel's libbid.a, built in the same configuration")
+if(INTEL_LIBBID)
+    add_executable(readtest_intel $<TARGET_OBJECTS:readtest_obj>)
+    target_link_libraries(readtest_intel PRIVATE ${INTEL_LIBBID} m)
+    add_test(NAME intel_baseline COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel_run.py $<TARGET_FILE:readtest_intel>
+        ${INTEL}/readtest.in ${CMAKE_CURRENT_SOURCE_DIR}/tests/intel_planned.txt ${INTEL_SKIP})
+endif()

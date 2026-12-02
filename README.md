@@ -41,7 +41,7 @@ names, and all default to 0. Each build makes its own `libbid.a`.
 
 ## Build
 
-Needs gcc or clang on a little-endian 64-bit machine. No Windows support yet.
+Needs Python 3, and gcc or clang, on a little-endian 64-bit machine. No Windows support yet.
 
     cmake -S . -B build
     cmake --build build
@@ -53,7 +53,17 @@ Needs gcc or clang on a little-endian 64-bit machine. No Windows support yet.
 decimal128-c at commit `e9803e71a208c4b26f2faf7807b39b6ac6a59147`. Fixes made in
 decimal128-c after that commit have to be copied here by hand.
 
+## Intel's tests
+
+`tests/intel/` holds Intel's test program and test data, unchanged.
+`tests/intel_functions.txt` lists the functions tested so far, and
+`tests/intel_planned.txt` lists all the functions to come. To run the planned tests
+on Intel's own library, add `-DINTEL_LIBBID=/path/to/libbid.a`.
+
+On ARM, `tests/intel_skip_arm64.txt` drops the test lines that Intel's own library
+fails there.
+
 ## License
 
-MIT (`LICENSE`). Any file derived from Intel's sources keeps Intel's BSD-3 notice
-(`LICENSE.intel`); there are none yet.
+MIT (`LICENSE`). The files in `tests/intel/` are Intel's, under Intel's
+BSD-3 license (`LICENSE.intel`).
