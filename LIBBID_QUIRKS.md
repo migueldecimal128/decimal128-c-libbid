@@ -30,6 +30,17 @@ The tests are in `tests/test_misc.c`.
 | Q8 | A coefficient just below 10^33, whose high word equals 10^33's, is not padded by its last possible digit, so it overflows one exponent early | a finite result |
 | Q9 | As Q7: an inexact flag already set makes an exact tiny result underflow | no underflow |
 
+## `bid_strtod128`, `bid_wcstod128` (`bid_strtod.h`)
+
+Both have the odd cases of `bid128_from_string` too. The tests are in
+`tests/test_strtod.c`.
+
+| | What libbid does | Expected |
+|---|---|---|
+| Q12 | `1e+` is read whole, and gives NaN | standard C `strtod` gives 1, ending before the `e` |
+| Q13 | With no number in the text, the end is after the leading spaces | the start of the text |
+| Q14 | A sign and a point, such as `-.`, are a zero | no number |
+
 ## With global settings (`bid128_modf.c`, `bid128_noncomp.c`)
 
 The tests are in `tests/test_headers.c`.

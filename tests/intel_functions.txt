@@ -164,3 +164,5 @@ bid128_to_uint8_xrnint
 bid128_to_uint8_xrninta
 bid128_totalOrder
 bid128_totalOrderMag
+bid_strtod128
+bid_wcstod128

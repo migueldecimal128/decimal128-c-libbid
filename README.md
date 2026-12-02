@@ -5,8 +5,7 @@ A drop-in replacement for the decimal128 (`bid128_*`) part of Intel's libbid
 `libbid.a`.
 
 **Status: in progress.** The library and its headers work in all eight
-configurations. Still missing: `bid_strtod128` and `bid_wcstod128`, the DPD
-conversions, `exp`, `log`, `pow` and the like, and everything that involves decimal32
+configurations. Still missing: the DPD conversions, `exp`, `log`, `pow` and the like, and everything that involves decimal32
 or decimal64. Calling a missing function gives a link error.
 
 ## What is included
@@ -79,6 +78,6 @@ are skipped when testing it. They are not skipped for this library.
 
 ## License
 
-MIT (`LICENSE`). `src/bid128_from_string.c` and the headers in `include/` are derived
-from Intel's, and the files in `tests/intel/` are Intel's. All are under Intel's
+MIT (`LICENSE`). `src/bid128_from_string.c`, `src/bid128_strtod.c` and the headers in
+`include/` are derived from Intel's, and the files in `tests/intel/` are Intel's. All are under Intel's
 BSD-3 license (`LICENSE.intel`).

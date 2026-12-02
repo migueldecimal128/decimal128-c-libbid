@@ -214,6 +214,30 @@ RESULT(BID_UINT128) bid128_nan(OUT(BID_UINT128) const char *tagp) {
     RETURN(BID_UINT128) d128bid_nan(tagp, round, flags);
 }
 
+// The same shape in every configuration. Only global settings have any effect.
+#if DECIMAL_GLOBAL_ROUNDING
+#define STRTOD_RND _IDEC_glbround
+#else
+#define STRTOD_RND BID_ROUNDING_TO_NEAREST
+#endif
+
+#if DECIMAL_GLOBAL_EXCEPTION_FLAGS
+#define STRTOD_FLAGS &_IDEC_glbflags
+#else
+#define STRTOD_FLAGS &(_IDEC_flags){0}
+#endif
+
+BID_UINT128 d128bid_strtod(const char *, char **, _IDEC_round, _IDEC_flags *);
+BID_UINT128 d128bid_wcstod(const wchar_t *, wchar_t **, _IDEC_round, _IDEC_flags *);
+
+BID_UINT128 bid_strtod128(const char *ps_in, char **endptr) {
+    return d128bid_strtod(ps_in, endptr, STRTOD_RND, STRTOD_FLAGS);
+}
+
+BID_UINT128 bid_wcstod128(const wchar_t *ps_in, wchar_t **endptr) {
+    return d128bid_wcstod(ps_in, endptr, STRTOD_RND, STRTOD_FLAGS);
+}
+
 // Rounding modes other than the five are ignored.
 #define VALID_ROUND(r) ((r) <= BID_ROUNDING_TIES_AWAY)
 
