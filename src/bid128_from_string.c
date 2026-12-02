@@ -113,7 +113,7 @@ static BID_UINT128 underflow(uint64_t sign, int expon, u128 coeff, _IDEC_round r
 }
 
 // bid_get_BID128: coeff <= 10^34, biased exponent in any range.
-static BID_UINT128 finish(uint64_t sign, int expon, u128 coeff, _IDEC_round rnd, _IDEC_flags *pfpsf) {
+BID_UINT128 shim_getBid128(uint64_t sign, int expon, u128 coeff, _IDEC_round rnd, _IDEC_flags *pfpsf) {
     const u128 ten33 = pow10_128(DIGITS - 1);
     if (coeff == ten33 * 10) {
         expon++;
@@ -257,7 +257,7 @@ BID_UINT128 __bid128_from_string(char *ps, _IDEC_round rnd_mode, _IDEC_flags *pf
     }
     if (total <= DIGITS) {
         expon += BIAS - (total - before) - (int)pointZeros;
-        return finish(sign, expon, coeff, rnd_mode, pfpsf);
+        return shim_getBid128(sign, expon, coeff, rnd_mode, pfpsf);
     }
 
     expon += before + BIAS - DIGITS - (int)pointZeros;
@@ -306,5 +306,5 @@ BID_UINT128 __bid128_from_string(char *ps, _IDEC_round rnd_mode, _IDEC_flags *pf
     if (inexact) {
         *pfpsf |= INEXACT;
     }
-    return finish(sign, expon, coeff, rnd_mode, pfpsf);
+    return shim_getBid128(sign, expon, coeff, rnd_mode, pfpsf);
 }

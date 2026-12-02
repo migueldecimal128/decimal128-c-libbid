@@ -24,7 +24,7 @@ endif()
 set(ENGINE ${CMAKE_CURRENT_SOURCE_DIR}/engine)
 file(GLOB ENGINE_SOURCES CONFIGURE_DEPENDS ${ENGINE}/primitive/src/*.c ${ENGINE}/core/src/*.c)
 add_library(engine OBJECT ${ENGINE_SOURCES})
-add_library(bid STATIC src/bid128_arith.c src/bid128_compare.c src/bid128_from_int.c src/bid128_round_integral.c src/bid128_to_int.c src/bid128_from_string.c src/bid128_to_string.c $<TARGET_OBJECTS:engine>)
+add_library(bid STATIC src/bid128_arith.c src/bid128_compare.c src/bid128_exponent.c src/bid128_from_int.c src/bid128_round_integral.c src/bid128_to_int.c src/bid128_from_string.c src/bid128_to_string.c $<TARGET_OBJECTS:engine>)
 target_compile_options(bid PRIVATE -Wall -Wextra)
 foreach(t engine bid)
     set_target_properties(${t} PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -50,7 +50,9 @@ target_compile_definitions(readtest_obj PRIVATE LINUX __intptr_t_defined
     DECIMAL_CALL_BY_REFERENCE=${LIBBID_CALL_BY_REF}
     DECIMAL_GLOBAL_ROUNDING=${LIBBID_GLOBAL_RND}
     DECIMAL_GLOBAL_EXCEPTION_FLAGS=${LIBBID_GLOBAL_FLAGS})
-target_compile_options(readtest_obj PRIVATE -w -O0)
+# readtest prints int8 results as char and expects negative values, which plain char
+# cannot hold on ARM Linux.
+target_compile_options(readtest_obj PRIVATE -w -O0 -fsigned-char)
 set(SYMBOL_PREFIX "")
 if(APPLE)
     set(SYMBOL_PREFIX "_")

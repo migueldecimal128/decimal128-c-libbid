@@ -21,6 +21,15 @@ is what a reader would expect, not always a rule in the standard.
 
 `bid_internal.h`: Q5 and Q6 are in `handle_UF_128`.
 
+## `bid128_scalbn`, `ldexp`, `scalbln` (`bid128_scalb.c`, `bid128_ldexp.c`)
+
+No test in this repo covers these two.
+
+| | What libbid does | Expected |
+|---|---|---|
+| Q8 | A coefficient just below 10^33, whose high word equals 10^33's, is not padded by its last possible digit, so it overflows one exponent early | a finite result |
+| Q9 | As Q7: an inexact flag already set makes an exact tiny result underflow | no underflow |
+
 # Known differences: libbid bugs not copied
 
 ## `bid128_fma` (`bid128_fma.c`)

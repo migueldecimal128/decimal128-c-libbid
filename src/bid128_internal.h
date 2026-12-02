@@ -39,6 +39,10 @@ static inline Round shim_round(_IDEC_round rnd) {
     return (rnd < 5) ? map[rnd] : ROUND_TIES_TO_EVEN;
 }
 
+// libbid's bid_get_BID128 (bid128_from_string.c): rounds and packs a coefficient of at
+// most 10^34 with a biased exponent in any range.
+BID_UINT128 shim_getBid128(uint64_t sign, int expon, unsigned __int128 coeff, _IDEC_round rnd, _IDEC_flags *pfpsf);
+
 // Engine flag bits to libbid's DEC_FE_* bits.
 static inline _IDEC_flags shim_flags(Flags f) {
     _IDEC_flags r = 0;
