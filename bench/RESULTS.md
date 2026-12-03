@@ -10,26 +10,17 @@ All times are nanoseconds per call. Lower is better.
 
 ## Summary
 
-**Measured at 88fa515.** Since then these have become faster, and are not measured again here:
-`to_dpd128`, `pow` with whole powers from 3 to 1000, `bid64_to_bid128`, and the functions that
-take decimal64 inputs. The sizes are from just before those changes, which add about 2 KB of tables.
-
-There are 198 cases. We are faster in 148, slower in 31, and within 3% of Intel in 19.
-In the middle case we take 0.70 of Intel's time.
+There are 198 cases. We are faster in 155, slower in 24, and within 3% of Intel in 19.
+In the middle case we take 0.65 of Intel's time.
 
 Where we are more than 10% slower:
 
 | | ours / Intel |
 |---|--:|
 | `sin`, `cos`, `tan` and their inverses | 52 to 74 |
-| `sinh`, `cosh`, `tanh` and their inverses | 10 to 18 |
-| `div`, other rounding modes | 1.6 to 1.7 |
-| `pow`, power 3 | 1.45 |
-| `to_dpd128` | 1.30 |
-| `add`, other rounding modes | 1.1 to 1.3 |
-| `to_int32_rnint` | 1.13 |
-| `bid64_to_bid128` | 1.12 |
-| `add`, opposite signs, one number too small to matter (FQ_os) | 1.12 |
+| `sinh`, `cosh`, `tanh` and their inverses | 9.6 to 18 |
+| `add`, other rounding modes | 1.2 to 1.3 |
+| `to_int32_rnint` | 1.20 |
 
 Both kinds of trig function are slow on purpose: they aim for the correctly rounded
 result (`LIBBID_QUIRKS.md`, D4).
@@ -57,28 +48,28 @@ Code and tables together:
 
 | functions | Intel | ours | ours / Intel |
 |---|--:|--:|--:|
-| all 240 functions in both | 2,127 KB | 336 KB | 0.16 |
-| all but trig and hyperbolic | 1,246 KB | 313 KB | 0.25 |
-| also without exp, log, pow, roots, erf and gamma | 360 KB | 119 KB | 0.33 |
-| `add` `sub` `mul` `div` `from_string` `to_string` `quiet_less` `quiet_equal` | 113 KB | 39 KB | 0.35 |
+| all 240 functions in both | 2,127 KB | 343 KB | 0.16 |
+| all but trig and hyperbolic | 1,246 KB | 320 KB | 0.26 |
+| also without exp, log, pow, roots, erf and gamma | 360 KB | 125 KB | 0.35 |
+| `add` `sub` `mul` `div` `from_string` `to_string` `quiet_less` `quiet_equal` | 113 KB | 43 KB | 0.38 |
 
 Tables and other data only:
 
 | functions | Intel | ours | ours / Intel |
 |---|--:|--:|--:|
-| all 240 functions in both | 1,850 KB | 46 KB | 0.02 |
-| all but trig and hyperbolic | 984 KB | 43 KB | 0.04 |
-| also without exp, log, pow, roots, erf and gamma | 143 KB | 31 KB | 0.21 |
+| all 240 functions in both | 1,850 KB | 48 KB | 0.03 |
+| all but trig and hyperbolic | 984 KB | 45 KB | 0.05 |
+| also without exp, log, pow, roots, erf and gamma | 143 KB | 32 KB | 0.23 |
 | `add` `sub` `mul` `div` `from_string` `to_string` `quiet_less` `quiet_equal` | 52 KB | 12 KB | 0.22 |
 
 Code only:
 
 | functions | Intel | ours | ours / Intel |
 |---|--:|--:|--:|
-| all 240 functions in both | 278 KB | 290 KB | 1.05 |
-| all but trig and hyperbolic | 262 KB | 270 KB | 1.03 |
-| also without exp, log, pow, roots, erf and gamma | 217 KB | 89 KB | 0.41 |
-| `add` `sub` `mul` `div` `from_string` `to_string` `quiet_less` `quiet_equal` | 61 KB | 27 KB | 0.45 |
+| all 240 functions in both | 278 KB | 295 KB | 1.06 |
+| all but trig and hyperbolic | 262 KB | 275 KB | 1.05 |
+| also without exp, log, pow, roots, erf and gamma | 217 KB | 93 KB | 0.43 |
+| `add` `sub` `mul` `div` `from_string` `to_string` `quiet_less` `quiet_equal` | 61 KB | 31 KB | 0.51 |
 
 The largest tables, with all 240 functions:
 
@@ -90,20 +81,20 @@ The largest tables, with all 240 functions:
 | `bid_breakpoints_binary128` 155.2 KB | `DPD_VALUE` 2.0 KB |
 | `bid_exponents_binary128` 38.8 KB | `POW10` 2.0 KB |
 | `bid_multipliers1_binary64` 20.9 KB | `RECIP10_128_M` 2.0 KB |
-| `bid_multipliers2_binary64` 20.9 KB | `FIXED_INV` (3 copies) 1.8 KB |
-| `bid_breakpoints_binary64` 10.4 KB | `RMP10_192_M` 1.8 KB |
-
+| `bid_multipliers2_binary64` 20.9 KB | `DPD_GROUP` 2.0 KB |
+| `bid_breakpoints_binary64` 10.4 KB | `FIXED_INV` (3 copies) 1.8 KB |
 
 ## How it was measured
 
-- 2026-12-03, Apple M3 Pro, macOS 26.6.2, Apple clang 21, on wall power, otherwise idle.
+- 2026-12-03, Apple M3 Pro, macOS 26.6.2, Apple clang 21, on wall power. Checked once
+  a minute, the Mac was idle apart from a few short bursts of macOS background work.
 - All of it comes from `run.py` in one go: 4 sessions of 25 runs, a minute apart. Each
   time is the median of the 100 runs.
 - A run times each case fifteen times, at least 5 ms each, and keeps the fastest.
 - The three libraries ran in turn, and took turns going first.
 - Configuration `000`, `-O3 -march=native`, no link-time optimization, ties to even
   unless the table says otherwise.
-- c-libbid 88fa515, decimal128-c e9803e7, decimal128-resources a8e0e7d.
+- c-libbid de645be, decimal128-c e9803e7, decimal128-resources a8e0e7d.
 - x86-64 has not been measured.
 
 ## What the names mean
@@ -131,264 +122,264 @@ same on every run. Math functions get 34-digit numbers unless the name says othe
 
 | | Intel | ours | ours / Intel | drift |
 |---|--:|--:|--:|--:|
-| add SQ_ss | 10.85 | 3.40 | 0.31 | 3.7% |
-| sub SQ_ss | 10.07 | 4.69 | 0.47 | 3.2% |
-| add SQ_os | 9.85 | 4.77 | 0.48 | 3.3% |
-| sub SQ_os | 11.33 | 3.42 | 0.30 | 22.8% |
-| add NQ_ss | 10.63 | 6.31 | 0.59 | 1.8% |
-| sub NQ_ss | 13.07 | 6.44 | 0.49 | 4.1% |
-| add NQ_os | 10.51 | 6.32 | 0.60 | 0.5% |
-| sub NQ_os | 12.87 | 6.44 | 0.50 | 2.1% |
-| add MQ_ss | 10.49 | 5.87 | 0.56 | 1.5% |
-| sub MQ_ss | 12.76 | 5.99 | 0.47 | 2.5% |
-| add MQ_os | 10.48 | 5.87 | 0.56 | 1.1% |
-| sub MQ_os | 12.63 | 5.99 | 0.47 | 2.0% |
-| add OQ_ss | 14.99 | 14.16 | 0.94 | 0.5% |
-| sub OQ_ss | 17.22 | 14.43 | 0.84 | 0.4% |
-| add OQ_os | 16.52 | 14.30 | 0.87 | 0.2% |
-| sub OQ_os | 15.66 | 14.14 | 0.90 | 0.6% |
-| add FQ_ss | 10.59 | 10.69 | 1.01 | 0.7% |
-| sub FQ_ss | 10.10 | 10.97 | 1.09 | 0.2% |
-| add FQ_os | 10.33 | 11.55 | 1.12 | 2.4% |
-| sub FQ_os | 9.89 | 10.16 | 1.03 | 1.5% |
-| add money | 12.84 | 2.06 | 0.16 | 1.8% |
-| sub money | 11.82 | 2.84 | 0.24 | 2.2% |
+| add SQ_ss | 10.87 | 3.42 | 0.31 | 5.2% |
+| sub SQ_ss | 10.17 | 4.66 | 0.46 | 3.0% |
+| add SQ_os | 9.94 | 4.73 | 0.48 | 2.5% |
+| sub SQ_os | 10.17 | 3.69 | 0.36 | 7.1% |
+| add NQ_ss | 10.61 | 6.35 | 0.60 | 1.8% |
+| sub NQ_ss | 13.15 | 6.45 | 0.49 | 3.0% |
+| add NQ_os | 10.49 | 6.36 | 0.61 | 1.5% |
+| sub NQ_os | 12.97 | 6.45 | 0.50 | 3.4% |
+| add MQ_ss | 10.53 | 5.89 | 0.56 | 1.4% |
+| sub MQ_ss | 12.94 | 6.01 | 0.46 | 3.1% |
+| add MQ_os | 10.52 | 5.90 | 0.56 | 1.1% |
+| sub MQ_os | 12.87 | 6.00 | 0.47 | 4.1% |
+| add OQ_ss | 14.96 | 14.28 | 0.95 | 0.2% |
+| sub OQ_ss | 17.25 | 14.55 | 0.84 | 0.4% |
+| add OQ_os | 16.50 | 14.68 | 0.89 | 0.3% |
+| sub OQ_os | 15.66 | 14.29 | 0.91 | 0.6% |
+| add FQ_ss | 10.59 | 9.43 | 0.89 | 0.3% |
+| sub FQ_ss | 10.09 | 10.48 | 1.04 | 0.4% |
+| add FQ_os | 10.40 | 10.29 | 0.99 | 4.0% |
+| sub FQ_os | 9.93 | 9.46 | 0.95 | 0.9% |
+| add money | 12.87 | 2.06 | 0.16 | 1.8% |
+| sub money | 11.94 | 2.84 | 0.24 | 6.1% |
 
 ## Multiply, divide and FMA
 
 | | Intel | ours | ours / Intel | drift |
 |---|--:|--:|--:|--:|
-| mul CP | 23.02 | 2.73 | 0.12 | 1.4% |
-| mul WP | 33.29 | 13.99 | 0.42 | 1.5% |
-| mul XP | 43.08 | 13.86 | 0.32 | 1.3% |
-| div CD | 36.90 | 11.31 | 0.31 | 3.4% |
-| div WD | 37.80 | 13.40 | 0.35 | 2.6% |
-| div XD | 38.86 | 23.42 | 0.60 | 0.5% |
-| div ET | 11.38 | 10.26 | 0.90 | 3.1% |
-| div PT | 11.31 | 4.01 | 0.35 | 3.5% |
-| fma FN | 85.21 | 27.12 | 0.32 | 2.9% |
-| fma FF | 65.33 | 23.68 | 0.36 | 0.9% |
+| mul CP | 23.34 | 2.79 | 0.12 | 2.8% |
+| mul WP | 33.71 | 14.26 | 0.42 | 2.8% |
+| mul XP | 43.26 | 14.21 | 0.33 | 2.9% |
+| div CD | 36.91 | 11.43 | 0.31 | 4.6% |
+| div WD | 37.83 | 13.24 | 0.35 | 1.3% |
+| div XD | 38.86 | 23.64 | 0.61 | 2.2% |
+| div ET | 11.61 | 10.55 | 0.91 | 2.9% |
+| div PT | 11.43 | 3.71 | 0.32 | 2.7% |
+| fma FN | 86.91 | 27.15 | 0.31 | 3.8% |
+| fma FF | 65.40 | 23.68 | 0.36 | 0.3% |
 
 ## Mixed inputs
 
 | | Intel | ours | ours / Intel | drift |
 |---|--:|--:|--:|--:|
-| add | 25.79 | 12.53 | 0.49 | 1.7% |
-| sub | 26.10 | 10.10 | 0.39 | 2.5% |
-| quiet_less | 7.26 | 5.18 | 0.71 | 0.7% |
-| mul | 38.50 | 10.32 | 0.27 | 2.3% |
-| div | 28.56 | 19.05 | 0.67 | 1.7% |
-| fma | 75.71 | 27.07 | 0.36 | 4.3% |
+| add | 25.83 | 12.74 | 0.49 | 3.1% |
+| sub | 26.14 | 10.79 | 0.41 | 3.7% |
+| quiet_less | 7.26 | 5.47 | 0.75 | 1.9% |
+| mul | 39.11 | 10.74 | 0.27 | 5.2% |
+| div | 29.39 | 18.85 | 0.64 | 6.9% |
+| fma | 76.26 | 27.39 | 0.36 | 3.2% |
 
 ## Chained
 
 | | Intel | ours | ours / Intel | drift |
 |---|--:|--:|--:|--:|
-| add | 22.37 | 12.54 | 0.56 | 1.8% |
-| mul | 38.83 | 14.29 | 0.37 | 1.3% |
-| div | 45.24 | 22.54 | 0.50 | 0.2% |
-| fma | 76.61 | 27.60 | 0.36 | 1.6% |
-| sqrt | 78.21 | 57.42 | 0.73 | 0.3% |
+| add | 22.58 | 12.76 | 0.57 | 2.8% |
+| mul | 39.41 | 14.38 | 0.36 | 3.1% |
+| div | 45.23 | 22.00 | 0.49 | 0.9% |
+| fma | 76.59 | 28.09 | 0.37 | 3.4% |
+| sqrt | 78.26 | 57.45 | 0.73 | 0.3% |
 
 ## Other rounding modes
 
 | | Intel | ours | ours / Intel | drift |
 |---|--:|--:|--:|--:|
-| add, down | 26.04 | 29.91 | 1.15 | 7.0% |
-| add, up | 24.02 | 29.97 | 1.25 | 14.0% |
-| add, to zero | 26.24 | 29.95 | 1.14 | 7.0% |
-| add, ties away | 23.62 | 29.97 | 1.27 | 10.4% |
-| mul, down | 43.92 | 19.18 | 0.44 | 1.0% |
-| mul, up | 43.79 | 19.18 | 0.44 | 1.1% |
-| mul, to zero | 40.10 | 19.18 | 0.48 | 1.5% |
-| mul, ties away | 40.18 | 19.19 | 0.48 | 0.9% |
-| div, down | 29.95 | 48.90 | 1.63 | 1.6% |
-| div, up | 29.17 | 48.93 | 1.68 | 3.9% |
-| div, to zero | 28.67 | 48.94 | 1.71 | 1.4% |
-| div, ties away | 30.36 | 48.93 | 1.61 | 1.4% |
-| fma, down | 83.04 | 58.45 | 0.70 | 1.4% |
-| fma, up | 82.95 | 58.48 | 0.70 | 1.4% |
-| fma, to zero | 83.24 | 58.43 | 0.70 | 1.5% |
-| fma, ties away | 83.45 | 58.46 | 0.70 | 1.4% |
-| sqrt, down | 74.32 | 41.00 | 0.55 | 0.6% |
-| sqrt, up | 74.07 | 40.87 | 0.55 | 0.4% |
-| sqrt, to zero | 73.93 | 40.86 | 0.55 | 0.3% |
-| sqrt, ties away | 72.33 | 40.85 | 0.56 | 0.4% |
-| quantize, down | 5.16 | 4.54 | 0.88 | 0.7% |
-| quantize, up | 5.75 | 4.26 | 0.74 | 0.7% |
-| quantize, to zero | 5.50 | 4.16 | 0.76 | 1.8% |
-| quantize, ties away | 6.00 | 4.19 | 0.70 | 0.3% |
+| add, down | 26.10 | 30.47 | 1.17 | 7.2% |
+| add, up | 24.80 | 30.51 | 1.23 | 8.5% |
+| add, to zero | 26.28 | 30.52 | 1.16 | 7.4% |
+| add, ties away | 24.30 | 30.52 | 1.26 | 4.7% |
+| mul, down | 44.53 | 18.99 | 0.43 | 3.0% |
+| mul, up | 44.45 | 19.00 | 0.43 | 3.1% |
+| mul, to zero | 40.77 | 18.99 | 0.47 | 3.4% |
+| mul, ties away | 41.03 | 18.99 | 0.46 | 3.1% |
+| div, down | 30.24 | 16.49 | 0.55 | 3.1% |
+| div, up | 30.45 | 16.28 | 0.53 | 6.1% |
+| div, to zero | 29.19 | 16.28 | 0.56 | 3.0% |
+| div, ties away | 30.35 | 16.28 | 0.54 | 2.6% |
+| fma, down | 83.04 | 59.47 | 0.72 | 2.8% |
+| fma, up | 82.95 | 59.46 | 0.72 | 2.5% |
+| fma, to zero | 83.27 | 59.48 | 0.71 | 2.7% |
+| fma, ties away | 83.44 | 59.50 | 0.71 | 2.6% |
+| sqrt, down | 74.34 | 40.79 | 0.55 | 1.8% |
+| sqrt, up | 74.21 | 40.72 | 0.55 | 1.7% |
+| sqrt, to zero | 74.00 | 40.71 | 0.55 | 1.8% |
+| sqrt, ties away | 72.51 | 40.73 | 0.56 | 1.7% |
+| quantize, down | 5.16 | 4.68 | 0.91 | 11.9% |
+| quantize, up | 5.75 | 5.00 | 0.87 | 3.9% |
+| quantize, to zero | 5.44 | 4.51 | 0.83 | 2.6% |
+| quantize, ties away | 5.98 | 4.61 | 0.77 | 6.4% |
 
 ## Integers
 
 | | Intel | ours | ours / Intel | drift |
 |---|--:|--:|--:|--:|
-| to_int64_rnint | 5.72 | 4.50 | 0.79 | 18.1% |
-| to_int32_rnint | 4.75 | 5.36 | 1.13 | 1.3% |
-| to_int32_xint | 5.08 | 4.82 | 0.95 | 0.4% |
-| to_int64_int | 5.20 | 4.86 | 0.93 | 1.1% |
-| to_int64_xfloor | 6.03 | 4.89 | 0.81 | 2.5% |
-| to_uint32_int | 4.92 | 4.72 | 0.96 | 0.6% |
-| to_uint64_int | 5.33 | 4.50 | 0.85 | 0.6% |
-| llrint | 6.40 | 5.23 | 0.82 | 1.0% |
-| llround | 7.59 | 4.91 | 0.65 | 7.2% |
-| from_int32 | 0.74 | 0.74 | 1.00 | 0.0% |
-| from_int64 | 0.74 | 0.74 | 1.00 | 0.0% |
+| to_int64_rnint | 5.75 | 5.02 | 0.87 | 1.4% |
+| to_int32_rnint | 4.77 | 5.72 | 1.20 | 1.8% |
+| to_int32_xint | 5.08 | 4.79 | 0.94 | 0.3% |
+| to_int64_int | 5.26 | 5.05 | 0.96 | 6.3% |
+| to_int64_xfloor | 6.00 | 4.89 | 0.82 | 4.6% |
+| to_uint32_int | 4.92 | 4.75 | 0.97 | 0.1% |
+| to_uint64_int | 5.29 | 4.51 | 0.85 | 2.1% |
+| llrint | 6.42 | 5.69 | 0.89 | 1.5% |
+| llround | 7.29 | 4.96 | 0.68 | 2.8% |
+| from_int32 | 0.74 | 0.74 | 1.00 | 1.1% |
+| from_int64 | 0.74 | 0.74 | 1.00 | 0.3% |
 | from_uint64 | 0.74 | 0.74 | 1.00 | 0.0% |
-| round_integral_exact | 6.85 | 4.78 | 0.70 | 2.8% |
-| round_integral_nearest_even | 5.21 | 4.15 | 0.80 | 0.8% |
-| round_integral_nearest_away | 5.66 | 5.23 | 0.93 | 1.8% |
-| round_integral_negative | 4.92 | 4.55 | 0.92 | 2.1% |
-| round_integral_zero | 4.62 | 3.77 | 0.82 | 4.9% |
-| nearbyint | 6.59 | 4.09 | 0.62 | 3.5% |
+| round_integral_exact | 6.96 | 4.03 | 0.58 | 3.0% |
+| round_integral_nearest_even | 5.21 | 5.70 | 1.09 | 2.4% |
+| round_integral_nearest_away | 5.67 | 4.52 | 0.80 | 2.4% |
+| round_integral_negative | 4.93 | 5.07 | 1.03 | 3.4% |
+| round_integral_zero | 4.62 | 4.44 | 0.96 | 3.9% |
+| nearbyint | 6.69 | 4.52 | 0.68 | 3.6% |
 
 ## Roots
 
 | | Intel | ours | ours / Intel | drift |
 |---|--:|--:|--:|--:|
-| sqrt, 30 digits | 73.41 | 40.72 | 0.55 | 1.7% |
-| sqrt, numbers like 123.45 | 75.93 | 44.82 | 0.59 | 0.1% |
-| cbrt, numbers like 123.45 | 119 | 57.53 | 0.48 | 0.0% |
-| cbrt, 0.01 to 1000 | 121 | 57.81 | 0.48 | 0.1% |
-| hypot, 0.01 to 1000 | 110 | 74.37 | 0.67 | 1.5% |
+| sqrt, 30 digits | 73.43 | 41.03 | 0.56 | 2.0% |
+| sqrt, numbers like 123.45 | 75.94 | 44.83 | 0.59 | 0.1% |
+| cbrt, numbers like 123.45 | 119 | 57.53 | 0.48 | 0.1% |
+| cbrt, 0.01 to 1000 | 121 | 57.78 | 0.48 | 0.0% |
+| hypot, 0.01 to 1000 | 112 | 73.83 | 0.66 | 3.2% |
 
 ## exp, log and pow
 
 | | Intel | ours | ours / Intel | drift |
 |---|--:|--:|--:|--:|
-| log, 30 digits, wide range | 202 | 101 | 0.50 | 0.7% |
-| exp, numbers like 12.3456789 | 208 | 91.93 | 0.44 | 1.9% |
-| exp, -20 to 20 | 213 | 92.59 | 0.43 | 1.4% |
-| exp, -0.01 to 0.01 | 153 | 93.21 | 0.61 | 1.1% |
-| exp2, -60 to 60 | 212 | 108 | 0.51 | 1.4% |
-| exp10, -10 to 10 | 191 | 100 | 0.53 | 0.2% |
-| expm1, -2 to 2 | 199 | 122 | 0.61 | 1.2% |
-| expm1, -0.01 to 0.01 | 128 | 117 | 0.91 | 1.5% |
-| log, 0.01 to 1000 | 196 | 100 | 0.51 | 1.1% |
-| log, 1 to 1.01 | 260 | 100.00 | 0.38 | 1.1% |
-| log2, 0.01 to 1000 | 193 | 108 | 0.56 | 1.4% |
-| log10, 0.01 to 1000 | 213 | 107 | 0.50 | 1.2% |
-| log1p, -0.5 to 2 | 189 | 107 | 0.57 | 0.1% |
-| log1p, -0.01 to 0.01 | 153 | 108 | 0.71 | 0.1% |
-| exp, numbers like 12.34 | 207 | 90.58 | 0.44 | 1.7% |
-| exp10, numbers like 12.34 | 172 | 98.30 | 0.57 | 0.1% |
-| log, numbers like 123.45 | 194 | 99.31 | 0.51 | 1.2% |
-| log10, numbers like 123.45 | 211 | 106 | 0.50 | 1.0% |
-| pow, power not whole | 619 | 186 | 0.30 | 1.8% |
-| pow, power 2 | 78.60 | 12.09 | 0.15 | 3.0% |
-| pow, power 3 | 121 | 175 | 1.45 | 1.0% |
-| pow, power 10 | 221 | 175 | 0.79 | 0.3% |
-| pow, power 100 | 438 | 176 | 0.40 | 0.4% |
-| pow, power 365 | 695 | 175 | 0.25 | 1.2% |
-| pow, power 10950 | 1,009 | 175 | 0.17 | 0.4% |
-| pow, numbers like 1.0525, power 30 | 233 | 174 | 0.75 | 0.6% |
+| log, 30 digits, wide range | 206 | 103 | 0.50 | 3.5% |
+| exp, numbers like 12.3456789 | 211 | 91.86 | 0.43 | 3.1% |
+| exp, -20 to 20 | 218 | 92.42 | 0.42 | 3.7% |
+| exp, -0.01 to 0.01 | 158 | 93.22 | 0.59 | 5.5% |
+| exp2, -60 to 60 | 214 | 108 | 0.51 | 2.4% |
+| exp10, -10 to 10 | 191 | 101 | 0.53 | 1.3% |
+| expm1, -2 to 2 | 203 | 122 | 0.60 | 2.7% |
+| expm1, -0.01 to 0.01 | 130 | 117 | 0.90 | 2.7% |
+| log, 0.01 to 1000 | 198 | 101 | 0.51 | 3.1% |
+| log, 1 to 1.01 | 263 | 102 | 0.39 | 3.4% |
+| log2, 0.01 to 1000 | 196 | 109 | 0.56 | 2.6% |
+| log10, 0.01 to 1000 | 216 | 108 | 0.50 | 2.9% |
+| log1p, -0.5 to 2 | 189 | 109 | 0.57 | 2.2% |
+| log1p, -0.01 to 0.01 | 153 | 110 | 0.72 | 2.1% |
+| exp, numbers like 12.34 | 210 | 90.62 | 0.43 | 2.9% |
+| exp10, numbers like 12.34 | 173 | 98.12 | 0.57 | 1.5% |
+| log, numbers like 123.45 | 197 | 100 | 0.51 | 3.0% |
+| log10, numbers like 123.45 | 215 | 107 | 0.50 | 2.9% |
+| pow, power not whole | 620 | 187 | 0.30 | 1.3% |
+| pow, power 2 | 78.83 | 12.37 | 0.16 | 0.9% |
+| pow, power 3 | 121 | 18.28 | 0.15 | 0.7% |
+| pow, power 10 | 221 | 26.15 | 0.12 | 1.0% |
+| pow, power 100 | 438 | 43.91 | 0.10 | 1.1% |
+| pow, power 365 | 698 | 63.00 | 0.09 | 4.9% |
+| pow, power 10950 | 1,010 | 175 | 0.17 | 0.8% |
+| pow, numbers like 1.0525, power 30 | 233 | 39.47 | 0.17 | 1.9% |
 
 ## Comparisons and simple functions
 
 | | Intel | ours | ours / Intel | drift |
 |---|--:|--:|--:|--:|
 | quiet_equal | 4.03 | 2.12 | 0.53 | 0.0% |
-| quiet_less | 6.32 | 5.57 | 0.88 | 0.4% |
-| quiet_greater_equal | 7.35 | 5.42 | 0.74 | 1.4% |
+| quiet_less | 6.34 | 5.44 | 0.86 | 1.1% |
+| quiet_greater_equal | 7.36 | 5.35 | 0.73 | 1.8% |
 | quiet_unordered | 0.80 | 0.80 | 1.00 | 0.0% |
-| signaling_less | 6.32 | 5.36 | 0.85 | 2.6% |
-| totalOrder | 7.30 | 7.59 | 1.04 | 1.4% |
-| sameQuantum | 1.10 | 1.06 | 0.97 | 0.1% |
-| isNaN | 0.74 | 0.74 | 1.00 | 0.0% |
+| signaling_less | 6.33 | 5.47 | 0.86 | 1.6% |
+| totalOrder | 7.24 | 7.59 | 1.05 | 2.1% |
+| sameQuantum | 1.10 | 1.06 | 0.97 | 0.0% |
+| isNaN | 0.74 | 0.74 | 1.00 | 1.2% |
 | isZero | 1.06 | 1.06 | 1.00 | 0.0% |
-| isNormal | 2.42 | 1.23 | 0.51 | 2.0% |
-| class | 1.73 | 1.55 | 0.89 | 1.9% |
-| minnum | 9.18 | 5.05 | 0.55 | 2.3% |
-| maxnum | 8.43 | 4.98 | 0.59 | 0.9% |
-| maxnum_mag | 7.99 | 4.47 | 0.56 | 1.4% |
+| isNormal | 2.43 | 1.23 | 0.51 | 3.2% |
+| class | 1.73 | 1.73 | 1.00 | 1.0% |
+| minnum | 9.25 | 4.75 | 0.51 | 1.1% |
+| maxnum | 8.43 | 4.60 | 0.55 | 0.2% |
+| maxnum_mag | 8.03 | 4.53 | 0.56 | 3.3% |
 | negate | 0.74 | 0.74 | 1.00 | 0.0% |
 | abs | 0.74 | 0.74 | 1.00 | 0.0% |
-| copySign | 0.77 | 0.78 | 1.01 | 1.6% |
+| copySign | 0.79 | 0.79 | 1.01 | 3.6% |
 
 ## Exponents and remainders
 
 | | Intel | ours | ours / Intel | drift |
 |---|--:|--:|--:|--:|
-| quantize, money | 6.39 | 4.76 | 0.75 | 1.0% |
-| rem, money | 10.17 | 5.68 | 0.56 | 0.4% |
-| fmod, money | 9.53 | 4.55 | 0.48 | 0.1% |
-| fdim, money | 10.03 | 5.91 | 0.59 | 0.5% |
-| modf | 17.63 | 9.05 | 0.51 | 0.5% |
-| frexp | 5.29 | 2.38 | 0.45 | 0.5% |
+| quantize, money | 6.40 | 5.12 | 0.80 | 0.8% |
+| rem, money | 10.10 | 5.68 | 0.56 | 1.3% |
+| fmod, money | 9.53 | 4.54 | 0.48 | 0.2% |
+| fdim, money | 10.03 | 6.23 | 0.62 | 1.2% |
+| modf | 17.61 | 9.05 | 0.51 | 0.3% |
+| frexp | 5.29 | 2.38 | 0.45 | 0.3% |
 | scalbn | 1.32 | 1.06 | 0.80 | 0.0% |
 | ldexp | 1.32 | 1.06 | 0.80 | 0.0% |
 | ilogb | 2.04 | 1.85 | 0.91 | 0.1% |
-| logb | 3.09 | 2.65 | 0.86 | 0.0% |
-| quantexp | 1.05 | 1.04 | 0.99 | 2.1% |
+| logb | 3.09 | 2.38 | 0.77 | 0.0% |
+| quantexp | 1.06 | 1.06 | 1.00 | 2.0% |
 | quantum | 1.06 | 1.06 | 1.00 | 0.0% |
-| nextup | 6.18 | 3.83 | 0.62 | 1.6% |
-| nextafter | 30.89 | 11.60 | 0.38 | 6.5% |
-| quantize, 30 digits | 6.23 | 4.85 | 0.78 | 1.0% |
-| rem, 30 digits | 14.03 | 11.41 | 0.81 | 1.3% |
-| fmod, 30 digits | 13.23 | 10.16 | 0.77 | 1.4% |
+| nextup | 6.22 | 3.83 | 0.62 | 4.2% |
+| nextafter | 31.53 | 11.59 | 0.37 | 5.9% |
+| quantize, 30 digits | 6.24 | 5.07 | 0.81 | 0.8% |
+| rem, 30 digits | 14.32 | 11.45 | 0.80 | 3.8% |
+| fmod, 30 digits | 13.36 | 10.23 | 0.77 | 3.1% |
 
 ## Text and other formats
 
 | | Intel | ours | ours / Intel | drift |
 |---|--:|--:|--:|--:|
-| to_string, money | 7.45 | 7.58 | 1.02 | 0.4% |
-| from_string, money | 17.97 | 17.98 | 1.00 | 6.0% |
-| strtod128, money | 49.99 | 48.57 | 0.97 | 1.4% |
-| to_string, 30 digits | 19.41 | 13.43 | 0.69 | 0.1% |
-| from_string, 30 digits | 33.50 | 34.48 | 1.03 | 6.8% |
-| strtod128, 30 digits | 69.71 | 69.90 | 1.00 | 3.3% |
-| to_dpd128 | 40.44 | 52.57 | 1.30 | 1.8% |
-| dpd_to_bid128 | 4.55 | 3.74 | 0.82 | 1.0% |
-| to_bid64 | 4.24 | 2.47 | 0.58 | 0.4% |
-| bid64_to_bid128 | 1.32 | 1.48 | 1.12 | 0.1% |
-| bid128dd_add | 14.69 | 4.98 | 0.34 | 1.0% |
-| bid128dd_mul | 22.86 | 3.00 | 0.13 | 0.7% |
-| to_binary64, money | 12.58 | 10.62 | 0.84 | 0.6% |
-| to_binary32, money | 13.25 | 10.45 | 0.79 | 0.8% |
-| to_binary64, 34 digits | 14.67 | 9.58 | 0.65 | 1.5% |
-| to_binary32, 34 digits | 12.95 | 9.66 | 0.75 | 1.7% |
-| binary64_to_bid128 | 14.76 | 7.10 | 0.48 | 0.6% |
+| to_string, money | 7.45 | 7.22 | 0.97 | 0.3% |
+| from_string, money | 18.24 | 18.04 | 0.99 | 4.4% |
+| strtod128, money | 50.82 | 48.52 | 0.95 | 5.1% |
+| to_string, 30 digits | 19.41 | 13.34 | 0.69 | 0.1% |
+| from_string, 30 digits | 33.71 | 34.53 | 1.02 | 5.4% |
+| strtod128, 30 digits | 69.81 | 69.61 | 1.00 | 3.1% |
+| to_dpd128 | 40.44 | 9.80 | 0.24 | 2.7% |
+| dpd_to_bid128 | 4.55 | 3.74 | 0.82 | 0.7% |
+| to_bid64 | 4.24 | 2.46 | 0.58 | 0.2% |
+| bid64_to_bid128 | 1.32 | 1.31 | 0.99 | 0.1% |
+| bid128dd_add | 14.91 | 4.62 | 0.31 | 3.4% |
+| bid128dd_mul | 23.24 | 2.75 | 0.12 | 2.9% |
+| to_binary64, money | 12.63 | 10.48 | 0.83 | 1.2% |
+| to_binary32, money | 13.25 | 10.78 | 0.81 | 2.9% |
+| to_binary64, 34 digits | 14.69 | 9.73 | 0.66 | 3.1% |
+| to_binary32, 34 digits | 12.93 | 9.81 | 0.76 | 3.6% |
+| binary64_to_bid128 | 14.79 | 7.10 | 0.48 | 0.5% |
 | binary32_to_bid128 | 2.82 | 2.72 | 0.96 | 0.0% |
 
 ## Trigonometry
 
 | | Intel | ours | ours / Intel | drift |
 |---|--:|--:|--:|--:|
-| sin, -3 to 3 | 143 | 7,554 | 52.70 | 0.1% |
-| cos, -3 to 3 | 144 | 7,557 | 52.53 | 0.1% |
-| tan, -3 to 3 | 201 | 14,961 | 74.29 | 0.1% |
-| sin, 100 to 1000 | 142 | 7,498 | 52.65 | 0.1% |
-| sin, 1e20 to 1e21 | 142 | 7,350 | 51.61 | 0.1% |
-| asin, -1 to 1 | 272 | 16,062 | 59.03 | 0.1% |
-| acos, -1 to 1 | 279 | 16,092 | 57.62 | 0.2% |
-| atan, -10 to 10 | 237 | 15,549 | 65.70 | 0.1% |
-| atan2, -10 to 10 | 298 | 15,742 | 52.87 | 0.1% |
-| sinh, -5 to 5 | 359 | 3,440 | 9.57 | 2.0% |
-| cosh, -5 to 5 | 358 | 3,440 | 9.62 | 2.1% |
-| tanh, -5 to 5 | 219 | 3,679 | 16.80 | 1.6% |
-| asinh, -100 to 100 | 235 | 4,209 | 17.94 | 1.5% |
-| acosh, 1 to 100 | 242 | 4,210 | 17.39 | 1.4% |
-| atanh, -0.99 to 0.99 | 299 | 4,164 | 13.94 | 1.3% |
+| sin, -3 to 3 | 143 | 7,542 | 52.57 | 1.7% |
+| cos, -3 to 3 | 144 | 7,553 | 52.46 | 1.7% |
+| tan, -3 to 3 | 201 | 14,971 | 74.33 | 2.1% |
+| sin, 100 to 1000 | 142 | 7,491 | 52.58 | 1.8% |
+| sin, 1e20 to 1e21 | 143 | 7,345 | 51.54 | 1.8% |
+| asin, -1 to 1 | 274 | 16,272 | 59.44 | 2.1% |
+| acos, -1 to 1 | 281 | 16,307 | 57.93 | 2.2% |
+| atan, -10 to 10 | 237 | 15,722 | 66.41 | 2.0% |
+| atan2, -10 to 10 | 298 | 15,919 | 53.49 | 2.1% |
+| sinh, -5 to 5 | 365 | 3,507 | 9.61 | 3.2% |
+| cosh, -5 to 5 | 365 | 3,502 | 9.61 | 3.1% |
+| tanh, -5 to 5 | 222 | 3,753 | 16.90 | 3.1% |
+| asinh, -100 to 100 | 234 | 4,286 | 18.30 | 3.2% |
+| acosh, 1 to 100 | 243 | 4,286 | 17.64 | 3.1% |
+| atanh, -0.99 to 0.99 | 298 | 4,248 | 14.23 | 3.1% |
 
 ## erf and gamma
 
 | | Intel | ours | ours / Intel | drift |
 |---|--:|--:|--:|--:|
-| erf, 0 to 1 | 185 | 188 | 1.02 | 0.1% |
-| erf, 1 to 3 | 639 | 666 | 1.04 | 0.4% |
-| erf, 3 to 8 | 620 | 585 | 0.94 | 1.0% |
-| erfc, 0 to 1 | 374 | 186 | 0.50 | 1.9% |
-| erfc, 1 to 3 | 846 | 656 | 0.78 | 1.2% |
-| erfc, 3 to 8 | 831 | 653 | 0.79 | 1.5% |
-| erfc, 8 to 100 | 560 | 514 | 0.92 | 1.1% |
-| tgamma, 1 to 3 | 870 | 224 | 0.26 | 1.7% |
-| tgamma, 3 to 40 | 1,025 | 335 | 0.33 | 1.6% |
-| tgamma, 40 to 2000 | 946 | 423 | 0.45 | 1.3% |
-| tgamma, -20 to 0 | 1,486 | 281 | 0.19 | 2.0% |
-| lgamma, 1 to 3 | 681 | 313 | 0.46 | 3.3% |
-| lgamma, 3 to 40 | 805 | 352 | 0.44 | 1.2% |
-| lgamma, 40 to 20000 | 683 | 348 | 0.51 | 0.3% |
-| lgamma, -20 to 0 | 1,236 | 363 | 0.29 | 1.4% |
+| erf, 0 to 1 | 187 | 188 | 1.01 | 2.4% |
+| erf, 1 to 3 | 648 | 668 | 1.03 | 2.5% |
+| erf, 3 to 8 | 631 | 594 | 0.94 | 2.5% |
+| erfc, 0 to 1 | 379 | 187 | 0.49 | 2.6% |
+| erfc, 1 to 3 | 860 | 661 | 0.77 | 2.8% |
+| erfc, 3 to 8 | 843 | 657 | 0.78 | 2.6% |
+| erfc, 8 to 100 | 570 | 525 | 0.92 | 4.3% |
+| tgamma, 1 to 3 | 885 | 226 | 0.26 | 2.7% |
+| tgamma, 3 to 40 | 1,042 | 347 | 0.33 | 5.5% |
+| tgamma, 40 to 2000 | 965 | 422 | 0.44 | 2.7% |
+| tgamma, -20 to 0 | 1,512 | 285 | 0.19 | 2.6% |
+| lgamma, 1 to 3 | 693 | 320 | 0.46 | 3.1% |
+| lgamma, 3 to 40 | 819 | 352 | 0.43 | 2.9% |
+| lgamma, 40 to 20000 | 693 | 347 | 0.50 | 2.5% |
+| lgamma, -20 to 0 | 1,252 | 372 | 0.30 | 4.5% |
 
 ## decimal128-c alone
 
@@ -398,45 +389,45 @@ report flags.
 
 | | decimal128-c | ours | ours / decimal128-c | drift |
 |---|--:|--:|--:|--:|
-| add SQ_ss | 1.47 | 3.40 | 2.31 | 3.7% |
-| sub SQ_ss | 1.60 | 4.69 | 2.93 | 2.3% |
-| add SQ_os | 2.14 | 4.77 | 2.22 | 3.3% |
-| sub SQ_os | 1.59 | 3.42 | 2.15 | 3.0% |
-| add NQ_ss | 3.89 | 6.31 | 1.62 | 0.7% |
-| sub NQ_ss | 4.28 | 6.44 | 1.51 | 0.9% |
-| add NQ_os | 4.31 | 6.32 | 1.47 | 0.5% |
-| sub NQ_os | 3.81 | 6.44 | 1.69 | 0.5% |
-| add MQ_ss | 5.12 | 5.87 | 1.14 | 0.3% |
-| sub MQ_ss | 14.48 | 5.99 | 0.41 | 0.9% |
-| add MQ_os | 14.88 | 5.87 | 0.39 | 2.3% |
-| sub MQ_os | 5.10 | 5.99 | 1.18 | 0.3% |
-| add OQ_ss | 18.11 | 14.16 | 0.78 | 0.5% |
-| sub OQ_ss | 26.29 | 14.43 | 0.55 | 0.1% |
-| add OQ_os | 26.80 | 14.30 | 0.53 | 0.1% |
-| sub OQ_os | 18.12 | 14.14 | 0.78 | 0.2% |
-| add FQ_ss | 11.89 | 10.69 | 0.90 | 0.2% |
-| sub FQ_ss | 16.57 | 10.97 | 0.66 | 0.5% |
-| add FQ_os | 15.89 | 11.55 | 0.73 | 1.2% |
-| sub FQ_os | 11.71 | 10.16 | 0.87 | 1.5% |
+| add SQ_ss | 1.48 | 3.42 | 2.32 | 3.9% |
+| sub SQ_ss | 1.60 | 4.66 | 2.91 | 2.4% |
+| add SQ_os | 2.14 | 4.73 | 2.21 | 2.5% |
+| sub SQ_os | 1.59 | 3.69 | 2.32 | 7.1% |
+| add NQ_ss | 3.89 | 6.35 | 1.63 | 0.6% |
+| sub NQ_ss | 4.28 | 6.45 | 1.51 | 0.4% |
+| add NQ_os | 4.31 | 6.36 | 1.48 | 0.2% |
+| sub NQ_os | 3.81 | 6.45 | 1.69 | 0.4% |
+| add MQ_ss | 5.13 | 5.89 | 1.15 | 0.3% |
+| sub MQ_ss | 14.49 | 6.01 | 0.41 | 0.4% |
+| add MQ_os | 15.03 | 5.90 | 0.39 | 1.3% |
+| sub MQ_os | 5.10 | 6.00 | 1.18 | 0.4% |
+| add OQ_ss | 18.12 | 14.28 | 0.79 | 0.2% |
+| sub OQ_ss | 26.29 | 14.55 | 0.55 | 0.2% |
+| add OQ_os | 26.83 | 14.68 | 0.55 | 0.1% |
+| sub OQ_os | 18.11 | 14.29 | 0.79 | 0.6% |
+| add FQ_ss | 11.90 | 9.43 | 0.79 | 0.2% |
+| sub FQ_ss | 16.53 | 10.48 | 0.63 | 0.5% |
+| add FQ_os | 15.72 | 10.29 | 0.65 | 1.8% |
+| sub FQ_os | 11.70 | 9.46 | 0.81 | 0.1% |
 | add money | 1.63 | 2.06 | 1.26 | 1.8% |
-| sub money | 2.04 | 2.84 | 1.39 | 0.4% |
-| mul CP | 1.45 | 2.73 | 1.89 | 0.7% |
-| mul WP | 27.69 | 13.99 | 0.51 | 0.1% |
-| mul XP | 31.31 | 13.86 | 0.44 | 0.9% |
-| div CD | 36.87 | 11.31 | 0.31 | 3.4% |
-| div WD | 44.06 | 13.40 | 0.30 | 2.6% |
-| div XD | 47.21 | 23.42 | 0.50 | 3.1% |
-| div ET | 8.91 | 10.26 | 1.15 | 3.1% |
-| div PT | 4.52 | 4.01 | 0.89 | 0.8% |
-| fma FN | 44.93 | 27.12 | 0.60 | 0.2% |
-| fma FF | 45.88 | 23.68 | 0.52 | 0.1% |
-| add, mixed | 16.30 | 12.53 | 0.77 | 1.7% |
-| sub, mixed | 15.61 | 10.10 | 0.65 | 2.5% |
-| quiet_less, mixed | 6.04 | 5.18 | 0.86 | 2.7% |
-| mul, mixed | 19.83 | 10.32 | 0.52 | 2.3% |
-| div, mixed | 34.36 | 19.05 | 0.55 | 1.7% |
-| fma, mixed | 49.73 | 27.07 | 0.54 | 4.3% |
-| to_int64_rnint | 7.74 | 4.50 | 0.58 | 18.1% |
-| sqrt, 30 digits | 158 | 40.72 | 0.26 | 1.7% |
-| log, 30 digits, wide range | 2,053 | 101 | 0.05 | 1.2% |
-| exp, numbers like 12.3456789 | 1,896 | 91.93 | 0.05 | 0.1% |
+| sub money | 2.04 | 2.84 | 1.39 | 0.5% |
+| mul CP | 1.45 | 2.79 | 1.92 | 2.4% |
+| mul WP | 27.69 | 14.26 | 0.51 | 2.8% |
+| mul XP | 31.31 | 14.21 | 0.45 | 2.9% |
+| div CD | 37.45 | 11.43 | 0.31 | 4.6% |
+| div WD | 44.70 | 13.24 | 0.30 | 2.8% |
+| div XD | 47.68 | 23.64 | 0.50 | 3.2% |
+| div ET | 8.91 | 10.55 | 1.18 | 2.9% |
+| div PT | 4.52 | 3.71 | 0.82 | 0.0% |
+| fma FN | 44.91 | 27.15 | 0.60 | 0.1% |
+| fma FF | 45.89 | 23.68 | 0.52 | 0.1% |
+| add, mixed | 16.31 | 12.74 | 0.78 | 3.1% |
+| sub, mixed | 15.89 | 10.79 | 0.68 | 3.7% |
+| quiet_less, mixed | 6.16 | 5.47 | 0.89 | 4.8% |
+| mul, mixed | 19.83 | 10.74 | 0.54 | 5.2% |
+| div, mixed | 34.86 | 18.85 | 0.54 | 3.0% |
+| fma, mixed | 49.69 | 27.39 | 0.55 | 3.2% |
+| to_int64_rnint | 7.73 | 5.02 | 0.65 | 1.4% |
+| sqrt, 30 digits | 158 | 41.03 | 0.26 | 2.0% |
+| log, 30 digits, wide range | 2,086 | 103 | 0.05 | 2.4% |
+| exp, numbers like 12.3456789 | 1,906 | 91.86 | 0.05 | 0.1% |
