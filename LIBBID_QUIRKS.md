@@ -130,3 +130,23 @@ reference (macOS arm64, 2026-12-02):
 
 From the power 10,000 up, x is closer to 1 (at most 1 + 100 / power), so that the result
 does not overflow.
+
+### `pow` for daily compounding
+
+(1 + rate / 365) to the power of the number of days, for 93 yearly rates from 1% to 24%
+in steps of 0.25%. The base was rounded to 34 digits first, and the result compared with
+a 120-digit power of that base. The error in the last digit (macOS arm64, 2026-12-02):
+
+| Years | Days | libbid, median | libbid, worst | This library, worst |
+|---|---|---|---|---|
+| 1 | 365 | 57 | 167 | 0.50 |
+| 2 | 730 | 128 | 370 | 0.50 |
+| 5 | 1,825 | 453 | 1,627 | 0.47 |
+| 10 | 3,650 | 1,370 | 9,179 | 0.49 |
+| 15 | 5,475 | 1,712 | 11,395 | 0.50 |
+| 20 | 7,300 | 2,729 | 19,608 | 0.49 |
+| 30 | 10,950 | 3,715 | 38,543 | 0.49 |
+
+libbid's result, times a principal of 10^6, 10^12, 10^15 or 10^20 and rounded to cents,
+was right in all 651 cases. For 10^25 it was wrong in 26. This library's was right in
+all of them.
