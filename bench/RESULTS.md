@@ -9,44 +9,44 @@ faster than "raw".
 
 ## Apple M3 Pro, macOS 26.6.2, Apple clang 21, 2026-12-02, without conversion
 
-Add, subtract, multiply, divide, FMA, compares and integer conversions work on the
-stored BID words (Phase 9).
+Add, subtract, multiply, divide, FMA, square root, compares and integer conversions
+work on the stored BID words (Phase 9).
 Configuration `000`, all three with `-O3 -march=native`, no link-time optimization.
-c-libbid 3fd9935 plus the faster `from_string`, decimal128-c e9803e7, resources a8e0e7d. "spread" is
+c-libbid cf0e6c4 plus the faster square root, decimal128-c e9803e7, resources a8e0e7d. "spread" is
 as below.
 
 ```
 Nanoseconds per call, median of 7 runs. raw is decimal128-c alone.
                  intel      ours       raw  ours/intel    spread
-add_SQ_ss         7.80      3.46      1.38        0.44     13.3%
-sub_SQ_ss         8.81      4.39      1.37        0.50     18.7%
-add_NQ_ss         7.97      5.96      3.69        0.75      8.4%
-sub_NQ_ss         9.11      6.14      4.24        0.67      8.8%
-add_MQ_ss         8.19      5.64      4.99        0.69      7.1%
-sub_MQ_ss         9.52      5.75     14.18        0.60      6.6%
-add_OQ_ss        12.66     13.18     17.72        1.04      4.9%
-sub_OQ_ss        15.94     13.53     26.12        0.85      4.7%
-less              6.31      4.89      5.69        0.77      5.3%
-add_FQ_ss         8.34      9.72     11.87        1.17      7.8%
-sub_FQ_ss        10.10     10.70     17.27        1.06      6.1%
-mul_CP           22.70      2.82      1.40        0.12      7.1%
-mul_WP           32.93     13.99     27.38        0.42      4.2%
-mul_XP           42.14     13.85     30.66        0.33      4.9%
-div_CD           36.25     10.98     36.20        0.30      2.2%
-div_WD           37.67     14.17     42.28        0.38      9.5%
-div_XD           38.49     21.22     45.72        0.55      5.6%
-div_ET           10.89      9.86      8.73        0.91      5.8%
-div_PT           10.84      3.47      4.53        0.32     21.6%
-fma_FN           81.71     25.35     44.27        0.31      5.1%
-fma_FF           57.70     22.53     46.21        0.39      9.7%
-add_money         8.87      1.97      1.60        0.22      7.5%
-sub_money        10.12      3.04      1.90        0.30      5.5%
-to_int64          5.94      4.98      7.21        0.84      5.6%
-to_string        18.29     26.20         -        1.43      9.2%
-from_string      32.74     32.86         -        1.00      4.3%
-sqrt             70.74    162.40    158.34        2.30      0.6%
-log             200.32   1974.24   1950.68        9.86      6.5%
-exp             206.05   1786.38   1797.85        8.67      6.0%
+add_SQ_ss         8.11      3.46      1.38        0.43     19.6%
+sub_SQ_ss         9.05      4.35      1.36        0.48     28.5%
+add_NQ_ss         8.32      6.28      3.69        0.75      8.2%
+sub_NQ_ss         9.50      6.13      4.25        0.65     12.5%
+add_MQ_ss         8.50      5.87      4.99        0.69      8.6%
+sub_MQ_ss         9.56      5.80     14.83        0.61      7.4%
+add_OQ_ss        12.85     13.14     17.76        1.02      4.2%
+sub_OQ_ss        16.35     13.48     26.18        0.82      5.8%
+less              6.30      4.87      5.70        0.77      2.3%
+add_FQ_ss         8.89      9.83     11.86        1.11      9.3%
+sub_FQ_ss        10.41     10.86     17.40        1.04      8.0%
+mul_CP           23.03      3.12      1.41        0.14     10.3%
+mul_WP           33.60     13.99     27.47        0.42      5.2%
+mul_XP           43.73     13.85     30.88        0.32      6.3%
+div_CD           36.25     11.09     36.12        0.31      7.2%
+div_WD           37.69     14.23     42.70        0.38      6.1%
+div_XD           38.45     21.26     45.82        0.55      6.6%
+div_ET           11.08      9.82      8.85        0.89      8.7%
+div_PT           10.92      3.45      4.45        0.32      7.2%
+fma_FN           83.97     25.28     44.76        0.30      5.6%
+fma_FF           58.06     22.53     46.23        0.39      8.6%
+add_money         8.87      1.94      1.66        0.22      3.0%
+sub_money        10.31      3.05      2.00        0.30     10.7%
+to_int64          6.15      5.04      7.23        0.82     28.6%
+to_string        18.71     21.97         -        1.17     17.8%
+from_string      31.96     34.09         -        1.07      7.9%
+sqrt             70.81     41.55    158.57        0.59      2.7%
+log             200.56   1972.90   1960.08        9.84      6.4%
+exp             206.54   1792.72   1824.34        8.68      7.7%
 ```
 
 ## Apple M3 Pro, macOS 26.6.2, Apple clang 21, 2026-12-02, after the kernels

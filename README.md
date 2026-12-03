@@ -72,10 +72,12 @@ decimal128-c at commit `e9803e71a208c4b26f2faf7807b39b6ac6a59147`. Fixes made in
 decimal128-c after that commit have to be copied here by hand.
 
 Add, subtract, multiply, divide and fused multiply-add do not need it when rounding
-ties to even. Comparing does not need it either, and converting to integers never does.
+ties to even. Comparing and square root do not need it either, and converting to
+integers never does.
 They work on the stored words directly (`src/bid128_addsub.c` and others).
-Everything else converts to the engine's form and back, and so do the arithmetic and the
-compares when an operand is an infinity, a NaN or not canonical.
+Everything else converts to the engine's form and back, and so do the arithmetic,
+the compares and square root when an operand is an infinity, a NaN or not canonical, and
+square root when it is zero or negative.
 
 The build gives its global names a prefix (`src/engine_names.h`), so they cannot
 clash with a program's own.
