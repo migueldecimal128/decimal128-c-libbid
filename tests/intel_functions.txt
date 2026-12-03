@@ -111,6 +111,8 @@ bid128_tanh
 bid128_tgamma
 bid128_to_bid32
 bid128_to_bid64
+bid128_to_binary32
+bid128_to_binary64
 bid128_to_int16_ceil
 bid128_to_int16_floor
 bid128_to_int16_int
@@ -220,3 +222,5 @@ bid_dpd_to_bid128
 bid_strtod128
 bid_to_dpd128
 bid_wcstod128
+binary32_to_bid128
+binary64_to_bid128

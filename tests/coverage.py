@@ -13,14 +13,14 @@ out = subprocess.run([nm, library], capture_output=True, text=True, check=True).
 defined = set()
 for line in out.splitlines():
     f = line.split()
-    if len(f) == 3 and f[1] == "T" and f[2].startswith(prefix + "__bid"):
+    if len(f) == 3 and f[1] == "T" and f[2].startswith((prefix + "__bid", prefix + "__binary")):
         defined.add(f[2][len(prefix) + 2:])
 
-BINARY = {"binary%s_to_bid128" % n for n in (32, 64, 80, 128)} | {"bid128_to_binary%s" % n for n in (32, 64, 80, 128)}
+BINARY = {"binary%s_to_bid128" % n for n in (80, 128)} | {"bid128_to_binary%s" % n for n in (80, 128)}
 
 groups = [
     ("Provided", "", defined),
-    ("Not yet provided: binary floating point", "", BINARY),
+    ("Not yet provided: binary80 and binary128", "", BINARY),
     ("Not provided: libbid's internal rounding helpers",
      "Declared in libbid's header, but part of how it works inside.",
      {"bid_round64_2_18", "bid_round128_19_38", "bid_round192_39_57", "bid_round256_58_76"}),

@@ -5,7 +5,7 @@ Made by `tests/coverage.py`, which also checks it.
 Intel's header declares 680 functions. The 410 not listed here work only on decimal32,
 decimal64 and binary floating point, and are out of scope.
 
-## Provided (236)
+## Provided (240)
 
 `bid128_abs` `bid128_acos` `bid128_acosh` `bid128_add` `bid128_asin` `bid128_asinh`
 `bid128_atan` `bid128_atan2` `bid128_atanh` `bid128_cbrt` `bid128_class` `bid128_copy`
@@ -33,47 +33,47 @@ decimal64 and binary floating point, and are out of scope.
 `bid128_signaling_less_unordered` `bid128_signaling_not_greater`
 `bid128_signaling_not_less` `bid128_sin` `bid128_sinh` `bid128_sqrt` `bid128_sub`
 `bid128_tan` `bid128_tanh` `bid128_tgamma` `bid128_to_bid32` `bid128_to_bid64`
-`bid128_to_int16_ceil` `bid128_to_int16_floor` `bid128_to_int16_int`
-`bid128_to_int16_rnint` `bid128_to_int16_rninta` `bid128_to_int16_xceil`
-`bid128_to_int16_xfloor` `bid128_to_int16_xint` `bid128_to_int16_xrnint`
-`bid128_to_int16_xrninta` `bid128_to_int32_ceil` `bid128_to_int32_floor`
-`bid128_to_int32_int` `bid128_to_int32_rnint` `bid128_to_int32_rninta`
-`bid128_to_int32_xceil` `bid128_to_int32_xfloor` `bid128_to_int32_xint`
-`bid128_to_int32_xrnint` `bid128_to_int32_xrninta` `bid128_to_int64_ceil`
-`bid128_to_int64_floor` `bid128_to_int64_int` `bid128_to_int64_rnint`
-`bid128_to_int64_rninta` `bid128_to_int64_xceil` `bid128_to_int64_xfloor`
-`bid128_to_int64_xint` `bid128_to_int64_xrnint` `bid128_to_int64_xrninta`
-`bid128_to_int8_ceil` `bid128_to_int8_floor` `bid128_to_int8_int` `bid128_to_int8_rnint`
-`bid128_to_int8_rninta` `bid128_to_int8_xceil` `bid128_to_int8_xfloor`
-`bid128_to_int8_xint` `bid128_to_int8_xrnint` `bid128_to_int8_xrninta` `bid128_to_string`
-`bid128_to_uint16_ceil` `bid128_to_uint16_floor` `bid128_to_uint16_int`
-`bid128_to_uint16_rnint` `bid128_to_uint16_rninta` `bid128_to_uint16_xceil`
-`bid128_to_uint16_xfloor` `bid128_to_uint16_xint` `bid128_to_uint16_xrnint`
-`bid128_to_uint16_xrninta` `bid128_to_uint32_ceil` `bid128_to_uint32_floor`
-`bid128_to_uint32_int` `bid128_to_uint32_rnint` `bid128_to_uint32_rninta`
-`bid128_to_uint32_xceil` `bid128_to_uint32_xfloor` `bid128_to_uint32_xint`
-`bid128_to_uint32_xrnint` `bid128_to_uint32_xrninta` `bid128_to_uint64_ceil`
-`bid128_to_uint64_floor` `bid128_to_uint64_int` `bid128_to_uint64_rnint`
-`bid128_to_uint64_rninta` `bid128_to_uint64_xceil` `bid128_to_uint64_xfloor`
-`bid128_to_uint64_xint` `bid128_to_uint64_xrnint` `bid128_to_uint64_xrninta`
-`bid128_to_uint8_ceil` `bid128_to_uint8_floor` `bid128_to_uint8_int`
-`bid128_to_uint8_rnint` `bid128_to_uint8_rninta` `bid128_to_uint8_xceil`
-`bid128_to_uint8_xfloor` `bid128_to_uint8_xint` `bid128_to_uint8_xrnint`
-`bid128_to_uint8_xrninta` `bid128_totalOrder` `bid128_totalOrderMag` `bid128d_sqrt`
-`bid128dd_add` `bid128dd_div` `bid128dd_mul` `bid128dd_sub` `bid128ddd_fma`
-`bid128ddq_fma` `bid128dq_add` `bid128dq_div` `bid128dq_mul` `bid128dq_sub`
-`bid128dqd_fma` `bid128dqq_fma` `bid128qd_add` `bid128qd_div` `bid128qd_mul`
-`bid128qd_sub` `bid128qdd_fma` `bid128qdq_fma` `bid128qqd_fma` `bid32_to_bid128`
-`bid64_to_bid128` `bid_dpd_to_bid128` `bid_feclearexcept` `bid_fegetexceptflag`
-`bid_feraiseexcept` `bid_fesetexceptflag` `bid_fetestexcept`
-`bid_getDecimalRoundingDirection` `bid_is754` `bid_is754R` `bid_lowerFlags`
-`bid_restoreFlags` `bid_saveFlags` `bid_setDecimalRoundingDirection` `bid_signalException`
-`bid_strtod128` `bid_testFlags` `bid_testSavedFlags` `bid_to_dpd128` `bid_wcstod128`
+`bid128_to_binary32` `bid128_to_binary64` `bid128_to_int16_ceil` `bid128_to_int16_floor`
+`bid128_to_int16_int` `bid128_to_int16_rnint` `bid128_to_int16_rninta`
+`bid128_to_int16_xceil` `bid128_to_int16_xfloor` `bid128_to_int16_xint`
+`bid128_to_int16_xrnint` `bid128_to_int16_xrninta` `bid128_to_int32_ceil`
+`bid128_to_int32_floor` `bid128_to_int32_int` `bid128_to_int32_rnint`
+`bid128_to_int32_rninta` `bid128_to_int32_xceil` `bid128_to_int32_xfloor`
+`bid128_to_int32_xint` `bid128_to_int32_xrnint` `bid128_to_int32_xrninta`
+`bid128_to_int64_ceil` `bid128_to_int64_floor` `bid128_to_int64_int`
+`bid128_to_int64_rnint` `bid128_to_int64_rninta` `bid128_to_int64_xceil`
+`bid128_to_int64_xfloor` `bid128_to_int64_xint` `bid128_to_int64_xrnint`
+`bid128_to_int64_xrninta` `bid128_to_int8_ceil` `bid128_to_int8_floor`
+`bid128_to_int8_int` `bid128_to_int8_rnint` `bid128_to_int8_rninta` `bid128_to_int8_xceil`
+`bid128_to_int8_xfloor` `bid128_to_int8_xint` `bid128_to_int8_xrnint`
+`bid128_to_int8_xrninta` `bid128_to_string` `bid128_to_uint16_ceil`
+`bid128_to_uint16_floor` `bid128_to_uint16_int` `bid128_to_uint16_rnint`
+`bid128_to_uint16_rninta` `bid128_to_uint16_xceil` `bid128_to_uint16_xfloor`
+`bid128_to_uint16_xint` `bid128_to_uint16_xrnint` `bid128_to_uint16_xrninta`
+`bid128_to_uint32_ceil` `bid128_to_uint32_floor` `bid128_to_uint32_int`
+`bid128_to_uint32_rnint` `bid128_to_uint32_rninta` `bid128_to_uint32_xceil`
+`bid128_to_uint32_xfloor` `bid128_to_uint32_xint` `bid128_to_uint32_xrnint`
+`bid128_to_uint32_xrninta` `bid128_to_uint64_ceil` `bid128_to_uint64_floor`
+`bid128_to_uint64_int` `bid128_to_uint64_rnint` `bid128_to_uint64_rninta`
+`bid128_to_uint64_xceil` `bid128_to_uint64_xfloor` `bid128_to_uint64_xint`
+`bid128_to_uint64_xrnint` `bid128_to_uint64_xrninta` `bid128_to_uint8_ceil`
+`bid128_to_uint8_floor` `bid128_to_uint8_int` `bid128_to_uint8_rnint`
+`bid128_to_uint8_rninta` `bid128_to_uint8_xceil` `bid128_to_uint8_xfloor`
+`bid128_to_uint8_xint` `bid128_to_uint8_xrnint` `bid128_to_uint8_xrninta`
+`bid128_totalOrder` `bid128_totalOrderMag` `bid128d_sqrt` `bid128dd_add` `bid128dd_div`
+`bid128dd_mul` `bid128dd_sub` `bid128ddd_fma` `bid128ddq_fma` `bid128dq_add`
+`bid128dq_div` `bid128dq_mul` `bid128dq_sub` `bid128dqd_fma` `bid128dqq_fma`
+`bid128qd_add` `bid128qd_div` `bid128qd_mul` `bid128qd_sub` `bid128qdd_fma`
+`bid128qdq_fma` `bid128qqd_fma` `bid32_to_bid128` `bid64_to_bid128` `bid_dpd_to_bid128`
+`bid_feclearexcept` `bid_fegetexceptflag` `bid_feraiseexcept` `bid_fesetexceptflag`
+`bid_fetestexcept` `bid_getDecimalRoundingDirection` `bid_is754` `bid_is754R`
+`bid_lowerFlags` `bid_restoreFlags` `bid_saveFlags` `bid_setDecimalRoundingDirection`
+`bid_signalException` `bid_strtod128` `bid_testFlags` `bid_testSavedFlags` `bid_to_dpd128`
+`bid_wcstod128` `binary32_to_bid128` `binary64_to_bid128`
 
-## Not yet provided: binary floating point (8)
+## Not yet provided: binary80 and binary128 (4)
 
-`bid128_to_binary128` `bid128_to_binary32` `bid128_to_binary64` `bid128_to_binary80`
-`binary128_to_bid128` `binary32_to_bid128` `binary64_to_bid128` `binary80_to_bid128`
+`bid128_to_binary128` `bid128_to_binary80` `binary128_to_bid128` `binary80_to_bid128`
 
 ## Not provided: libbid's internal rounding helpers (4)
 

@@ -61,6 +61,15 @@ The tests are in `tests/test_misc.c`.
 | Q19 | Widening a NaN from decimal32 or decimal64 multiplies its payload by a power of ten, and narrowing one divides it, so a small payload is lost | the same payload |
 | Q20 | As Q7, when converting to decimal32 or decimal64: an inexact flag already set makes an exact tiny result underflow | no underflow |
 
+## Binary floating point (`bid_binarydecimal.c`)
+
+The tests are in `tests/test_binary.c`.
+
+| | What libbid does | Expected |
+|---|---|---|
+| Q21 | A subnormal binary32 or binary64 input raises the denormal flag (0x02), even if the result is right | no such flag in IEEE 754 |
+| Q22 | A NaN's payload is lined up with the top bits of the other format, so a small decimal payload is lost, and a binary one that becomes too large is set to 0 | the same payload |
+
 ## With global settings (`bid128_modf.c`, `bid128_noncomp.c`)
 
 The tests are in `tests/test_headers.c`.

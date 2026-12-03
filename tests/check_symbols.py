@@ -11,7 +11,7 @@ for line in out.splitlines():
     f = line.split()
     if len(f) == 3 and f[1].isupper() and f[1] != "U":
         n = f[2][len(prefix):] if f[2].startswith(prefix) else f[2]
-        if re.match(r"__bid|d128bid_", n):
+        if re.match(r"__bid|__binary|d128bid_", n):
             good += 1
         else:
             bad.add(n)
