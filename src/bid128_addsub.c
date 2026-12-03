@@ -173,8 +173,8 @@ PRIM_ALWAYS_INLINE BID_UINT128 addSubRest(BID_UINT128 x, BID_UINT128 y, bool isS
             // digits, p = a * 10^m, and the result is p + or - b / 10^d at the
             // exponent exp = bExp + d. b / 10^d is rounded half up by adding half of
             // 10^d first: q, and the remainder rb of b + half, which is 0 exactly at
-            // a tie. Past d = 34, b is below half a unit: q = 0 and it only says the
-            // result is inexact.
+            // a tie. A far b is below half a unit: q = 0 and it only says the result
+            // is inexact.
             int m = 34 - da;
             int d = gap - m;
             int exp = (int)((bh & BID_EXP_MASK) >> 49) + d;
@@ -183,7 +183,12 @@ PRIM_ALWAYS_INLINE BID_UINT128 addSubRest(BID_UINT128 x, BID_UINT128 y, bool isS
             uint64_t sl = umulFull_64_64x64(al, t0, &sh);
             sh += al * t1 + a1 * t0;
             uint64_t q0 = 0, q1 = 0, rb0 = 1, rb1 = 0, h0 = 0, h1 = 0, c;
-            if (d <= 34) {
+            // b < 2^bits. Far when 2^bits is at most half of 10^d, so b / 10^d rounds to 0; always
+            // so past d = 34. (d * 217706) >> 16 is log2(10^d), rounded down.
+            uint64_t top = (b1 != 0) ? b1 : (bl | 1);
+            int64_t bits = ((b1 != 0) ? 128 : 64) - __builtin_clzll(top);
+            bool far = bits < (((int64_t)d * 217706) >> 16);
+            if (!far) {
                 uint64_t d0 = (uint64_t)pow10_128_dw0(d), d1 = (uint64_t)pow10_128_dw1(d);
                 h0 = (d0 >> 1) | (d1 << 63);
                 h1 = d1 >> 1;
@@ -194,7 +199,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 addSubRest(BID_UINT128 x, BID_UINT128 y, bool isS
                 divRemPow10_recip128(tl, th, d, &q0, &q1, &rb0, &rb1);
             }
             bool tie = ((rb0 | rb1) == 0);
-            bool inexact = (d > 34) ? ((bl | b1) != 0) : ((rb0 != h0) || (rb1 != h1));
+            bool inexact = (far) ? ((bl | b1) != 0) : ((rb0 != h0) || (rb1 != h1));
             int64_t sign = ah & BID_SIGN; // p is the larger magnitude
             if (((ah ^ bh) & BID_SIGN) == 0) {
                 c = addCarry64(0, sl, q0, &sl);
