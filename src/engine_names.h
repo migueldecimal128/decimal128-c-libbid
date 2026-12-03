@@ -153,6 +153,7 @@
 #define d128_nextDown_ctxnull d128bid_engine_d128_nextDown_ctxnull
 #define d128_nextUp_ctxnull d128bid_engine_d128_nextUp_ctxnull
 #define d128_oneWithQExp d128bid_engine_d128_oneWithQExp
+#define d128_powExact_ctx d128bid_engine_d128_powExact_ctx
 #define d128_pow_ctx d128bid_engine_d128_pow_ctx
 #define d128_pow_rnd d128bid_engine_d128_pow_rnd
 #define d128_pow_rnd_ctxnull d128bid_engine_d128_pow_rnd_ctxnull

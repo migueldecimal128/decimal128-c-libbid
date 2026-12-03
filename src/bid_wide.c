@@ -72,3 +72,9 @@ BID_UINT128 d128bid_wide_hyper(WideHyper fn, bool neg, u128 c, int q, _IDEC_roun
     if (hyper_12(fn, neg, c, q, rnd_mode, pfpsf, &r)) return r;
     return undecided(pfpsf);
 }
+
+bool d128bid_wide_pow(bool force, bool resultNeg, u128 c, int q, bool yneg, u128 yc, int yq, _IDEC_round rnd_mode,
+                      _IDEC_flags *pfpsf, BID_UINT128 *res) {
+    return (force) ? pow_12(resultNeg, c, q, yneg, yc, yq, rnd_mode, pfpsf, res)
+                   : pow_6(resultNeg, c, q, yneg, yc, yq, rnd_mode, pfpsf, res);
+}

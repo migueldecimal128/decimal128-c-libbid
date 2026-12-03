@@ -73,7 +73,7 @@ add_test(NAME header_guard COMMAND ${CMAKE_C_COMPILER} -fsyntax-only -I${INCLUDE
 set_tests_properties(header_guard PROPERTIES WILL_FAIL TRUE)
 set(TESTS_000 "")
 if(CONFIG STREQUAL "000")
-    set(TESTS_000 test_add test_binary test_cbrt test_exp_log test_misc test_special test_strings test_strtod test_trig test_inverse_trig test_hyperbolic) # they declare the functions themselves
+    set(TESTS_000 test_add test_binary test_cbrt test_exp_log test_misc test_pow test_special test_strings test_strtod test_trig test_inverse_trig test_hyperbolic) # they declare the functions themselves
 endif()
 foreach(t ${TESTS_000})
     add_executable(${t} tests/${t}.c)

@@ -111,9 +111,7 @@ each one is not known beyond these examples. readtest has no line for either.
 
 - **D4.** `exp`, `exp2`, `exp10`, `expm1`, `log`, `log2`, `log10`, `log1p`, `pow`, `cbrt`,
   `hypot`, `erf`, `erfc`, `lgamma`, `tgamma` and the trig functions are computed by this library's own methods.
-  They are meant to be correctly rounded. `pow`
-  uses the engine, and some of its results near a rounding boundary, mostly for tiny
-  inputs, can be off by one in the last digit. `cbrt` is always right. The others (2026-12-02) had no wrong result
+  They are meant to be correctly rounded. `cbrt` is always right. The others (2026-12-02) had no wrong result
   in their tests; the error limits of `erf`, `erfc`, `lgamma`, `tgamma` and the trig functions are estimates,
   not proofs. For inputs that are not
   a zero, infinity or NaN, these can differ from libbid:

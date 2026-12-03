@@ -30,4 +30,7 @@ D128 d128_pow_ctx(D128 x, D128 y, Context *ctx);
 // True iff x is an exact integer (a finite value with no fractional part).
 bool d128_isExactIntegral(D128 x);
 
+// x^y when it is exactly a decimal128 value, for finite x > 0 and y not an integer; false otherwise.
+bool d128_powExact_ctx(D128 x, D128 y, Context *ctx, D128 *out);
+
 #endif

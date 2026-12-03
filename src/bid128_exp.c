@@ -17,35 +17,6 @@ static PRIM_NOINLINE BID_UINT128 expGeneral(BID_UINT128 x, _IDEC_round rnd_mode,
     return bid_ofEngine(r);
 }
 
-// The same times 10^n or, when less1, minus 1, rounded; with less1 the result is above 10^33.
-// False when undecided, or near the ends of the range.
-PRIM_ALWAYS_INLINE bool expFixed(uint64_t o[5], bool neg, int n, bool less1, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
-    F3 y;
-    int k;
-    if (!expCore(o, neg, &y, &k)) return false;
-    uint64_t ten[2] = {p10lo(33), p10hi(33)}, w[5];
-    words_mul(w, y.w, 3, ten, 2);
-    u128 z = u128_of((w[3] >> 60) | (w[4] << 4), (w[2] >> 60) | (w[3] << 4));
-    u128 fr = u128_of((w[2] << 4) | (w[1] >> 60), (w[1] << 4) | (w[0] >> 60));
-    if (less1) {
-        u128 one = 0; // in the last of 128 fraction bits
-        if (k == 33) {
-            z--;
-        } else if (k - 33 <= 38) {
-            one = ~(u128)0 / bid_ten(k - 33);
-        }
-        z -= fr < one;
-        fr -= one;
-    }
-    u128 window = (u128)1 << 54, half = (u128)1 << 127;
-    if ((fr + window < 2 * window) || (fr - half + window < 2 * window)) return false;
-    // The last exponent in range is left out, for rounding up to the next.
-    int e10 = k + n - 33;
-    if ((z < ten33()) || (z >= 10 * ten33()) || (e10 < -6176) || (e10 > 6110)) return false;
-    *res = fixed_result(z, fr >= half, false, e10, rnd_mode, pfpsf);
-    return true;
-}
-
 BID_UINT128 d128bid_exp(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
@@ -60,7 +31,7 @@ BID_UINT128 d128bid_exp(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf)
     toFixed(o, c, q);
     BID_UINT128 res;
     if (o[4] > 14200) return expGeneral(x, rnd_mode, pfpsf);
-    if (expFixed(o, neg, 0, false, rnd_mode, pfpsf, &res)) return res;
+    if (expFixed(o, neg, 0, false, false, 74, rnd_mode, pfpsf, &res)) return res;
     if ((sci < -12) && d128bid_fixed_slow(FIXED_EXP, neg, c, q, rnd_mode, pfpsf, &res)) return res;
     return expGeneral(x, rnd_mode, pfpsf);
 }
@@ -119,7 +90,7 @@ BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
     for (int i = 0; i < 5; i++) o[i] = p[i + 4];
     BID_UINT128 res;
     if (o[4] > 14200) return exp2General(x, rnd_mode, pfpsf);
-    if (expFixed(o, neg, 0, false, rnd_mode, pfpsf, &res)) return res;
+    if (expFixed(o, neg, 0, false, false, 74, rnd_mode, pfpsf, &res)) return res;
     if ((sci < -12) && d128bid_fixed_slow(FIXED_EXP2, neg, c, q, rnd_mode, pfpsf, &res)) return res;
     return exp2General(x, rnd_mode, pfpsf);
 }
@@ -184,7 +155,7 @@ BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
     }
     p[8] = carry;
     BID_UINT128 res;
-    if (expFixed(p + 4, false, n, false, rnd_mode, pfpsf, &res)) return res;
+    if (expFixed(p + 4, false, n, false, false, 74, rnd_mode, pfpsf, &res)) return res;
     if ((sci < -12) && d128bid_fixed_slow(FIXED_EXP10, neg, c, q, rnd_mode, pfpsf, &res)) return res;
     return exp10General(x, rnd_mode, pfpsf);
 }
@@ -244,7 +215,7 @@ BID_UINT128 d128bid_expm1(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
     BID_UINT128 res;
     if (neg ? (o[4] >= 85) : (o[4] >= 77)) {
         if (neg) return d128bid_nudge(true, 1, 0, false, rnd_mode, pfpsf); // e^-85 < 10^-36
-        if ((o[4] <= 14200) && expFixed(o, false, 0, true, rnd_mode, pfpsf, &res)) return res;
+        if ((o[4] <= 14200) && expFixed(o, false, 0, true, false, 74, rnd_mode, pfpsf, &res)) return res;
         return expm1General(x, rnd_mode, pfpsf);
     }
     F3 y;

@@ -36,26 +36,9 @@ PRIM_ALWAYS_INLINE void divideByLn10(uint64_t s[4]) {
 // bits kept after the leading zeros. The error is below 2^-187 of the result. In
 // another base, its log.
 static PRIM_NOINLINE bool logNear1(Base base, u128 d, int q, bool neg, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
-    uint64_t p[7];
-    int sh = words_decimal(p, d, q), top = 6;
-    while (p[top] == 0) top--;
-    int cut = 64 * top + bitLen_u64(p[top]) - 192;
-    F3 z, f; // |x - 1| = z / 2^(192 + g), and the same as a fraction
-    words_shr(z.w, 3, p, 7, cut);
-    int g = sh - cut - 192;
-    words_shr(f.w, 3, z.w, 3, g);
-    F3 h = f3_load(FIXED_INV[13]);
-    uint64_t carry = 0;
-    for (int n = 12; n >= 2; n--) {
-        F3 t = f3_mul(h, f);
-        h = neg ? f3_add(f3_load(FIXED_INV[n]), t, &carry) : f3_sub(f3_load(FIXED_INV[n]), t);
-    }
-    F3 t = f3_mul(z, f3_mul(f, h));
-    carry = 0;
-    F3 y = neg ? f3_add(z, t, &carry) : f3_sub(z, t);
-    uint64_t m[4] = {y.w[0], y.w[1], y.w[2], carry};
+    uint64_t m[4];
+    int shift = lnNear1(d, q, neg, m);
     int guess = q + digitLen_u128((uint64_t)d, (uint64_t)(d >> 64)) - 1;
-    int shift = 192 + g;
     if (base == BASE_2) {
         divideByLn2(m);
         shift--;

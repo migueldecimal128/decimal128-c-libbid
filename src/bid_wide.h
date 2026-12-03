@@ -12,6 +12,11 @@ BID_UINT128 d128bid_wide_result(bool neg, u128 z, int e, Residue residue, _IDEC_
 // A result very slightly above (or below) c * 10^q in magnitude, by less than a tenth of a unit in the 34th digit.
 BID_UINT128 d128bid_nudge(bool neg, u128 c, int q, bool above, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
+// x^y for x = c 10^q other than 1, with |y ln x| below 2^15. False when undecided, which is when the result
+// is exact or half way between two; with force, it is then taken as just beside that.
+bool d128bid_wide_pow(bool force, bool resultNeg, u128 c, int q, bool yneg, u128 yc, int yq, _IDEC_round rnd_mode,
+                      _IDEC_flags *pfpsf, BID_UINT128 *res);
+
 // |x| = c * 10^q, nonzero. For gamma: at a negative x, frac = fracC * 10^fracQ is the
 // distance to the nearest integer, not 0, and odd says whether floor |x| is odd.
 BID_UINT128 d128bid_wide_gamma(bool log, bool xneg, u128 c, int q, u128 fracC, int fracQ, bool odd,

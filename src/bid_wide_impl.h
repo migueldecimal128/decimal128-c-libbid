@@ -446,6 +446,29 @@ static bool X(hyper)(WideHyper fn, bool neg, u128 c, int q, _IDEC_round rnd_mode
     return X(round)(v, safe, rnd_mode, pfpsf, res);
 }
 
+// x^y for x = c 10^q other than 1, with |y ln x| below 2^15
+static bool X(pow)(bool resultNeg, u128 c, int q, bool yneg, u128 yc, int yq, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
+                   BID_UINT128 *res) {
+    bf l;
+    u128 unit = ((q <= 0) && (q >= -34)) ? bid_ten(-q) : 0, d = (c > unit) ? c - unit : unit - c;
+    if ((unit != 0) && (d < (unit >> 16))) { // ln(1 + t)
+        bf t = X(pow10)(X(of128)(d), q), s = X(of)(0);
+        t.neg = c < unit;
+        for (int n = 64 * BN / -t.e + 2; n >= 1; n--) {
+            s = X(sub)(X(divw)(X(of)(1), (uint64_t)n), X(mul)(t, s));
+        }
+        l = X(mul)(s, t);
+    } else {
+        l = X(ln)(X(pow10)(X(of128)(c), q));
+    }
+    bf u = X(pow10)(X(mul)(l, X(of128)(yc)), yq);
+    u.neg = u.neg != yneg;
+    bf v = X(exp)(u);
+    v.neg = resultNeg;
+    // ln x can have lost 20 bits outside of the series
+    return X(round)(v, BSAFE - 20 - ((u.e > 0) ? u.e : 0), rnd_mode, pfpsf, res);
+}
+
 #undef BSAFE
 #undef CAT2
 #undef CAT

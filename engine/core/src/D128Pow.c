@@ -341,6 +341,10 @@ static bool powExact(D128 x, D128 y, int preferred, Round rounding, Context *ctx
     return true;
 }
 
+bool d128_powExact_ctx(D128 x, D128 y, Context *ctx, D128 *out) {
+    return powExact(x, y, powPreferredQExp(x, y), ctx->round, ctx, out);
+}
+
 // MARK: pow exactness (integer arithmetic on U128)
 
 static U128 u128_of(int64_t dw0) { return fromLoHi_128_64x64(dw0, 0); }

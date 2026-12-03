@@ -76,6 +76,35 @@ PRIM_ALWAYS_INLINE bool expCore(uint64_t o[5], bool neg, F3 *yOut, int *kOut) {
     return true;
 }
 
+// The same rounded, with the sign resultNeg and an error below 2^-window of a unit, times 10^n or, when less1, minus 1, rounded; with less1 the result is above 10^33.
+// False when undecided, or near the ends of the range.
+PRIM_ALWAYS_INLINE bool expFixed(uint64_t o[5], bool neg, int n, bool less1, bool resultNeg, int window, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+    F3 y;
+    int k;
+    if (!expCore(o, neg, &y, &k)) return false;
+    uint64_t ten[2] = {p10lo(33), p10hi(33)}, w[5];
+    words_mul(w, y.w, 3, ten, 2);
+    u128 z = u128_of((w[3] >> 60) | (w[4] << 4), (w[2] >> 60) | (w[3] << 4));
+    u128 fr = u128_of((w[2] << 4) | (w[1] >> 60), (w[1] << 4) | (w[0] >> 60));
+    if (less1) {
+        u128 one = 0; // in the last of 128 fraction bits
+        if (k == 33) {
+            z--;
+        } else if (k - 33 <= 38) {
+            one = ~(u128)0 / bid_ten(k - 33);
+        }
+        z -= fr < one;
+        fr -= one;
+    }
+    u128 gap = (u128)1 << (128 - window), half = (u128)1 << 127;
+    if ((fr + gap < 2 * gap) || (fr - half + gap < 2 * gap)) return false;
+    // The last exponent in range is left out, for rounding up to the next.
+    int e10 = k + n - 33;
+    if ((z < ten33()) || (z >= 10 * ten33()) || (e10 < -6176) || (e10 > 6110)) return false;
+    *res = fixed_result(z, fr >= half, resultNeg, e10, rnd_mode, pfpsf);
+    return true;
+}
+
 // s += f
 PRIM_ALWAYS_INLINE void addFraction(uint64_t s[4], const uint64_t f[3]) {
     uint64_t b = 0;
@@ -122,6 +151,31 @@ PRIM_ALWAYS_INLINE void lnCore(uint64_t v[3], uint64_t s[4]) {
     for (int n = 8; n >= 2; n--) p = f3_sub(f3_load(FIXED_INV[n]), f3_mul(p, z));
     F3 l = f3_sub(z, f3_mul(f3_mul(z, z), p));
     addFraction(s, l.w);
+}
+
+// |ln(1 + d * 10^q)| or, when neg, |ln(1 - d * 10^q)|, as m / 2^(the return value), for
+// d * 10^q below 2^-16. The error is below 2^-187 of it.
+PRIM_ALWAYS_INLINE int lnNear1(u128 d, int q, bool neg, uint64_t m[4]) {
+    uint64_t p[7];
+    int sh = words_decimal(p, d, q), top = 6;
+    while (p[top] == 0) top--;
+    int cut = 64 * top + bitLen_u64(p[top]) - 192;
+    F3 z, f; // |x - 1| = z / 2^(192 + g), and the same as a fraction
+    words_shr(z.w, 3, p, 7, cut);
+    int g = sh - cut - 192;
+    words_shr(f.w, 3, z.w, 3, g);
+    F3 h = f3_load(FIXED_INV[13]);
+    uint64_t carry = 0;
+    for (int n = 12; n >= 2; n--) {
+        F3 t = f3_mul(h, f);
+        h = neg ? f3_add(f3_load(FIXED_INV[n]), t, &carry) : f3_sub(f3_load(FIXED_INV[n]), t);
+    }
+    F3 t = f3_mul(z, f3_mul(f, h));
+    carry = 0;
+    F3 y = neg ? f3_add(z, t, &carry) : f3_sub(z, t);
+    for (int i = 0; i < 3; i++) m[i] = y.w[i];
+    m[3] = carry;
+    return 192 + g;
 }
 
 #endif
