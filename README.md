@@ -13,7 +13,8 @@ A drop-in replacement for the decimal128 (`bid128_*`) part of Intel's libbid
   and binary32/64.
 - Results and status flags identical to libbid's, including libbid's bugs
   (`LIBBID_QUIRKS.md`).
-- One exception: transcendental functions (`exp`, `log`, `pow`, `sin`, ...) use this library's
+- One exception: the exponents of some exact results follow IEEE 754-2019 (`LIBBID_QUIRKS.md`, D5).
+- Another: transcendental functions (`exp`, `log`, `pow`, `sin`, ...) use this library's
   own methods, which are more accurate than libbid's (`LIBBID_QUIRKS.md`, D4).
 
 ## What is left out

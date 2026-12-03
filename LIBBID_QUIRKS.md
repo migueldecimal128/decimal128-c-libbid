@@ -47,9 +47,7 @@ The tests are in `tests/test_misc.c`.
 
 | | What libbid does | Expected |
 |---|---|---|
-| Q15 | `cbrt` of a zero, and `exp10` of -Infinity, have the smallest exponent | exponent of the input / 3, and 0 |
 | Q16 | `log1p(+0)` is -0 when rounding down | +0 |
-| Q17 | `pow` of a zero to a positive power has exponent 0 | an exponent that depends on the inputs |
 | Q18 | 1 to the power of a signaling NaN is 1, with invalid raised | NaN |
 
 ## Other formats (`bid64_to_bid128.c`, `bid32_to_bid128.c`, `bid_internal.h`)
@@ -106,6 +104,23 @@ each one is not known beyond these examples. readtest has no line for either.
   -2147483648 and invalid outside the 32-bit range. This library uses the real size
   of `long` everywhere. readtest's 64-bit lines pass here on ARM; on macOS arm64,
   2,075 of them fail in libbid. A libbid built with `-DBID_SIZE_LONG=8` should agree.
+
+## Exponents of exact results (decided 2026-12-03)
+
+- **D5.** Where libbid's exponent for an exact result differs from IEEE 754-2019 (5.2 and 9.2.2),
+  this library follows IEEE. The values and flags are the same. Q(x) is the exponent of x. If 34 digits
+  do not allow the preferred exponent, the nearest one is used.
+
+| | libbid | Preferred, in IEEE 754-2019 |
+|---|---|---|
+| a zero from `sin`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `tanh`, `asinh`, `atanh`, `expm1`, `log1p` | many different exponents | 0 |
+| `exp10` of a whole number, or of -Infinity | 1 with the exponent x; 0E-6176 | 0 |
+| `cbrt` of a zero | -6176 | floor(Q(x) / 3), as for `rootn` |
+| `pow` of a zero, or with an exact result | often 0 | floor(y * Q(x)) |
+| `hypot` with a zero | that of the other operand; -6176 if both are zeros | the smaller of Q(x) and Q(y) |
+
+  In `pow`, 0 times an infinite Q(x) or y is not defined, and is taken as 0. `erf` and `fdim` are not in
+  IEEE 754-2019, and are as libbid.
 
 ## Math functions (decided 2026-12-02)
 

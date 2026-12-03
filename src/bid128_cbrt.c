@@ -44,8 +44,8 @@ BID_UINT128 d128bid_cbrt(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
     uint64_t sign = x.w[1] & (uint64_t)BID_SIGN;
     if (!bid_admit(x) || (c == 0)) {
         if (bid_isNaN(x)) return bid_quiet(x, pfpsf);
-        // A zero has the smallest exponent, as in libbid.
-        return bid_isInf(x) ? bid_canonical(x) : bid_pack(sign, 0, 0);
+        // The preferred exponent is floor(q / 3), as for rootn in IEEE 754-2019.
+        return bid_isInf(x) ? bid_canonical(x) : bid_pack(sign, (bid_biased(x.w[1]) + 2 * 6176) / 3, 0);
     }
     // R = c * 10^(k + m) has 100 to 102 digits, and what is left of the exponent is a
     // multiple of 3: |x| = R * 10^(3 e). The root of R has 34 digits.

@@ -4,7 +4,7 @@
 
 #include <math.h>
 
-// At least one operand is not finite, canonical and nonzero. As libbid.
+// At least one operand is not finite, canonical and nonzero.
 static PRIM_NOINLINE BID_UINT128 hypotSpecial(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
     const uint64_t nan = UINT64_C(0x7c00000000000000), snan = UINT64_C(0x7e00000000000000), inf = UINT64_C(0x7800000000000000);
     bool xnan = (x.w[1] & nan) == nan, ynan = (y.w[1] & nan) == nan;
@@ -17,13 +17,16 @@ static PRIM_NOINLINE BID_UINT128 hypotSpecial(BID_UINT128 x, BID_UINT128 y, _IDE
     }
     if (ynan && (ysnan || !xinf)) return bid_quiet(y, pfpsf);
     if (xinf || yinf) return r;
-    // A zero: the other operand's magnitude, or 0E-6176.
-    BID_UINT128 zero = {{0, 0}};
-    x.w[1] &= INT64_MAX;
-    y.w[1] &= INT64_MAX;
-    bool xzero = !bid_admit(x) || ((x.w[0] | (x.w[1] & BID_HI49)) == 0);
-    bool yzero = !bid_admit(y) || ((y.w[0] | (y.w[1] & BID_HI49)) == 0);
-    return xzero ? (yzero ? zero : y) : x;
+    // A zero: the other operand's magnitude, with the smaller of the two exponents, or as near
+    // to it as 34 digits allow.
+    x = bid_canonical(x);
+    y = bid_canonical(y);
+    int qx = bid_qExp(x), qy = bid_qExp(y), low = (qx < qy) ? qx : qy;
+    u128 c = bid_coeff(x) | bid_coeff(y); // one of them is 0
+    if (c == 0) return bid_pack(0, low + 6176, 0);
+    int q = (bid_coeff(x) != 0) ? qx : qy, pad = q - low, room = 34 - bid_digits(c);
+    pad = (pad > room) ? room : pad;
+    return bid_pack(0, q - pad + 6176, c * bid_ten(pad));
 }
 
 static void timesPow10(uint64_t r[4], u128 c, int k) { // below 2^256

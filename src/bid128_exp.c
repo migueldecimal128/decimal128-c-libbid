@@ -5,11 +5,11 @@
 
 #include "bid_wide.h"
 
-// Zeros, infinities and NaNs: 1, 0 with the biased exponent zeroExp or infinity, and a NaN.
-static PRIM_NOINLINE BID_UINT128 expSpecial(BID_UINT128 x, int zeroExp, _IDEC_flags *pfpsf) {
+// Zeros, infinities and NaNs: 1, 0 or infinity, and a NaN.
+static PRIM_NOINLINE BID_UINT128 expSpecial(BID_UINT128 x, _IDEC_flags *pfpsf) {
     if (bid_isNaN(x)) return bid_quiet(x, pfpsf);
     if (!bid_isInf(x)) return bid_pack(0, 6176, 1);
-    return ((x.w[1] >> 63) != 0) ? bid_pack(0, zeroExp, 0) : bid_make(0, (int64_t)BID_INF_HI);
+    return ((x.w[1] >> 63) != 0) ? bid_pack(0, 6176, 0) : bid_make(0, (int64_t)BID_INF_HI);
 }
 
 // The ends of the range, inputs extremely close to 0, and undecided results. Not for exact ones.
@@ -24,7 +24,7 @@ BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
 
 BID_UINT128 d128bid_exp(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
-    if (!bid_admit(x) || ((c0 | c1) == 0)) return expSpecial(x, 6176, pfpsf);
+    if (!bid_admit(x) || ((c0 | c1) == 0)) return expSpecial(x, pfpsf);
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
     bool neg = (x.w[1] >> 63) != 0;
@@ -59,7 +59,7 @@ static PRIM_NOINLINE BID_UINT128 exp2Whole(int n, _IDEC_round rnd_mode, _IDEC_fl
 
 BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
-    if (!bid_admit(x) || ((c0 | c1) == 0)) return expSpecial(x, 6176, pfpsf);
+    if (!bid_admit(x) || ((c0 | c1) == 0)) return expSpecial(x, pfpsf);
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
     bool neg = (x.w[1] >> 63) != 0;
@@ -91,7 +91,7 @@ BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
 
 BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
-    if (!bid_admit(x) || ((c0 | c1) == 0)) return expSpecial(x, 0, pfpsf); // the zero as libbid
+    if (!bid_admit(x) || ((c0 | c1) == 0)) return expSpecial(x, pfpsf);
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
     bool neg = (x.w[1] >> 63) != 0;
@@ -114,7 +114,9 @@ BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
         if (whole) {
             int n = neg ? -(int)w : (int)w;
             if ((n < -6176) || (n > 6144)) return expSlow(FIXED_EXP10, neg, c, q, 5, rnd_mode, pfpsf);
-            return (n > 6111) ? bid_pack(0, 6111 + 6176, bid_ten(n - 6111)) : bid_pack(0, n + 6176, 1);
+            // The preferred exponent is 0 (IEEE 754-2019 9.2.2); this is as near as 34 digits allow.
+            int zeros = (n <= 0) ? 0 : (n < 33) ? n : 33;
+            return bid_pack(0, n - zeros + 6176, bid_ten(zeros));
         }
     }
     uint64_t o[5], p[9];
@@ -177,7 +179,7 @@ BID_UINT128 d128bid_expm1(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
     if (!bid_admit(x) || ((c0 | c1) == 0)) {
         if (bid_isNaN(x)) return bid_quiet(x, pfpsf);
         if (bid_isInf(x) && ((x.w[1] >> 63) != 0)) return bid_pack((uint64_t)BID_SIGN, 6176, 1);
-        return bid_canonical(x);
+        return bid_isInf(x) ? bid_canonical(x) : bid_pack(x.w[1] & (uint64_t)BID_SIGN, 6176, 0);
     }
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;

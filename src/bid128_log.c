@@ -160,11 +160,8 @@ BID_UINT128 d128bid_log10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
 // Special values, and -1 and below. log1p(0) is as libbid, which computes x * -x + x: -0 when rounding down.
 static PRIM_NOINLINE BID_UINT128 log1pSpecial(BID_UINT128 x, bool belowMinus1, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     if (bid_isZero(x)) {
-        int q = bid_biased(x.w[1]) - 6176;
-        q = (q < 0) ? 2 * q : q;
-        q = (q < -6176) ? -6176 : q;
         bool neg = ((x.w[1] >> 63) != 0) || (shim_round(rnd_mode) == ROUND_TOWARD_NEGATIVE);
-        return bid_pack((uint64_t)neg << 63, q + 6176, 0);
+        return bid_pack((uint64_t)neg << 63, 6176, 0);
     }
     if (bid_isFinite(x) && ((x.w[1] >> 63) != 0) && !belowMinus1) {
         *pfpsf |= 0x04; // ln 0: divide by zero

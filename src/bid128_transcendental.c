@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// pow: x^y = e^(y ln x), in fixed point. Correctly rounded, where libbid's is not always. Zeros, infinities and NaNs give
-// what libbid gives.
+// pow: x^y = e^(y ln x), in fixed point. Correctly rounded, where libbid's is not always. For zeros, infinities and NaNs, as
+// libbid, but with the exponents of IEEE 754-2019 9.2.2.
 #include "bid_explog.h"
 
 #include <math.h>
@@ -29,6 +29,33 @@ static int wholeness(u128 yc, int yq, uint64_t *low, bool *fits) {
     return ((yq <= 0) && ((yc & 1) != 0)) ? 2 : 1;
 }
 
+// floor(y * q), limited to -100000 to 100000. q is x's exponent.
+static int preferredExponent(int q, bool yneg, u128 yc, int yq) {
+    bool neg = (q < 0) != yneg;
+    u128 t = yc * (unsigned)((q < 0) ? -q : q); // below 2^126
+    if (yq < 0) {
+        u128 ten = (yq < -38) ? 0 : bid_ten(-yq), whole = (ten == 0) ? 0 : t / ten;
+        t = whole + (neg && ((ten == 0) ? (t != 0) : (whole * ten != t)));
+    }
+    for (; (yq > 0) && (t != 0) && (t < 100000); yq--) t *= 10;
+    int p = (t > 100000) ? 100000 : (int)t;
+    return neg ? -p : p;
+}
+
+// coeff 10^e, its exponent lowered to the preferred one, or as near to it as 34 digits allow.
+static BID_UINT128 lowerTo(int preferred, bool neg, u128 coeff, int e, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+    if ((preferred < e) && (e > -6176)) {
+        int pad = e - preferred, room = 34 - bid_digits(coeff);
+        pad = (pad > room) ? room : pad;
+        pad = (pad > e + 6176) ? e + 6176 : pad;
+        if (pad > 0) {
+            coeff *= bid_ten(pad);
+            e -= pad;
+        }
+    }
+    return d128bid_wide_result(neg, coeff, e, RESIDUE_EXACT, rnd_mode, pfpsf);
+}
+
 // Either is a zero, an infinity or a NaN.
 static PRIM_NOINLINE BID_UINT128 powSpecial(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
     const BID_UINT128 one = bid_pack(0, 6176, 1);
@@ -36,22 +63,32 @@ static PRIM_NOINLINE BID_UINT128 powSpecial(BID_UINT128 x, BID_UINT128 y, _IDEC_
     y = bid_canonical(y);
     bool xneg = (x.w[1] >> 63) != 0, yneg = (y.w[1] >> 63) != 0;
     if (bid_isZero(y) && !bid_isSNaN(x)) return one;
-    if (isOne(x) && !xneg) { // even for a NaN, but a signaling one raises invalid, as libbid
+    if (isOne(x) && !xneg && bid_isNaN(y)) { // a signaling NaN raises invalid, as libbid
         *pfpsf |= bid_isSNaN(y) ? BID_INVALID : 0;
         return one;
     }
     if (bid_isNaN(x) || bid_isNaN(y)) return bid_quiet2(x, y, pfpsf);
+    // The preferred exponent, floor(y * Q(x)), where Q is infinite for an infinity. The unknown 0 times
+    // infinity is taken as 0.
+    int preferred;
+    if (bid_isInf(x)) {
+        preferred = yneg ? -100000 : 100000;
+    } else if (bid_isInf(y)) {
+        preferred = (bid_qExp(x) == 0) ? 0 : ((bid_qExp(x) < 0) != yneg) ? -100000 : 100000;
+    } else {
+        preferred = preferredExponent(bid_qExp(x), yneg, bid_coeff(y), bid_qExp(y));
+    }
+    int zeroExp = ((preferred < -6176) ? -6176 : (preferred > 6111) ? 6111 : preferred) + 6176;
     if (bid_isInf(y)) {
-        if (isOne(x)) return one;
+        if (isOne(x)) return lowerTo(preferred, false, 1, 0, 0, pfpsf);
         bool small = bid_isFinite(x) && (bid_isZero(x) || (bid_qExp(x) + bid_digits(bid_coeff(x)) <= 0));
-        return (small != yneg) ? bid_pack(0, 6176, 0) : bid_make(0, (int64_t)BID_INF_HI);
+        return (small != yneg) ? bid_pack(0, zeroExp, 0) : bid_make(0, (int64_t)BID_INF_HI);
     }
     uint64_t low;
     bool fits, odd = wholeness(bid_coeff(y), bid_qExp(y), &low, &fits) == 2;
     uint64_t sign = (xneg && odd) ? (uint64_t)BID_SIGN : 0;
     if (bid_isZero(x) && yneg) *pfpsf |= 0x04; // divide by zero
-    // The exponent of a zero is 0, as libbid.
-    return (bid_isZero(x) == yneg) ? bid_make(0, (int64_t)(sign | BID_INF_HI)) : bid_pack(sign, 6176, 0);
+    return (bid_isZero(x) == yneg) ? bid_make(0, (int64_t)(sign | BID_INF_HI)) : bid_pack(sign, zeroExp, 0);
 }
 
 static bool mulBelowTen35(u128 *a, u128 b) { // a *= b; false if that is too large
@@ -153,28 +190,9 @@ static bool powExact(u128 c, int q, bool yneg, u128 m, int yq, u128 *coeff, int 
 }
 
 // An exact result, with the exponent as close as it can be to floor(y * q).
-static BID_UINT128 exactResult(bool resultNeg, u128 coeff, int e, int q, bool yneg, u128 yc, int yq, bool x10,
-                               _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    bool neg = (q < 0) != yneg;
-    u128 t = yc * (unsigned)((q < 0) ? -q : q); // below 2^126
-    if (yq < 0) {
-        u128 ten = (yq < -38) ? 0 : bid_ten(-yq), whole = (ten == 0) ? 0 : t / ten;
-        t = whole + (neg && (whole * ten != t || (ten == 0 && t != 0)));
-    }
-    for (; (yq > 0) && (t != 0) && (t < 100000); yq--) t *= 10;
-    int64_t preferred = (t > 100000) ? 100000 : (int64_t)t;
-    preferred = neg ? -preferred : preferred;
-    // 10^n is 1E+n if it has more than 34 digits.
-    if ((preferred < e) && (e > -6176) && !(x10 && (e > 33))) {
-        int64_t pad = e - preferred, room = 34 - bid_digits(coeff);
-        pad = (pad > room) ? room : pad;
-        pad = (pad > e + 6176) ? e + 6176 : pad;
-        if (pad > 0) {
-            coeff *= bid_ten((int)pad);
-            e -= (int)pad;
-        }
-    }
-    return d128bid_wide_result(resultNeg, coeff, e, RESIDUE_EXACT, rnd_mode, pfpsf);
+static BID_UINT128 exactResult(bool resultNeg, u128 coeff, int e, int q, bool yneg, u128 yc, int yq, _IDEC_round rnd_mode,
+                               _IDEC_flags *pfpsf) {
+    return lowerTo(preferredExponent(q, yneg, yc, yq), resultNeg, coeff, e, rnd_mode, pfpsf);
 }
 
 BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
@@ -190,7 +208,7 @@ BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
     if (xneg && (whole == 0)) return bid_invalid(pfpsf);
     bool resultNeg = xneg && (whole == 2);
     int digits = bid_digits(c), e;
-    bool maybe = false, x10 = false; // whether to see first if it is exact
+    bool maybe = false; // whether to see first if it is exact
     u128 coeff;
     if (small) {
         if (n == 1) return yneg ? d128bid_div(bid_pack(0, 6176, 1), x, rnd_mode, pfpsf) : x;
@@ -200,12 +218,11 @@ BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
         maybe = !yneg && (n <= 112) && ((uint64_t)bits * n <= 112);
     }
     if (c == bid_ten(digits - 1)) { // a power of ten
-        if (q + digits == 1) return exactResult(resultNeg, 1, 0, q, yneg, yc, yq, false, rnd_mode, pfpsf);
-        x10 = (q + digits == 2) && (whole != 0);
+        if (q + digits == 1) return exactResult(resultNeg, 1, 0, q, yneg, yc, yq, rnd_mode, pfpsf);
         maybe = whole != 0;
     }
     if (maybe && powExact(c, q, yneg, yc, yq, &coeff, &e)) {
-        return exactResult(resultNeg, coeff, e, q, yneg, yc, yq, x10, rnd_mode, pfpsf);
+        return exactResult(resultNeg, coeff, e, q, yneg, yc, yq, rnd_mode, pfpsf);
     }
     // |u| = |y ln x|. ln x is from 10^-34 to 14300 in size.
     int ysci = yq + bid_digits(yc) - 1;
@@ -262,7 +279,7 @@ BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
     BID_UINT128 res;
     if (expFixed(o, neg, 0, false, resultNeg, 42, rnd_mode, pfpsf, &res)) return res;
     if (powExact(c, q, yneg, yc, yq, &coeff, &e)) {
-        return exactResult(resultNeg, coeff, e, q, yneg, yc, yq, x10, rnd_mode, pfpsf);
+        return exactResult(resultNeg, coeff, e, q, yneg, yc, yq, rnd_mode, pfpsf);
     }
     return d128bid_wide_pow(resultNeg, c, q, yneg, yc, yq, rnd_mode, pfpsf);
 }
