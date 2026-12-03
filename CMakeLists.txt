@@ -82,6 +82,22 @@ foreach(t ${TESTS_000})
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
 
+# decTest, IBM's fptest and Cairo University's vectors, from the resources submodule.
+if(CONFIG STREQUAL "000")
+    set(ROSETTA_DATA ${CMAKE_CURRENT_SOURCE_DIR}/resources/rosetta)
+    if(NOT EXISTS ${ROSETTA_DATA}/files.index)
+        message(WARNING "The rosetta tests will fail without their data: git submodule update --init resources")
+    endif()
+    file(GLOB ROSETTA_SOURCES CONFIGURE_DEPENDS tests/rosetta/*.c)
+    add_executable(rosetta ${ROSETTA_SOURCES})
+    target_compile_options(rosetta PRIVATE -Wall -Wextra)
+    target_compile_definitions(rosetta PRIVATE ROSETTA_DATA_DIR="${ROSETTA_DATA}")
+    target_link_libraries(rosetta PRIVATE bid)
+    foreach(source dectest fptest cairo)
+        add_test(NAME rosetta_${source} COMMAND rosetta ${source})
+    endforeach()
+endif()
+
 add_test(NAME coverage COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/coverage.py
     ${CMAKE_NM} "${SYMBOL_PREFIX}" $<TARGET_FILE:bid> ${CMAKE_CURRENT_SOURCE_DIR}/include/bid_functions.h
     ${CMAKE_CURRENT_SOURCE_DIR}/COVERAGE.md)

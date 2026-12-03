@@ -50,6 +50,18 @@ The tests are in `tests/test_misc.c`.
 | Q16 | `log1p(+0)` is -0 when rounding down | +0 |
 | Q18 | 1 to the power of a signaling NaN is 1, with invalid raised | NaN |
 
+## NaNs, and `min` and `max` (`bid128_minmax.c`, `bid128_fma.c`, and others)
+
+IEEE 754-2019 allows Q23, Q24 and Q26; Q25 is as in IEEE 754-2008. "Expected" is what
+decTest or Cairo University's vectors give. The tests are in `tests/rosetta/`.
+
+| | What libbid does | Expected |
+|---|---|---|
+| Q23 | With more than one NaN, the first is returned, quieted, even if another is signaling. `fma(x, y, z)` looks at y, then z, then x | decTest: the first signaling NaN, or else the first NaN |
+| Q24 | `fma(0, infinity, NaN)` raises no flag, unless a NaN is signaling | Cairo: invalid |
+| Q25 | `minnum`, `maxnum` and their `_mag` forms return a signaling NaN, quieted, when the other operand is a number | decTest, for 2019: the number |
+| Q26 | Of two equal numbers, `minnum` and `maxnum` choose by the exponent and sign, but for two zeros both return the first. The `_mag` forms choose by the sign, but for two zeros `minnum_mag` returns the first and `maxnum_mag` the second | decTest: as `totalOrder` would choose |
+
 ## Other formats (`bid64_to_bid128.c`, `bid32_to_bid128.c`, `bid_internal.h`)
 
 The tests are in `tests/test_misc.c`.

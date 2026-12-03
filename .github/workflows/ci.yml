@@ -20,6 +20,8 @@ jobs:
           - {os: ubuntu-24.04-arm, cc: clang, build: Release}   # arm64
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true   # the rosetta test data
       - name: Configure
         run: cmake -S . -B build -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_BUILD_TYPE=${{ matrix.build }}
       - name: Build

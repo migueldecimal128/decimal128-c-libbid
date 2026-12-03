@@ -86,6 +86,16 @@ on Intel's own library, add `-DINTEL_LIBBID=/path/to/libbid.a`.
 On ARM, Intel's own library fails the lines in `tests/intel_skip_arm64.txt`, so they
 are skipped when testing it. They are not skipped for this library.
 
+## Rosetta tests
+
+`tests/rosetta/` runs decTest, IBM's fptest and Cairo University's vectors, about 9 million cases.
+They need the `resources` submodule (about 1 GB, plus its history); the library itself does not:
+
+    git submodule update --init resources
+
+They run in configuration `000`. Where libbid's answer differs from a test's,
+`tests/rosetta/libbid_rules.c` says exactly what it must be (Q23 to Q26 in `LIBBID_QUIRKS.md`).
+
 ## License
 
 MIT (`LICENSE`). `src/bid128_formats.c`, `src/bid128_from_string.c`, `src/bid128_strtod.c` and the headers in
