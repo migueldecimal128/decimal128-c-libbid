@@ -116,11 +116,14 @@ each one is not known beyond these examples. readtest has no line for either.
     is 1 written with 34 digits.
   - **`erfc(Infinity)`.** libbid gives 0E-6176 and raises underflow and inexact on macOS
     arm64, but its readtest expects an exact 0. This library gives 0 and no flags.
-  - **`cos(0)`.** libbid on macOS arm64 gives an inexact 1 with 34 digits, or the next number
+  - **`cos(0)` and `cosh(0)`.** libbid on macOS arm64 gives an inexact 1 with 34 digits, or the next number
     above it when rounding up, but its readtest expects an exact 1. This library gives an exact 1.
   - **Multiples of pi/4 from `atan` and `atan2`,** as for infinities. libbid's `atan2` uses constants:
     it ignores the rounding mode, sets no inexact flag, and has pi/4 with 33 digits. Its
     `atan(Infinity)` can be off by one in the last digit. This library rounds these like any other result.
+  - **`atanh(1)`, `atanh(-1)` and `acosh(1)`, rounding down.** libbid's are NaN with invalid for both
+    `atanh`, and -0 for `acosh`. This library gives an infinity with divide-by-zero, and 0, as in the
+    other rounding modes.
 
 ### `pow` with a whole-number power
 

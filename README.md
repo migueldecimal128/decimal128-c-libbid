@@ -12,14 +12,13 @@ A drop-in replacement for the decimal128 (`bid128_*`) part of Intel's libbid
 - The `bid128_*` functions, plus conversions between decimal128 and decimal32/64.
 - Results and status flags identical to libbid's, including libbid's bugs
   (`LIBBID_QUIRKS.md`).
-- One exception: transcendental functions (`exp`, `log`, `pow`, ...) use this library's
+- One exception: transcendental functions (`exp`, `log`, `pow`, `sin`, ...) use this library's
   own methods, which are more accurate than libbid's (`LIBBID_QUIRKS.md`, D4).
 
 ## What is left out
 
 Using any of these gives a link error.
 
-- **Trig, not yet provided (6):** `sinh cosh tanh asinh acosh atanh`
 - **Binary float conversions, deferred (8):** `binary{32,64,80,128}_to_bid128` and
   `bid128_to_binary{32,64,80,128}`
 - The `bid32_*` and `bid64_*` operations, and libgcc's `__bid_*td*` functions.

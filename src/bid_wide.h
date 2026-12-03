@@ -24,4 +24,8 @@ typedef enum { WIDE_ATAN2, WIDE_ASIN, WIDE_ACOS } WideArc;
 BID_UINT128 d128bid_wide_angle(WideArc fn, bool neg, bool left, u128 yc, int yq, u128 xc, int xq, _IDEC_round rnd_mode,
                                _IDEC_flags *pfpsf);
 
+// Not for |x| below 10^-21, exact results, or where there is none.
+typedef enum { WIDE_SINH, WIDE_COSH, WIDE_TANH, WIDE_ASINH, WIDE_ACOSH, WIDE_ATANH } WideHyper;
+BID_UINT128 d128bid_wide_hyper(WideHyper fn, bool neg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+
 #endif

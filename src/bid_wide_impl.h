@@ -422,6 +422,30 @@ static bool X(angle)(WideArc fn, bool neg, bool left, u128 yc, int yq, u128 xc, 
     return X(round)(v, BSAFE, rnd_mode, pfpsf, res);
 }
 
+// |x| = c 10^q, below 10^5 for sinh and cosh.
+static bool X(hyper)(WideHyper fn, bool neg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+    bf x = X(pow10)(X(of128)(c), q), one = X(of)(1), v;
+    int safe = BSAFE;
+    if ((fn == WIDE_SINH) || (fn == WIDE_COSH) || (fn == WIDE_TANH)) {
+        bf e = X(exp)(x), i = X(inv)(e), sum = X(add)(e, i), diff = X(sub)(e, i);
+        if (fn != WIDE_COSH) safe -= e.e - diff.e; // for a small x
+        v = (fn == WIDE_TANH) ? X(div)(diff, sum) : X(scale)((fn == WIDE_SINH) ? diff : sum, -1);
+    } else {
+        u128 unit = ((q <= 0) && (q >= -34)) ? bid_ten(-q) : 0; // for |x - 1| exactly, for x near 1
+        bf less = (unit != 0) ? X(pow10)(X(of128)((c > unit) ? c - unit : unit - c), q) : X(sub)(x, one);
+        less.neg = false;
+        if (fn == WIDE_ATANH) {
+            v = X(scale)(X(ln)(X(div)(X(add)(one, x), less)), -1);
+        } else {
+            bf sq = (fn == WIDE_ACOSH) ? X(mul)(less, X(add)(x, one)) : X(add)(X(mul)(x, x), one);
+            v = X(ln)(X(add)(x, X(sqrt)(sq)));
+        }
+        if (v.e < 0) safe += v.e - 1; // the logarithm of a value near 1
+    }
+    v.neg = neg;
+    return X(round)(v, safe, rnd_mode, pfpsf, res);
+}
+
 #undef BSAFE
 #undef CAT2
 #undef CAT

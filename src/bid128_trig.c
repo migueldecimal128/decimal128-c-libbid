@@ -9,6 +9,12 @@ BID_UINT128 d128bid_asin(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
 BID_UINT128 d128bid_acos(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_atan(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_atan2(BID_UINT128 y, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_sinh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_cosh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_tanh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_asinh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_acosh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_atanh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 // c * 10^q, and less or more by a relative 10^-38 at most. c is nonzero.
 static BID_UINT128 nudged(bool neg, u128 c, int q, bool more, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
@@ -117,3 +123,51 @@ BID_UINT128 d128bid_atan2(BID_UINT128 y, BID_UINT128 x, _IDEC_round rnd_mode, _I
     }
     return d128bid_wide_angle(WIDE_ATAN2, neg, left, yc, yq, xc, xq, rnd_mode, pfpsf);
 }
+
+static BID_UINT128 hyper(WideHyper fn, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+    if (bid_isNaN(x)) return bid_quiet(x, pfpsf);
+    bool neg = (x.w[1] >> 63) != 0, inf = bid_isInf(x);
+    uint64_t sign = x.w[1] & (uint64_t)BID_SIGN;
+    x = bid_canonical(x);
+    u128 c = bid_coeff(x);
+    int q = bid_qExp(x);
+    if (inf) {
+        if ((fn == WIDE_ATANH) || ((fn == WIDE_ACOSH) && neg)) return invalid(pfpsf);
+        if (fn == WIDE_TANH) return bid_pack(sign, 6176, 1);
+        if (fn == WIDE_COSH) sign = 0;
+        return bid_make(0, (int64_t)(sign | BID_INF_HI));
+    }
+    if (c == 0) {
+        if (fn == WIDE_COSH) return bid_pack(0, 6176, 1);
+        if (fn == WIDE_ACOSH) return invalid(pfpsf);
+        if (fn == WIDE_TANH) return x;
+        return (fn == WIDE_SINH) ? zeroLower(sign, q) : bid_pack(sign, 0, 0); // as libbid
+    }
+    int n = bid_digits(c);
+    if ((fn == WIDE_ACOSH) || (fn == WIDE_ATANH)) {
+        bool one = (q + n == 1) && (c == bid_ten(n - 1)), below = q + n < 1;
+        if (one && (fn == WIDE_ATANH)) {
+            *pfpsf |= 4; // divide by zero
+            return bid_make(0, (int64_t)(sign | BID_INF_HI));
+        }
+        if (one && !neg) return bid_pack(0, 6176, 0);
+        if ((fn == WIDE_ATANH) ? !below : (below || neg)) return invalid(pfpsf);
+    }
+    if (q + n <= -20) { // 1 + x^2/2, or x and a term in x^3
+        if (fn == WIDE_COSH) return nudged(false, 1, 0, true, rnd_mode, pfpsf);
+        return nudged(neg, c, q, (fn == WIDE_SINH) || (fn == WIDE_ATANH), rnd_mode, pfpsf);
+    }
+    if ((fn == WIDE_TANH) && (q + n > 2)) return nudged(neg, 1, 0, false, rnd_mode, pfpsf); // 1 - 2 e^-2x
+    if (fn == WIDE_COSH) neg = false;
+    if (((fn == WIDE_SINH) || (fn == WIDE_COSH)) && (q + n > 5)) { // overflow
+        return d128bid_wide_result(neg, ten33(), 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
+    }
+    return d128bid_wide_hyper(fn, neg, c, q, rnd_mode, pfpsf);
+}
+
+BID_UINT128 d128bid_sinh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(WIDE_SINH, x, rnd_mode, pfpsf); }
+BID_UINT128 d128bid_cosh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(WIDE_COSH, x, rnd_mode, pfpsf); }
+BID_UINT128 d128bid_tanh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(WIDE_TANH, x, rnd_mode, pfpsf); }
+BID_UINT128 d128bid_asinh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(WIDE_ASINH, x, rnd_mode, pfpsf); }
+BID_UINT128 d128bid_acosh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(WIDE_ACOSH, x, rnd_mode, pfpsf); }
+BID_UINT128 d128bid_atanh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(WIDE_ATANH, x, rnd_mode, pfpsf); }

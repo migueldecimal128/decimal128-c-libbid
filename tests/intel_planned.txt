@@ -1,15 +1,19 @@
 # Every function readtest tests that this library will provide.
 bid128_abs
 bid128_acos
+bid128_acosh
 bid128_add
 bid128_asin
+bid128_asinh
 bid128_atan
 bid128_atan2
+bid128_atanh
 bid128_cbrt
 bid128_class
 bid128_copy
 bid128_copySign
 bid128_cos
+bid128_cosh
 bid128_div
 bid128_erf
 bid128_erfc
@@ -99,9 +103,11 @@ bid128_signaling_less_unordered
 bid128_signaling_not_greater
 bid128_signaling_not_less
 bid128_sin
+bid128_sinh
 bid128_sqrt
 bid128_sub
 bid128_tan
+bid128_tanh
 bid128_tgamma
 bid128_to_bid32
 bid128_to_bid64
