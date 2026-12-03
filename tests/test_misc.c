@@ -31,7 +31,7 @@ static void check(const char *name, BID_UINT128 r, uint64_t hi, uint64_t lo, uns
     }
 }
 
-static void scalb(const char *name, BID_UINT128 x, int n, unsigned int flagsIn, uint64_t hi, uint64_t lo, unsigned int flagsOut) {
+static void checkScalb(const char *name, BID_UINT128 x, int n, unsigned int flagsIn, uint64_t hi, uint64_t lo, unsigned int flagsOut) {
     BID_UINT128 r;
     unsigned int f = flagsIn;
     r = __bid128_scalbn(x, n, 0, &f);
@@ -47,14 +47,14 @@ static void scalb(const char *name, BID_UINT128 x, int n, unsigned int flagsIn, 
 int main(void) {
     // Q8: 33 digits just below 10^33 at the top exponent, times 10
     BID_UINT128 below = {{5, 0x5ffe314dc6448d93u}};
-    scalb("Q8", below, 1, 0, 0x7800000000000000u, 0, 0x28);
+    checkScalb("Q8", below, 1, 0, 0x7800000000000000u, 0, 0x28);
     // a smaller coefficient is padded as it should be
     BID_UINT128 one = {{1, 0x5ffe000000000000u}};
-    scalb("padded", one, 1, 0, 0x5ffe000000000000u, 10, 0);
+    checkScalb("padded", one, 1, 0, 0x5ffe000000000000u, 10, 0);
     // Q9: 10E-6176 / 10 is exact
     BID_UINT128 ten = {{10, 0}};
-    scalb("exact", ten, -1, 0, 0, 1, 0);
-    scalb("Q9", ten, -1, 0x20, 0, 1, 0x30);
+    checkScalb("exact", ten, -1, 0, 0, 1, 0);
+    checkScalb("Q9", ten, -1, 0x20, 0, 1, 0x30);
 
     const uint64_t E0 = 0x3040000000000000u, SIGN = 0x8000000000000000u;
     BID_UINT128 zero = {{0, E0}}, negZero = {{0, SIGN | E0}}, zero3 = {{0, 0x3046000000000000u}};

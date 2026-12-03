@@ -1,37 +1,91 @@
 // SPDX-License-Identifier: MIT
-#include "bid128_internal.h"
+#include "bid_kernel.h"
 
 #include <limits.h>
 #include <stdint.h>
 
-#include "D128ToIntegral.h"
 
-// Conversions to an integer type with the range [min, max]. Out of range, infinity and
+// On the stored BID words. Conversions to an integer type with the range [min, max]. Out of range, infinity and
 // NaN give libbid's fixed value (only the top bit set, for unsigned types too), and
 // raise invalid and nothing else. libbid's "x" functions raise inexact.
 
+// Rounds |x| to an integer below 2^64. False if it is not below that, or x is an infinity
+// or a NaN. A non-canonical x is a zero.
+PRIM_ALWAYS_INLINE bool magnitude(BID_UINT128 x, Round round, uint64_t *mag, bool *inexact) {
+    *inexact = false;
+    *mag = 0;
+    if (!bid_admit(x)) {
+        return (x.w[1] & 0x7800000000000000u) != 0x7800000000000000u;
+    }
+    uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
+    int expon = bid_qExp(x);
+    if ((c0 | c1) == 0) {
+        return true;
+    }
+    if (expon >= 0) {
+        if ((expon > 19) || (c1 != 0)) {
+            return false;
+        }
+        uint64_t hi = mul64(c0, p10lo(expon), mag);
+        return hi == 0;
+    }
+    bool negative = (x.w[1] >> 63) != 0;
+    uint64_t q0 = 0, q1 = 0;
+    int half = -1; // the discarded part against one half: -1 below, 0 equal, 1 above
+    *inexact = true;
+    if (expon >= -34) {
+        uint64_t r0, r1;
+        divRemPow10_recip128(c0, c1, -expon, &q0, &q1, &r0, &r1);
+        uint64_t d0 = p10lo(-expon), d1 = p10hi(-expon);
+        uint64_t h0 = (d0 >> 1) | (d1 << 63), h1 = d1 >> 1;
+        *inexact = (r0 | r1) != 0;
+        half = ((r0 == h0) && (r1 == h1)) ? 0 : ((r1 > h1) || ((r1 == h1) && (r0 > h0))) ? 1 : -1;
+    }
+    bool up;
+    switch (round) {
+    case ROUND_TIES_TO_EVEN:
+        up = (half > 0) || ((half == 0) && ((q0 & 1) != 0));
+        break;
+    case ROUND_TIES_TO_AWAY:
+        up = half >= 0;
+        break;
+    case ROUND_TOWARD_POSITIVE:
+        up = *inexact && !negative;
+        break;
+    case ROUND_TOWARD_NEGATIVE:
+        up = *inexact && negative;
+        break;
+    default:
+        up = false;
+        break;
+    }
+    *mag = q0 + up;
+    return (q1 == 0) && (*mag >= q0);
+}
+
 static int64_t toSigned(BID_UINT128 x, Round round, bool exact, int64_t min, int64_t max, _IDEC_flags *pfpsf) {
-    Flags flags = flags_make();
-    Context ctx = context_make(round, &flags);
-    int64_t r = d128ConvertToInt64_ctxnull(shim_decode(x), round, !exact, &ctx);
-    if (flags_isSet(&flags, EXC754_INVALID_OPERATION) || r < min || r > max) {
+    uint64_t mag;
+    bool inexact;
+    bool negative = (x.w[1] >> 63) != 0;
+    uint64_t limit = (uint64_t)max + negative; // -min is max + 1
+    if (!magnitude(x, round, &mag, &inexact) || (mag > limit)) {
         *pfpsf |= 0x01;
         return min;
     }
-    *pfpsf |= shim_flags(flags);
-    return r;
+    *pfpsf |= (exact && inexact) ? BID_INEXACT : 0;
+    return (int64_t)((negative) ? 0 - mag : mag);
 }
 
 static uint64_t toUnsigned(BID_UINT128 x, Round round, bool exact, uint64_t max, _IDEC_flags *pfpsf) {
-    Flags flags = flags_make();
-    Context ctx = context_make(round, &flags);
-    uint64_t r = d128ConvertToUInt64_ctxnull(shim_decode(x), round, !exact, &ctx);
-    if (flags_isSet(&flags, EXC754_INVALID_OPERATION) || r > max) {
+    uint64_t mag;
+    bool inexact;
+    bool negative = (x.w[1] >> 63) != 0;
+    if (!magnitude(x, round, &mag, &inexact) || (mag > ((negative) ? 0 : max))) {
         *pfpsf |= 0x01;
         return max / 2 + 1;
     }
-    *pfpsf |= shim_flags(flags);
-    return r;
+    *pfpsf |= (exact && inexact) ? BID_INEXACT : 0;
+    return mag;
 }
 
 #define SIGNED(name, type, round, exact, min, max)                                         \
