@@ -57,10 +57,10 @@ PRIM_NOINLINE D128 d128_multiply_slow_rnd_ctxnull(D128 x, D128 y, Round rounding
 // (a special operand, an exponent that overflows or reaches the subnormal range)
 // goes to d128_multiply_slow_rnd_ctxnull, which gives the same value there and
 // handles those. GoUbdKernelGapWorkOrder.md L1.
-PRIM_NOINLINE D128 d128_multiply_slow_tte(D128 x, D128 y) {
+PRIM_NOINLINE D128 d128_multiply_slow_tte(D128 x, D128 y, Context *ctxnull) {
     int prodQExp = d128_qExp(x) + d128_qExp(y);
     if (!bothFinite(x, y)) {
-        return d128_multiply_slow_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+        return d128_multiply_slow_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, ctxnull);
     }
     int64_t signBit = (x.ubdHi64 ^ y.ubdHi64) & (INT64_C(1) << 49); // the product's sign, at bit 49
     int qExp = prodQExp;                                             // the product's exponent
@@ -85,13 +85,13 @@ PRIM_NOINLINE D128 d128_multiply_slow_tte(D128 x, D128 y) {
     if (j <= 0) {
         // Fewer than 35 digits: exact.
         if ((qExp < -6176) || (qExp > 6111)) {
-            return d128_multiply_slow_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+            return d128_multiply_slow_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, ctxnull);
         }
         return d128_make((int64_t)p0, (int64_t)((uint64_t)(int64_t)qExp << 50) | signBit | (int64_t)p1);
     }
     if (qExp + j < -6176) {
         // The subnormal range removes more digits than the precision does.
-        return d128_multiply_slow_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+        return d128_multiply_slow_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, ctxnull);
     }
 
     // Biased by half of d = 10^j.
@@ -154,8 +154,9 @@ PRIM_NOINLINE D128 d128_multiply_slow_tte(D128 x, D128 y) {
         exp = exp + 1;
     }
     if (exp > 6111) {
-        return d128_multiply_slow_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+        return d128_multiply_slow_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, ctxnull);
     }
+    if (ctxnull != NULL && ((rl != ((d0 >> 1) | (d1 << 63))) || (rh != (d1 >> 1)))) { flags_set(ctxnull->flags, EXC754_INEXACT); }
     return d128_make((int64_t)q0, (int64_t)((uint64_t)(int64_t)exp << 50) | signBit | (int64_t)q1);
 }
 

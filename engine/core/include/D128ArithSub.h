@@ -31,31 +31,36 @@ PRIM_ALWAYS_INLINE D128 d128_subtract_rnd_ctxnull(D128 x, D128 y, Round rounding
 // The ties-to-even subtract past its first path: the word paths, in a frameless leaf
 // (D128ArithSub.c, the body in AddSubTte.h; GoUbdKernelGapWorkOrder.md L4, L5).
 // Everything else goes on to d128_subtract_rest_tte.
-D128 d128_subtract_slow_tte(D128 x, D128 y);
+D128 d128_subtract_slow_tte(D128 x, D128 y, Context *ctxnull);
 
 // The ties-to-even subtract past its word paths, in one frame (D128ArithSub.c, the
 // body in AddSubTte.h).
-D128 d128_subtract_rest_tte(D128 x, D128 y);
+D128 d128_subtract_rest_tte(D128 x, D128 y, Context *ctxnull);
 
 // The ties-to-even subtract without a context: d128_add_tte with y's sign flipped
 // (x - y = x + (-y)). One exponent, opposite signs, coefficients of one word: the
 // sum of the magnitudes and its carry into x's high word, inline in the caller.
 // Everything else goes to d128_subtract_slow_tte.
-PRIM_ALWAYS_INLINE D128 d128_subtract_tte(D128 x, D128 y) {
+PRIM_ALWAYS_INLINE D128 d128_subtract_tte_ctxnull(D128 x, D128 y, Context *ctxnull) {
     uint64_t xh = (uint64_t)x.ubdHi64;
     if (((xh ^ (uint64_t)y.ubdHi64 ^ ((uint64_t)1 << 49)) | (xh << 15)) == 0) {
         uint64_t lo = (uint64_t)x.ubdLo64 + (uint64_t)y.ubdLo64;
         uint64_t hi = xh + (lo < (uint64_t)x.ubdLo64);
         return d128_make((int64_t)lo, (int64_t)hi);
     }
-    return d128_subtract_slow_tte(x, y);
+    return d128_subtract_slow_tte(x, y, ctxnull);
 }
+
+PRIM_ALWAYS_INLINE D128 d128_subtract_tte(D128 x, D128 y) { return d128_subtract_tte_ctxnull(x, y, NULL); }
 
 PRIM_ALWAYS_INLINE D128 d128_subtract_rnd(D128 x, D128 y, Round rnd) {
     return d128_subtract_rnd_ctxnull(x, y, rnd, NULL);
 }
 
 PRIM_ALWAYS_INLINE D128 d128_subtract_ctx(D128 x, D128 y, Context *ctx) {
+    if (ctx->round == ROUND_TIES_TO_EVEN) {
+        return d128_subtract_tte_ctxnull(x, y, ctx);
+    }
     return d128_subtract_rnd_ctxnull(x, y, ctx->round, ctx);
 }
 

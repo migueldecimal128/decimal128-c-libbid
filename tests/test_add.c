@@ -29,6 +29,7 @@ static const struct {
 } T[] = {
     {"1+2", ONE, {{2, E0}}, 0, 0, 0, {{3, E0}}},
     {"1.0+1 keeps exponent -1", {{10, 0x303e000000000000u}}, ONE, 0, 0, 0, {{20, 0x303e000000000000u}}},
+    {"1 + a zero far below is exact", ONE, {{0, 0x2f78000000000000u}}, 0, 0, 0, ONE34(0)},
     {"flags accumulate", ONE, {{2, E0}}, 0, 0x04, 0x04, {{3, E0}}},
     {"1+tiny to nearest", ONE, TINY, 0, 0, 0x20, ONE34(0)},
     {"1+tiny down", ONE, TINY, 1, 0, 0x20, ONE34(0)},

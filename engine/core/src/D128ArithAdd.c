@@ -228,14 +228,14 @@ D128 preferMinimumQExp_exact(D128 x, int otherExp) {
 
 // d128_add_slow_tte: the shared ties-to-even word paths (AddSubTte.h), a frameless
 // leaf.
-PRIM_NOINLINE D128 d128_add_slow_tte(D128 x, D128 y) {
-    return addSub_slow_tte(x, y, false);
+PRIM_NOINLINE D128 d128_add_slow_tte(D128 x, D128 y, Context *ctxnull) {
+    return addSub_slow_tte(x, y, false, ctxnull);
 }
 
 // d128_add_rest_tte: the shared ties-to-even body past the word paths (AddSubTte.h),
 // in one frame.
-PRIM_NOINLINE D128 d128_add_rest_tte(D128 x, D128 y) {
-    return addSub_rest_tte(x, y, false);
+PRIM_NOINLINE D128 d128_add_rest_tte(D128 x, D128 y, Context *ctxnull) {
+    return addSub_rest_tte(x, y, false, ctxnull);
 }
 
 PRIM_NOINLINE D128 d128_add05Up_ctxnull(D128 x, D128 y, Context *ctxnull) {

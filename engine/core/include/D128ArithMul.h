@@ -31,7 +31,7 @@ PRIM_ALWAYS_INLINE D128 d128_square_rnd_ctxnull(D128 x, Round rounding, Context 
 
 // The ties-to-even wide product, in one frame (D128ArithMul.c): the 128x128 product
 // rounded by half of 10^j and one reciprocal division (GoUbdKernelGapWorkOrder.md L1).
-D128 d128_multiply_slow_tte(D128 x, D128 y);
+D128 d128_multiply_slow_tte(D128 x, D128 y, Context *ctxnull);
 
 // The ties-to-even multiply without a context. The compact product (both
 // coefficients one word, the 64x64 product below 2^112, the exponent sum in
@@ -40,7 +40,7 @@ D128 d128_multiply_slow_tte(D128 x, D128 y);
 // one frame; C keeps the compact product inline in the caller, as its other fast
 // entries do (one frame out of line cost the compact band 0.5 ns, P-gen mul CP
 // 1.51 -> 2.02 ns).
-PRIM_ALWAYS_INLINE D128 d128_multiply_tte(D128 x, D128 y) {
+PRIM_ALWAYS_INLINE D128 d128_multiply_tte_ctxnull(D128 x, D128 y, Context *ctxnull) {
     U128 prod = mul_128_64x64(x.ubdLo64, y.ubdLo64);
     int prodQExp = d128_qExp(x) + d128_qExp(y);
     if (((((uint64_t)x.ubdHi64 | (uint64_t)y.ubdHi64) << 15) | ((uint64_t)prod.dw1 >> 48)
@@ -49,14 +49,19 @@ PRIM_ALWAYS_INLINE D128 d128_multiply_tte(D128 x, D128 y) {
         return d128_make(prod.dw0, (int64_t)((uint64_t)(int64_t)prodQExp << 50)
                                        | ((x.ubdHi64 ^ y.ubdHi64) & (INT64_C(1) << 49)) | prod.dw1);
     }
-    return d128_multiply_slow_tte(x, y);
+    return d128_multiply_slow_tte(x, y, ctxnull);
 }
+
+PRIM_ALWAYS_INLINE D128 d128_multiply_tte(D128 x, D128 y) { return d128_multiply_tte_ctxnull(x, y, NULL); }
 
 PRIM_ALWAYS_INLINE D128 d128_multiply_rnd(D128 x, D128 y, Round rnd) {
     return d128_multiply_rnd_ctxnull(x, y, rnd, NULL);
 }
 
 PRIM_ALWAYS_INLINE D128 d128_multiply_ctx(D128 x, D128 y, Context *ctx) {
+    if (ctx->round == ROUND_TIES_TO_EVEN) {
+        return d128_multiply_tte_ctxnull(x, y, ctx);
+    }
     return d128_multiply_rnd_ctxnull(x, y, ctx->round, ctx);
 }
 

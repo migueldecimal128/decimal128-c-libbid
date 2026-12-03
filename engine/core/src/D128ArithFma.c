@@ -81,12 +81,12 @@ D128 d128_fma_rnd_ctxnull(D128 x, D128 y, D128 a, Round rounding, Context *ctxnu
 // A product of at most 112 bits is packed and added by d128_add_tte. Everything else
 // (specials, zeros, a product far above the addend, results that leave the format or
 // lose a digit) goes to d128_fma_rnd_ctxnull, which gives the same value there.
-D128 d128_fma_tte(D128 x, D128 y, D128 a) {
+static PRIM_NOINLINE D128 fma_tte_ctxnull(D128 x, D128 y, D128 a, Context *ctxnull) {
     uint64_t xl = (uint64_t)x.ubdLo64, xh = (uint64_t)d128_hi49(x);
     uint64_t yl = (uint64_t)y.ubdLo64, yh = (uint64_t)d128_hi49(y);
     uint64_t al = (uint64_t)a.ubdLo64, ah = (uint64_t)d128_hi49(a);
     if (!bothFinite(x, y) || !d128_isFIN(a) || ((xl | xh) == 0) || ((yl | yh) == 0) || ((al | ah) == 0)) {
-        return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, NULL);
+        return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, ctxnull);
     }
     uint64_t z;
     // The product, four words.
@@ -106,7 +106,7 @@ D128 d128_fma_tte(D128 x, D128 y, D128 a) {
     int64_t pSign = (x.ubdHi64 ^ y.ubdHi64) & (INT64_C(1) << 49);
     int64_t aSign = a.ubdHi64 & (INT64_C(1) << 49);
     if (((p3 | p2) == 0) && ((p1 >> 48) == 0) && (ep >= -6176) && (ep <= 6111)) {
-        return d128_add_tte(d128_make((int64_t)p0, (int64_t)((uint64_t)(int64_t)ep << 50) | pSign | (int64_t)p1), a);
+        return d128_add_tte_ctxnull(d128_make((int64_t)p0, (int64_t)((uint64_t)(int64_t)ep << 50) | pSign | (int64_t)p1), a, ctxnull);
     }
     int dp = digitLen_u256(p0, p1, p2, p3);
     int da = digitLen_u128(al, ah);
@@ -114,6 +114,7 @@ D128 d128_fma_tte(D128 x, D128 y, D128 a) {
     uint64_t s0, s1, s2 = 0, s3 = 0; // the exact sum, or a scaled to 34 digits
     int exp;
     int64_t sign;
+    bool inexact = false;
     uint64_t c;
     if (((ep >= ea) && (dp + ep - ea <= 76)) || ((ea > ep) && (da + ea - ep <= 76))) {
         // Exact alignment: m * 10^G at n's exponent, then +- n.
@@ -162,7 +163,7 @@ D128 d128_fma_tte(D128 x, D128 y, D128 a) {
         if (j > 0) {
             if (exp + j < -6176) {
                 // The subnormal range removes more digits than the precision does.
-                return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, NULL);
+                return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, ctxnull);
             }
             uint64_t h0, h1, h2, h3;
             pow10_4(j, &h0, &h1, &h2, &h3);
@@ -176,6 +177,7 @@ D128 d128_fma_tte(D128 x, D128 y, D128 a) {
             s3 += h3 + c;
             uint64_t r0, r1, r2, r3;
             divRemPow10_256(s0, s1, s2, s3, j, &s0, &s1, &r0, &r1, &r2, &r3);
+            inexact = (r0 != h0) || (r1 != h1) || (r2 != h2) || (r3 != h3);
             s2 = 0; // the quotient is below 10^34 + 1
             s3 = 0;
             if ((r0 | r1 | r2 | r3) == 0) {
@@ -221,6 +223,7 @@ D128 d128_fma_tte(D128 x, D128 y, D128 a) {
             rbBelowHalf = (lt != 0);
             rbHalf = (r0 == h0) && (r1 == h1) && (r2 == h2) && (r3 == h3);
         }
+        inexact = !rbHalf;
         sign = aSign; // a scaled is the larger magnitude
         if (pSign == aSign) {
             c = addCarry64(0, s0, q0, &s0);
@@ -237,6 +240,7 @@ D128 d128_fma_tte(D128 x, D128 y, D128 a) {
                 bool sticky = (d > 76) || !rbHalf;
                 uint64_t u, u1;
                 divRemPow10_recip128(s0, s1, 1, &s0, &s1, &u, &u1);
+                inexact = sticky || (u != 0);
                 if ((u > 5) || ((u == 5) && (sticky || ((s0 & 1) != 0)))) {
                     c = addCarry64(0, s0, 1, &s0);
                     s1 += c;
@@ -256,28 +260,34 @@ D128 d128_fma_tte(D128 x, D128 y, D128 a) {
             bw = subBorrow64(bw, (uint64_t)pow10_128_dw1(33), s1, &z);
             if (bw == 0) {
                 // At most 10^33: a digit was lost to the scale.
-                return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, NULL);
+                return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, ctxnull);
             }
         }
     } else {
-        return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, NULL);
+        return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, ctxnull);
     }
     if (((s3 | s2) != 0) || (exp < -6176) || (exp > 6111)) {
-        return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, NULL);
+        return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, ctxnull);
     }
     uint64_t bw = subBorrow64(0, s0, (uint64_t)pow10_128_dw0(34), &z);
     bw = subBorrow64(bw, s1, (uint64_t)pow10_128_dw1(34), &z);
     if (bw == 0) {
-        return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, NULL);
+        return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, ctxnull);
     }
+    if (ctxnull != NULL && inexact) { flags_set(ctxnull->flags, EXC754_INEXACT); }
     return d128_make((int64_t)s0, (int64_t)((uint64_t)(int64_t)exp << 50) | sign | (int64_t)s1);
 }
+
+D128 d128_fma_tte(D128 x, D128 y, D128 a) { return fma_tte_ctxnull(x, y, a, NULL); }
 
 D128 d128_fma_rnd(D128 x, D128 y, D128 a, Round rnd) {
     return d128_fma_rnd_ctxnull(x, y, a, rnd, NULL);
 }
 
 D128 d128_fma_ctx(D128 x, D128 y, D128 a, Context *ctx) {
+    if (ctx->round == ROUND_TIES_TO_EVEN) {
+        return fma_tte_ctxnull(x, y, a, ctx);
+    }
     return d128_fma_rnd_ctxnull(x, y, a, ctx->round, ctx);
 }
 

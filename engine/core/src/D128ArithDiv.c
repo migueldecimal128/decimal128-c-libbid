@@ -104,11 +104,11 @@ static inline void divExactPow10_128(uint64_t lo, uint64_t hi, int s, uint64_t *
 // d128_divide_rnd_ctxnull. It is a function of its own, reached from the one-word
 // path's fallback, as in every port (in Go the other placements slowed the one-word
 // bands).
-static PRIM_NOINLINE D128 divideSlow_tte(D128 x, D128 y) {
+static PRIM_NOINLINE D128 divideSlow_tte(D128 x, D128 y, Context *ctxnull) {
     uint64_t a = (uint64_t)x.ubdLo64, xhi = (uint64_t)d128_hi49(x);
     uint64_t b = (uint64_t)y.ubdLo64, yhi = (uint64_t)d128_hi49(y);
     if (!bothFinite(x, y) || (yhi == 0) || ((a | xhi) == 0)) {
-        return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+        return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, ctxnull);
     }
     int64_t signBit = (x.ubdHi64 ^ y.ubdHi64) & (INT64_C(1) << 49);
     int exp = d128_qExp(x) - d128_qExp(y);
@@ -205,8 +205,9 @@ static PRIM_NOINLINE D128 divideSlow_tte(D128 x, D128 y) {
         q0 &= ~(uint64_t)1; // a tie: the even neighbour
     }
     if (((q1 == (uint64_t)pow10_128_dw1(34)) && (q0 == (uint64_t)pow10_128_dw0(34))) || (e2 < -6176) || (e2 > 6111)) {
-        return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+        return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, ctxnull);
     }
+    if (ctxnull != NULL && !((remLo == hl) && (remHi == hh))) { flags_set(ctxnull->flags, EXC754_INEXACT); }
     return d128_make((int64_t)q0, (int64_t)((uint64_t)(int64_t)e2 << 50) | signBit | (int64_t)q1);
 }
 
@@ -230,10 +231,10 @@ static PRIM_NOINLINE D128 divideSlow_tte(D128 x, D128 y) {
 //     divisor below 2^32, and otherwise by the Moller-Granlund reciprocal
 //     (vReciprocal_64_64_mgNewton, no divide): a 128/64 divide is a software
 //     routine on arm64.
-D128 d128_divide_tte(D128 x, D128 y) {
+static PRIM_NOINLINE D128 divide_tte_ctxnull(D128 x, D128 y, Context *ctxnull) {
     uint64_t a = (uint64_t)x.ubdLo64, xhi = (uint64_t)d128_hi49(x), b = (uint64_t)y.ubdLo64;
     if (!bothFinite(x, y) || (d128_hi49(y) != 0) || (b == 0) || ((a | xhi) == 0)) {
-        return divideSlow_tte(x, y);
+        return divideSlow_tte(x, y, ctxnull);
     }
     int64_t signBit = (x.ubdHi64 ^ y.ubdHi64) & (INT64_C(1) << 49); // the quotient's sign, at bit 49
     int exp = d128_qExp(x) - d128_qExp(y);                           // the preferred exponent
@@ -250,7 +251,7 @@ D128 d128_divide_tte(D128 x, D128 y) {
             e = e + ss.stripCount;
         }
         if ((e < -6176) || (e > 6111)) {
-            return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+            return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, ctxnull);
         }
         return d128_make((int64_t)q0, (int64_t)((uint64_t)(int64_t)e << 50) | signBit | (int64_t)q1);
     }
@@ -388,16 +389,22 @@ D128 d128_divide_tte(D128 x, D128 y) {
         q0 &= ~(uint64_t)1; // a tie: the even neighbour
     }
     if (((q1 == (uint64_t)pow10_128_dw1(34)) && (q0 == (uint64_t)pow10_128_dw0(34))) || (e < -6176) || (e > 6111)) {
-        return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+        return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, ctxnull);
     }
+    if (ctxnull != NULL && rem != half) { flags_set(ctxnull->flags, EXC754_INEXACT); }
     return d128_make((int64_t)q0, (int64_t)((uint64_t)(int64_t)e << 50) | signBit | (int64_t)q1);
 }
+
+D128 d128_divide_tte(D128 x, D128 y) { return divide_tte_ctxnull(x, y, NULL); }
 
 D128 d128_divide_rnd(D128 x, D128 y, Round rnd) {
     return d128_divide_rnd_ctxnull(x, y, rnd, NULL);
 }
 
 D128 d128_divide_ctx(D128 x, D128 y, Context *ctx) {
+    if (ctx->round == ROUND_TIES_TO_EVEN) {
+        return divide_tte_ctxnull(x, y, ctx);
+    }
     return d128_divide_rnd_ctxnull(x, y, ctx->round, ctx);
 }
 

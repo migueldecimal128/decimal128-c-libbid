@@ -26,31 +26,36 @@ PRIM_ALWAYS_INLINE D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Con
 // The ties-to-even add past its first path: the word paths, in a frameless leaf
 // (D128ArithAdd.c, the body in AddSubTte.h; GoUbdKernelGapWorkOrder.md L4, L5).
 // Everything else goes on to d128_add_rest_tte.
-D128 d128_add_slow_tte(D128 x, D128 y);
+D128 d128_add_slow_tte(D128 x, D128 y, Context *ctxnull);
 
 // The ties-to-even add past its word paths, in one frame (D128ArithAdd.c, the body in
 // AddSubTte.h).
-D128 d128_add_rest_tte(D128 x, D128 y);
+D128 d128_add_rest_tte(D128 x, D128 y, Context *ctxnull);
 
 // The ties-to-even add without a context. One exponent and one sign, coefficients of
 // one word: the sum and its carry into x's high word, inline in the caller as C's
 // other fast entries are. Everything else goes to d128_add_slow_tte. Go writes both
 // into one frame.
-PRIM_ALWAYS_INLINE D128 d128_add_tte(D128 x, D128 y) {
+PRIM_ALWAYS_INLINE D128 d128_add_tte_ctxnull(D128 x, D128 y, Context *ctxnull) {
     uint64_t xh = (uint64_t)x.ubdHi64;
     if (((xh ^ (uint64_t)y.ubdHi64) | (xh << 15)) == 0) {
         uint64_t lo = (uint64_t)x.ubdLo64 + (uint64_t)y.ubdLo64;
         uint64_t hi = xh + (lo < (uint64_t)x.ubdLo64);
         return d128_make((int64_t)lo, (int64_t)hi);
     }
-    return d128_add_slow_tte(x, y);
+    return d128_add_slow_tte(x, y, ctxnull);
 }
+
+PRIM_ALWAYS_INLINE D128 d128_add_tte(D128 x, D128 y) { return d128_add_tte_ctxnull(x, y, NULL); }
 
 PRIM_ALWAYS_INLINE D128 d128_add_rnd(D128 x, D128 y, Round rnd) {
     return d128_add_rnd_ctxnull(x, y, rnd, NULL);
 }
 
 PRIM_ALWAYS_INLINE D128 d128_add_ctx(D128 x, D128 y, Context *ctx) {
+    if (ctx->round == ROUND_TIES_TO_EVEN) {
+        return d128_add_tte_ctxnull(x, y, ctx);
+    }
     return d128_add_rnd_ctxnull(x, y, ctx->round, ctx);
 }
 

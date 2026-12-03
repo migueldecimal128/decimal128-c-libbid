@@ -10,6 +10,10 @@
 // stops at cost 80); C shares it. Internal to the core: include only from those two
 // files.
 //
+// With a context (ctxnull not NULL) they also raise inexact, which the remainder of the
+// biased division tells: it is half of the divisor exactly when nothing was lost. The
+// multiply, divide and FMA kernels do the same.
+//
 // The word paths take two finite operands with one-word coefficients (their high
 // words hold no coefficient bits, which also excludes the specials): one exponent
 // (a sum, or a difference chosen by a select), or exponents at most 19 apart. There
@@ -42,7 +46,7 @@
 
 // isSub selects subtract: y's sign is flipped (x - y = x + (-y)), and the fallback is
 // the subtract slow entry. Both callers pass a constant.
-PRIM_ALWAYS_INLINE D128 addSub_slow_tte(D128 x, D128 y, bool isSub) {
+PRIM_ALWAYS_INLINE D128 addSub_slow_tte(D128 x, D128 y, bool isSub, Context *ctxnull) {
     int64_t xh = x.ubdHi64;
     int64_t yh = (isSub) ? (y.ubdHi64 ^ ADDSUB_TTE_SIGN) : y.ubdHi64;
     uint64_t z;
@@ -108,7 +112,7 @@ PRIM_ALWAYS_INLINE D128 addSub_slow_tte(D128 x, D128 y, bool isSub) {
             }
         }
     }
-    return (isSub) ? d128_subtract_rest_tte(x, y) : d128_add_rest_tte(x, y);
+    return (isSub) ? d128_subtract_rest_tte(x, y, ctxnull) : d128_add_rest_tte(x, y, ctxnull);
 }
 
 // The ties-to-even add and subtract past the word paths of addSub_slow_tte: one body,
@@ -120,7 +124,7 @@ PRIM_ALWAYS_INLINE D128 addSub_slow_tte(D128 x, D128 y, bool isSub) {
 // Everything else goes to the general slow entry, which gets y itself: a NaN y never
 // reaches the paths here (its high word holds coefficient bits), so subtract's flip of
 // y's sign never changes which NaN is returned.
-PRIM_ALWAYS_INLINE D128 addSub_rest_tte(D128 x, D128 y, bool isSub) {
+PRIM_ALWAYS_INLINE D128 addSub_rest_tte(D128 x, D128 y, bool isSub, Context *ctxnull) {
     int64_t xh = x.ubdHi64;
     int64_t yh = (isSub) ? (y.ubdHi64 ^ ADDSUB_TTE_SIGN) : y.ubdHi64;
     uint64_t z;
@@ -227,6 +231,7 @@ PRIM_ALWAYS_INLINE D128 addSub_rest_tte(D128 x, D128 y, bool isSub) {
                 divRemPow10_recip128(tl, th, d, &q0, &q1, &rb0, &rb1);
             }
             bool tie = ((rb0 | rb1) == 0);
+            bool inexact = (d > 34) ? ((bl | b1) != 0) : ((rb0 != h0) || (rb1 != h1));
             int64_t sign = ah & ADDSUB_TTE_SIGN; // p is the larger magnitude
             if (((ah ^ bh) & ADDSUB_TTE_SIGN) == 0) {
                 c = addCarry64(0, sl, q0, &sl);
@@ -246,6 +251,7 @@ PRIM_ALWAYS_INLINE D128 addSub_rest_tte(D128 x, D128 y, bool isSub) {
                     bool sticky = (d > 34) || (rb0 != h0) || (rb1 != h1);
                     uint64_t u, u1;
                     divRemPow10_recip128(sl, sh, 1, &sl, &sh, &u, &u1);
+                    inexact = sticky || (u != 0);
                     if ((u > 5) || ((u == 5) && (sticky || ((sl & 1) != 0)))) {
                         c = addCarry64(0, sl, 1, &sl);
                         sh += c;
@@ -277,6 +283,7 @@ PRIM_ALWAYS_INLINE D128 addSub_rest_tte(D128 x, D128 y, bool isSub) {
                     c = subBorrow64(0, sl, bl, &sl);
                     subBorrow64(c, sh, b1, &sh);
                     exp = (int)(bh >> 50);
+                    inexact = false;
                     int j = digitLen_u128(sl, sh) - 34;
                     if (j > 0) {
                         uint64_t j0 = (uint64_t)pow10_128_dw0(j), j1 = (uint64_t)pow10_128_dw1(j);
@@ -284,6 +291,7 @@ PRIM_ALWAYS_INLINE D128 addSub_rest_tte(D128 x, D128 y, bool isSub) {
                         sh += (j1 >> 1) + c;
                         uint64_t r0, r1;
                         divRemPow10_recip128(sl, sh, j, &sl, &sh, &r0, &r1);
+                        inexact = (r0 != ((j0 >> 1) | (j1 << 63))) || (r1 != (j1 >> 1));
                         if ((r0 | r1) == 0) {
                             sl &= ~(uint64_t)1; // a tie: the even neighbour
                         }
@@ -294,13 +302,14 @@ PRIM_ALWAYS_INLINE D128 addSub_rest_tte(D128 x, D128 y, bool isSub) {
             uint64_t bw = subBorrow64(0, sl, (uint64_t)pow10_128_dw0(34), &z);
             bw = subBorrow64(bw, sh, (uint64_t)pow10_128_dw1(34), &z);
             if ((bw != 0) && (exp <= 6111)) {
+                if (ctxnull != NULL && inexact) { flags_set(ctxnull->flags, EXC754_INEXACT); }
                 return d128_make((int64_t)sl, (int64_t)((uint64_t)(int64_t)exp << 50) | sign | (int64_t)sh);
             }
         }
     }
 slow:
-    return (isSub) ? d128_subtract_slow_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL)
-                   : d128_add_slow_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+    return (isSub) ? d128_subtract_slow_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, ctxnull)
+                   : d128_add_slow_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, ctxnull);
 }
 
 #endif

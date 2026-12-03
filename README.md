@@ -74,7 +74,9 @@ decimal128-c after that commit have to be copied here by hand.
 The build gives its global names a prefix (`src/engine_names.h`), so they cannot
 clash with a program's own.
 
-One change has been made to the copy: which NaN an operation returns, and the flags
+Two changes have been made to the copy. The fast ties-to-even add, subtract,
+multiply, divide and fused multiply-add can report flags, and are used whenever the
+rounding is ties-to-even. And which NaN an operation returns, and the flags
 of a fused multiply-add with a NaN, follow libbid (`ctxNanOperand2_ctxnull` and
 `fmaNanOperand_ctxnull`).
 

@@ -3,15 +3,54 @@
 `run.py` builds and times Intel's library, this one, and the decimal128-c engine
 alone, each in its own program, on the numbers in decimal128-resources `swept`.
 
-"raw" calls decimal128-c directly, and the compiler can build its short paths into the
-loop. So "ours" minus "raw" is the cost of converting between formats plus the cost of
-the calls.
+"raw" calls decimal128-c directly, through its functions that report flags. For
+ties-to-even they are slower than the kernels this library now uses, so "ours" can be
+faster than "raw".
 
-## Apple M3 Pro, macOS 26.6.2, Apple clang 21, 2026-12-02
+## Apple M3 Pro, macOS 26.6.2, Apple clang 21, 2026-12-02, after the kernels
 
 Configuration `000`, all three with `-O3 -march=native`, no link-time optimization.
-c-libbid b3b95a2 plus the faster `to_string`
-(112.65 ns before it), decimal128-c e9803e7, resources a8e0e7d. "spread" is the widest of
+c-libbid 845c0c8 plus the flag-reporting ties-to-even kernels, decimal128-c e9803e7, resources a8e0e7d. "spread" is the widest of
+the three libraries' ranges over the seven runs, divided by the median.
+
+```
+Nanoseconds per call, median of 7 runs. raw is decimal128-c alone.
+                 intel      ours       raw  ours/intel    spread
+add_SQ_ss         8.32      9.78      1.38        1.18     21.8%
+sub_SQ_ss         8.80     10.04      1.37        1.14     27.4%
+add_NQ_ss         8.04     11.19      3.68        1.39      9.5%
+sub_NQ_ss         9.37     11.22      4.25        1.20     16.5%
+add_MQ_ss         8.21     10.58      5.00        1.29      6.9%
+sub_MQ_ss         9.58     10.63     14.23        1.11      3.7%
+add_OQ_ss        12.66     18.93     17.71        1.50      7.4%
+sub_OQ_ss        16.00     19.25     26.03        1.20      6.9%
+less              6.31     11.71      5.69        1.86      4.8%
+add_FQ_ss         8.40     17.52     11.76        2.09      7.7%
+sub_FQ_ss        10.17     17.95     17.37        1.76      7.6%
+mul_CP           22.64      7.64      1.41        0.34      8.5%
+mul_WP           32.87     17.96     27.38        0.55      7.0%
+mul_XP           42.24     18.55     30.53        0.44      6.8%
+div_CD           36.31     18.13     36.20        0.50     11.5%
+div_WD           37.74     19.56     42.33        0.52      8.0%
+div_XD           38.49     32.76     45.97        0.85      7.2%
+div_ET           10.88     15.36      8.58        1.41      9.1%
+div_PT           10.75     10.68      4.51        0.99      4.9%
+fma_FN           81.45     31.62     43.98        0.39      7.2%
+fma_FF           56.77     30.08     46.37        0.53      9.5%
+add_money         8.80      8.73      1.66        0.99      9.0%
+sub_money        10.09      8.44      1.92        0.84      8.9%
+to_int64          5.93     10.06      7.24        1.70      8.1%
+to_string        17.97     22.22         -        1.24      6.2%
+from_string      32.70     57.18         -        1.75      6.4%
+sqrt             70.69    162.73    158.62        2.30      1.3%
+log             200.68   1966.19   1967.77        9.80      7.4%
+exp             205.93   1810.91   1823.36        8.79      7.3%
+```
+
+## Apple M3 Pro, macOS 26.6.2, Apple clang 21, 2026-12-02, before the kernels (845c0c8)
+
+Configuration `000`, all three with `-O3 -march=native`, no link-time optimization.
+c-libbid 845c0c8, decimal128-c e9803e7, resources a8e0e7d. "spread" is the widest of
 the three libraries' ranges over the seven runs, divided by the median.
 
 ```
