@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "bid_fixed.h"
 
-bool d128bid_fixed_round(const uint64_t *m, int n, int sh, int d, bool neg, int window, _IDEC_round rnd,
-                         _IDEC_flags *pfpsf, BID_UINT128 *res) {
+bool d128bid_fixed_decimal(const uint64_t *m, int n, int sh, int *guess, int window, u128 *zOut, bool *half) {
+    int d = *guess;
     uint64_t p[14] = {0}, o[7]; // o: 256 fraction bits, then 192 integer bits
     u128 z;
     for (int tries = 0;; tries++) {
@@ -30,7 +30,18 @@ bool d128bid_fixed_round(const uint64_t *m, int n, int sh, int d, bool neg, int 
         all1 &= f[i] | ~mask;
     }
     if ((window > 1) && ((all0 == 0) || (all1 == ones))) return false;
-    *res = fixed_result(z, (o[3] >> 63) != 0, neg, d - 33, rnd, pfpsf);
+    *guess = d;
+    *zOut = z;
+    *half = (o[3] >> 63) != 0;
+    return true;
+}
+
+bool d128bid_fixed_round(const uint64_t *m, int n, int sh, int d, bool neg, int window, _IDEC_round rnd,
+                         _IDEC_flags *pfpsf, BID_UINT128 *res) {
+    u128 z;
+    bool half;
+    if (!d128bid_fixed_decimal(m, n, sh, &d, window, &z, &half)) return false;
+    *res = fixed_result(z, half, neg, d - 33, rnd, pfpsf);
     return true;
 }
 

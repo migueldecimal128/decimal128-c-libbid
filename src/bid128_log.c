@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // log and log2: x = c * 10^q and c = 2^e m, so ln x = q ln 10 + e ln 2 + ln m, in fixed
 // point. For log2 that is divided by ln 2.
-#include "bid_fixed.h"
+#include "bid_explog.h"
 
 #include "D128Log.h"
 
@@ -11,33 +11,6 @@ static PRIM_NOINLINE BID_UINT128 logGeneral(BID_UINT128 x, _IDEC_round rnd_mode,
     D128 r = d128_ln_ctx(shim_decode(x), &ctx);
     *pfpsf |= shim_flags(flags);
     return shim_encode(r);
-}
-
-// s += f
-PRIM_ALWAYS_INLINE void addFraction(uint64_t s[4], const uint64_t f[3]) {
-    uint64_t b = 0;
-    for (int i = 0; i < 3; i++) b = addCarry64(b, s[i], f[i], &s[i]);
-    s[3] += b;
-}
-
-// s += k (whole + f / 2^256), to within a last bit
-PRIM_ALWAYS_INLINE void addMultiple(uint64_t s[4], const uint64_t f[4], uint64_t whole, int k) {
-    uint64_t a = (uint64_t)((k < 0) ? -k : k), p[5], b = 0;
-    words_mul(p, &a, 1, f, 4);
-    p[4] += whole * a;
-    if (k >= 0) {
-        for (int i = 0; i < 4; i++) b = addCarry64(b, s[i], p[i + 1], &s[i]);
-    } else {
-        for (int i = 0; i < 4; i++) b = subBorrow64(b, s[i], p[i + 1], &s[i]);
-    }
-}
-
-// v = (1 + v) a / 2^bits - 1, exactly, with a / 2^bits just above 1 / (1 + v)
-PRIM_ALWAYS_INLINE void shrink(uint64_t v[3], uint64_t a, int bits) {
-    uint64_t w[4];
-    words_mul(w, &a, 1, v, 3);
-    w[3] += a;
-    for (int i = 0; i < 3; i++) v[i] = (w[i] >> bits) | (w[i + 1] << (64 - bits));
 }
 
 // s = s / ln 2, half as large: 1 / ln 2 < 2, taken with 255 fraction bits
@@ -115,29 +88,13 @@ PRIM_ALWAYS_INLINE BID_UINT128 logAny(bool two, BID_UINT128 x, _IDEC_round rnd_m
             return logGeneral(x, rnd_mode, pfpsf); // never, for log2
         }
     }
-    // m = 1 + v. Three steps bring v from below 1 to z, below 2^-8, exactly.
+    // m = 1 + v
     int e = ((c1 != 0) ? 64 + bitLen_u64(c1) : bitLen_u64(c0)) - 1;
     u128 cf = (e == 0) ? 0 : c << (128 - e);
     uint64_t v[3] = {0, (uint64_t)cf, (uint64_t)(cf >> 64)}, s[4] = {0};
     addMultiple(s, FIXED_LN10, 2, q);
     addMultiple(s, FIXED_LN2, 0, e);
-    unsigned i = (unsigned)(v[2] >> 61);
-    addFraction(s, LOG_T1[i]);
-    shrink(v, LOG_A1[i], 6);
-    i = (unsigned)(v[2] >> 58);
-    addFraction(s, LOG_T2[i]);
-    shrink(v, LOG_A2[i], 9);
-    i = (unsigned)(v[2] >> 55);
-    addFraction(s, LOG_T3[i]);
-    shrink(v, LOG_A3[i], 12);
-    // ln(1 + z) = z - z^2 (1/2 - z/3 + ... - z^23/25). The high terms need 128 bits.
-    F3 z = f3_load(v);
-    u128 z2 = u128_of(z.w[2], z.w[1]), h = f3_top(FIXED_INV[25]);
-    for (int n = 24; n >= 9; n--) h = f3_top(FIXED_INV[n]) - mulhi128(h, z2);
-    F3 p = f3_of(h);
-    for (int n = 8; n >= 2; n--) p = f3_sub(f3_load(FIXED_INV[n]), f3_mul(p, z));
-    F3 l = f3_sub(z, f3_mul(f3_mul(z, z), p));
-    addFraction(s, l.w);
+    lnCore(v, s);
     // Below 6 last bits of error, and 10 for log2. |ln x| >= 2^-17 here, so that is below
     // 2^-62 of a unit in the last place.
     bool neg = (int64_t)s[3] < 0;

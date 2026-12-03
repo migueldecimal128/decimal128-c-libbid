@@ -7,7 +7,29 @@ alone, each in its own program, on the numbers in decimal128-resources `swept`.
 ties-to-even they are slower than the kernels this library now uses, so "ours" can be
 faster than "raw".
 
-## `exp`, `log`, `exp2` and `log2` in fixed point, Apple M3 Pro, 2026-12-02
+## `hypot`, `erf`, `erfc`, `lgamma` and `tgamma`, Apple M3 Pro, 2026-12-02
+
+A separate timing, so not from `run.py`: nanoseconds per call, median of 7 runs, random
+inputs of about 30 digits. The spread was at most 3%.
+
+| | Intel | ours |
+|---|---|---|
+| `erf`, 0 to 1 | 180 | 186 |
+| `erf`, 1 to 3 | 632 | 659 |
+| `erf`, 3 to 8 | 612 | 578 |
+| `erfc`, 0 to 1 | 367 | 185 |
+| `erfc`, 1 to 3 | 835 | 648 |
+| `erfc`, 3 to 8 | 813 | 643 |
+| `erfc`, 8 to 100 | 552 | 507 |
+| `tgamma`, 1 to 3 | 851 | 211 |
+| `tgamma`, 3 to 40 | 1010 | 329 |
+| `tgamma`, 40 to 2000 | 939 | 423 |
+| `tgamma`, -20 to 0 | 1438 | 262 |
+| `lgamma`, 1 to 3 | 682 | 298 |
+| `lgamma`, 3 to 40 | 804 | 347 |
+| `lgamma`, 40 to 20000 | 680 | 348 |
+| `lgamma`, -20 to 0 | 1199 | 361 |
+| `hypot` | 121 | 79 |
 
 A separate timing, so not from `run.py`: nanoseconds per call, the same builds, and
 tables of 2.9 KB. It replaces the `exp` and `log` lines below.

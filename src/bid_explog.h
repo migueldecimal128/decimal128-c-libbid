@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: MIT
+#ifndef DECIMAL128_C_LIBBID_EXPLOG_H
+#define DECIMAL128_C_LIBBID_EXPLOG_H
+
+// The parts of exp and log that other functions use.
+
+#include "bid_fixed.h"
+
+// |c * 10^q|, below 10^18 and at least 10^-35, as 256 fraction bits and an integer word
+PRIM_ALWAYS_INLINE void toFixed(uint64_t o[5], u128 c, int q) {
+    if (q >= 0) {
+        o[0] = o[1] = o[2] = o[3] = 0;
+        o[4] = (uint64_t)c * p10lo(q);
+    } else {
+        uint64_t p[7];
+        int sh = words_decimal(p, c, q);
+        words_shr(o, 5, p, 7, sh - 256);
+    }
+}
+
+// e^x for |x| = o, at most 14200, as y 10^k: y has 188 fraction bits, its error is below 6
+// of the last, and it is 1 or a last bit less, to 10. False, never in practice, when r is
+// not below ln 10 as computed.
+PRIM_ALWAYS_INLINE bool expCore(uint64_t o[5], bool neg, F3 *yOut, int *kOut) {
+    uint64_t *f = o;
+    int64_t whole = (int64_t)o[4];
+    if (neg) { // x, rounded down
+        whole = -whole - ((f[0] | f[1] | f[2] | f[3]) != 0);
+        words_negate(f, 4);
+    }
+    // k, then r in [0, ln 10). The estimate of k is off by at most 1.
+    double t = ((double)whole + (double)f[3] * 0x1p-64) * 0.43429448190325182765;
+    int64_t k = (int64_t)t;
+    k -= ((double)k > t);
+    uint64_t ak = (uint64_t)((k < 0) ? -k : k), kl[5], r[4], b = 0;
+    words_mul(kl, &ak, 1, FIXED_LN10, 4);
+    int64_t ki = (int64_t)(2 * ak + kl[4]);
+    if (k >= 0) {
+        for (int i = 0; i < 4; i++) b = subBorrow64(b, f[i], kl[i], &r[i]);
+        whole -= ki + (int64_t)b;
+    } else {
+        for (int i = 0; i < 4; i++) b = addCarry64(b, f[i], kl[i], &r[i]);
+        whole += ki + (int64_t)b;
+    }
+    if (whole < 0) {
+        k--;
+        b = 0;
+        for (int i = 0; i < 4; i++) b = addCarry64(b, r[i], FIXED_LN10[i], &r[i]);
+        whole += 2 + (int64_t)b;
+    } else if ((whole > 2) || ((whole == 2) && (r[3] > FIXED_LN10[3]))) {
+        k++;
+        b = 0;
+        for (int i = 0; i < 4; i++) b = subBorrow64(b, r[i], FIXED_LN10[i], &r[i]);
+        whole -= 2 + (int64_t)b;
+    }
+    // r = i1/4 + i2/32 + i3/256 + s, the s < 2^-8 being low by at most 1.1 last bits
+    unsigned i1 = ((unsigned)whole << 2) | (unsigned)(r[3] >> 62);
+    unsigned i2 = (unsigned)(r[3] >> 59) & 7, i3 = (unsigned)(r[3] >> 56) & 7;
+    if (i1 > 9) return false;
+    F3 s = {{r[1], r[2], r[3] & ((UINT64_C(1) << 56) - 1)}};
+    // e = e^s - 1 = s + s^2 (1/2! + s/3! + ... + s^18/20!). The high terms need 128 bits.
+    u128 s2 = u128_of(s.w[2], s.w[1]), h = f3_top(FIXED_FACT[20]);
+    for (int n = 19; n >= 9; n--) h = f3_top(FIXED_FACT[n]) + mulhi128(h, s2);
+    F3 p = f3_of(h);
+    uint64_t none;
+    for (int n = 8; n >= 2; n--) p = f3_add(f3_load(FIXED_FACT[n]), f3_mul(p, s), &none);
+    F3 e = f3_add(s, f3_mul(f3_mul(s, s), p), &none);
+    // Last bits of error, all told: e below 2.7, m below 4.5 (2^-192); a below 1.9, and y
+    // below 6 (2^-188). Times 10^33, that is below 2^-75 of a unit in the last place.
+    F3 m = f3_load(EXP_T3[i3]);
+    m = f3_add(f3_add(m, e, &none), f3_mul(m, e), &none);
+    F3 a = f3_load(EXP_T1[i1]);
+    a = f3_add(a, f3_mul(a, f3_load(EXP_T2[i2])), &none);
+    *yOut = f3_add(a, f3_mul(a, m), &none);
+    *kOut = (int)k;
+    return true;
+}
+
+// s += f
+PRIM_ALWAYS_INLINE void addFraction(uint64_t s[4], const uint64_t f[3]) {
+    uint64_t b = 0;
+    for (int i = 0; i < 3; i++) b = addCarry64(b, s[i], f[i], &s[i]);
+    s[3] += b;
+}
+
+// s += k (whole + f / 2^256), to within a last bit
+PRIM_ALWAYS_INLINE void addMultiple(uint64_t s[4], const uint64_t f[4], uint64_t whole, int k) {
+    uint64_t a = (uint64_t)((k < 0) ? -k : k), p[5], b = 0;
+    words_mul(p, &a, 1, f, 4);
+    p[4] += whole * a;
+    if (k >= 0) {
+        for (int i = 0; i < 4; i++) b = addCarry64(b, s[i], p[i + 1], &s[i]);
+    } else {
+        for (int i = 0; i < 4; i++) b = subBorrow64(b, s[i], p[i + 1], &s[i]);
+    }
+}
+
+// v = (1 + v) a / 2^bits - 1, exactly, with a / 2^bits just above 1 / (1 + v)
+PRIM_ALWAYS_INLINE void shrink(uint64_t v[3], uint64_t a, int bits) {
+    uint64_t w[4];
+    words_mul(w, &a, 1, v, 3);
+    w[3] += a;
+    for (int i = 0; i < 3; i++) v[i] = (w[i] >> bits) | (w[i + 1] << (64 - bits));
+}
+
+// s += ln(1 + v), to within 3 last bits. It overwrites v.
+PRIM_ALWAYS_INLINE void lnCore(uint64_t v[3], uint64_t s[4]) {
+    unsigned i = (unsigned)(v[2] >> 61);
+    addFraction(s, LOG_T1[i]);
+    shrink(v, LOG_A1[i], 6);
+    i = (unsigned)(v[2] >> 58);
+    addFraction(s, LOG_T2[i]);
+    shrink(v, LOG_A2[i], 9);
+    i = (unsigned)(v[2] >> 55);
+    addFraction(s, LOG_T3[i]);
+    shrink(v, LOG_A3[i], 12);
+    // ln(1 + z) = z - z^2 (1/2 - z/3 + ... - z^23/25). The high terms need 128 bits.
+    F3 z = f3_load(v);
+    u128 z2 = u128_of(z.w[2], z.w[1]), h = f3_top(FIXED_INV[25]);
+    for (int n = 24; n >= 9; n--) h = f3_top(FIXED_INV[n]) - mulhi128(h, z2);
+    F3 p = f3_of(h);
+    for (int n = 8; n >= 2; n--) p = f3_sub(f3_load(FIXED_INV[n]), f3_mul(p, z));
+    F3 l = f3_sub(z, f3_mul(f3_mul(z, z), p));
+    addFraction(s, l.w);
+}
+
+#endif

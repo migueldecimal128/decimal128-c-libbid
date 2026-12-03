@@ -17,13 +17,11 @@ for line in out.splitlines():
         defined.add(f[2][len(prefix) + 2:])
 
 TRIG = {"bid128_" + n for n in "sin cos tan asin acos atan atan2 sinh cosh tanh asinh acosh atanh".split()}
-MATH = {"bid128_" + n for n in "hypot erf erfc lgamma tgamma".split()}
 BINARY = {"binary%s_to_bid128" % n for n in (32, 64, 80, 128)} | {"bid128_to_binary%s" % n for n in (32, 64, 80, 128)}
 
 groups = [
     ("Provided", "", defined),
     ("Never provided: trig", "", TRIG),
-    ("Not yet provided: math", "", MATH),
     ("Not yet provided: binary floating point", "", BINARY),
     ("Not provided: libbid's internal rounding helpers",
      "Declared in libbid's header, but part of how it works inside.",

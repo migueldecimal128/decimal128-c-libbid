@@ -21,7 +21,6 @@ Using any of these gives a link error.
 
 - **Trig, never provided (13):** `sin cos tan asin acos atan atan2 sinh cosh tanh
   asinh acosh atanh`
-- **Math, deferred (5):** `hypot erf erfc lgamma tgamma`
 - **Binary float conversions, deferred (8):** `binary{32,64,80,128}_to_bid128` and
   `bid128_to_binary{32,64,80,128}`
 - The `bid32_*` and `bid64_*` operations, and libgcc's `__bid_*td*` functions.
