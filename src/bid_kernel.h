@@ -90,6 +90,26 @@ PRIM_ALWAYS_INLINE int bid_compareMag(BID_UINT128 x, BID_UINT128 y) {
     return d128bid_compareScaled(x0, x1, bid_qExp(x), y0, y1, bid_qExp(y));
 }
 
+// A quicker test than bid_admit, false also for the few values from 10^34 - 4e18 up.
+PRIM_ALWAYS_INLINE bool bid_plain(BID_UINT128 x) {
+    return (bid_special(x.w[1]) == 0) && ((x.w[1] & BID_HI49) < UINT64_C(0x1ED09BEAD87C0));
+}
+
+// Of two finite, canonical values.
+PRIM_ALWAYS_INLINE int bid_compareFinite(BID_UINT128 x, BID_UINT128 y) {
+    uint64_t x0 = x.w[0], x1 = x.w[1] & BID_HI49;
+    uint64_t y0 = y.w[0], y1 = y.w[1] & BID_HI49;
+    bool xNeg = (x.w[1] >> 63) != 0, yNeg = (y.w[1] >> 63) != 0;
+    if ((x0 | x1) == 0) {
+        return ((y0 | y1) == 0) ? CMP754_EQ : (yNeg) ? CMP754_GT : CMP754_LT;
+    }
+    if (((y0 | y1) == 0) || (xNeg != yNeg)) {
+        return (xNeg) ? CMP754_LT : CMP754_GT;
+    }
+    int mag = bid_compareMag(x, y);
+    return (xNeg) ? CMP754_LT + CMP754_GT - mag : mag;
+}
+
 typedef unsigned __int128 bid_u128;
 
 PRIM_ALWAYS_INLINE bid_u128 bid_coeff(BID_UINT128 x) { return ((bid_u128)(x.w[1] & BID_HI49) << 64) | x.w[0]; }

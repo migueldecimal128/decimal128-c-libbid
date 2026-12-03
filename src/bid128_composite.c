@@ -54,7 +54,7 @@ static bool minMagIsX(BID_UINT128 x, BID_UINT128 y) {
     return (y.w[1] >> 63) == 0;
 }
 
-PRIM_ALWAYS_INLINE BID_UINT128 minMax(BID_UINT128 x, BID_UINT128 y, bool max, bool mag, _IDEC_flags *pfpsf) {
+static PRIM_NOINLINE BID_UINT128 minMaxRest(BID_UINT128 x, BID_UINT128 y, bool max, bool mag, _IDEC_flags *pfpsf) {
     x = bid_canonical(x);
     y = bid_canonical(y);
     if (bid_isNaN(x) || bid_isNaN(y)) {
@@ -72,6 +72,30 @@ PRIM_ALWAYS_INLINE BID_UINT128 minMax(BID_UINT128 x, BID_UINT128 y, bool max, bo
         takeX = !takeX;
     }
     return (takeX) ? x : y;
+}
+
+// One compare decides, for all but special and large values. minMaxRest has the same rules
+// for equal values.
+PRIM_ALWAYS_INLINE BID_UINT128 minMax(BID_UINT128 x, BID_UINT128 y, bool max, bool mag, _IDEC_flags *pfpsf) {
+    if (!bid_plain(x) || !bid_plain(y)) {
+        return minMaxRest(x, y, max, mag, pfpsf);
+    }
+    int c = (mag) ? bid_compareFinite(ABS(x), ABS(y)) : bid_compareFinite(x, y);
+    if (c != CMP754_EQ) {
+        return ((c == CMP754_LT) != max) ? x : y;
+    }
+    bool xNeg = (x.w[1] >> 63) != 0, yNeg = (y.w[1] >> 63) != 0;
+    uint64_t xe = (x.w[1] >> 49) & 0x3fff, ye = (y.w[1] >> 49) & 0x3fff;
+    bool takeX = true;
+    if ((x.w[0] | (x.w[1] & BID_HI49)) == 0) {
+        return (max && mag) ? y : x;
+    }
+    if (mag) {
+        takeX = (xe == ye) ? xNeg : !yNeg;
+    } else if (xe != ye) {
+        takeX = (xe > ye) != xNeg;
+    }
+    return (takeX != max) ? x : y;
 }
 
 BID_UINT128 d128bid_minnum(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {

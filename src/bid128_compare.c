@@ -34,21 +34,6 @@ PRIM_NOINLINE int d128bid_compareScaled(uint64_t x0, uint64_t x1, int xe, uint64
     return ((hi > b1) || ((hi == b1) && (lo > b0))) ? above : CMP754_LT + CMP754_GT - above;
 }
 
-// Of two finite, canonical values.
-PRIM_ALWAYS_INLINE int compareFinite(BID_UINT128 x, BID_UINT128 y) {
-    uint64_t x0 = x.w[0], x1 = x.w[1] & BID_HI49;
-    uint64_t y0 = y.w[0], y1 = y.w[1] & BID_HI49;
-    bool xNeg = (x.w[1] >> 63) != 0, yNeg = (y.w[1] >> 63) != 0;
-    if ((x0 | x1) == 0) {
-        return ((y0 | y1) == 0) ? CMP754_EQ : (yNeg) ? CMP754_GT : CMP754_LT;
-    }
-    if (((y0 | y1) == 0) || (xNeg != yNeg)) {
-        return (xNeg) ? CMP754_LT : CMP754_GT;
-    }
-    int mag = bid_compareMag(x, y);
-    return (xNeg) ? CMP754_LT + CMP754_GT - mag : mag;
-}
-
 // At least one operand is an infinity, a NaN or not canonical.
 static PRIM_NOINLINE int compareSpecial(BID_UINT128 x, BID_UINT128 y, bool signaling, _IDEC_flags *pfpsf) {
     if (bid_isNaN(x) || bid_isNaN(y)) {
@@ -67,15 +52,46 @@ static PRIM_NOINLINE int compareSpecial(BID_UINT128 x, BID_UINT128 y, bool signa
     if (bid_isInf(y)) {
         return (yNeg) ? CMP754_GT : CMP754_LT;
     }
-    return compareFinite(bid_canonical(x), bid_canonical(y));
+    return bid_compareFinite(bid_canonical(x), bid_canonical(y));
 }
 
 PRIM_ALWAYS_INLINE int compare(BID_UINT128 x, BID_UINT128 y, bool signaling, _IDEC_flags *pfpsf) {
     if (!bid_admit(x) || !bid_admit(y)) {
         return compareSpecial(x, y, signaling, pfpsf);
     }
-    return compareFinite(x, y);
+    return bid_compareFinite(x, y);
 }
+
+// Whether x and y are equal. When the exponents differ, the low words of the scaled
+// coefficients nearly always do too, and one multiply shows it.
+PRIM_ALWAYS_INLINE int equal(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
+    if (!bid_plain(x) || !bid_plain(y)) {
+        return compare(x, y, false, pfpsf) == CMP754_EQ;
+    }
+    uint64_t x1 = x.w[1] & BID_HI49, y1 = y.w[1] & BID_HI49;
+    uint64_t differ = x.w[1] ^ y.w[1];
+    if ((differ >> 49) == 0) {
+        return (differ | (x.w[0] ^ y.w[0])) == 0;
+    }
+    bool xz = (x.w[0] | x1) == 0, yz = (y.w[0] | y1) == 0;
+    if (xz || yz || ((differ >> 63) != 0)) {
+        return xz && yz;
+    }
+    int gap = (int)((x.w[1] >> 49) & 0x3fff) - (int)((y.w[1] >> 49) & 0x3fff);
+    bool swap = gap < 0;
+    uint64_t a0 = swap ? y.w[0] : x.w[0], b0 = swap ? x.w[0] : y.w[0];
+    gap = swap ? -gap : gap;
+    if ((gap > 33) || (a0 * p10lo(gap) != b0)) {
+        return 0;
+    }
+    return d128bid_compareScaled(x.w[0], x1, bid_qExp(x), y.w[0], y1, bid_qExp(y)) == CMP754_EQ;
+}
+
+int d128bid_quiet_equal(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
+int d128bid_quiet_not_equal(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
+
+int d128bid_quiet_equal(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) { return equal(x, y, pfpsf); }
+int d128bid_quiet_not_equal(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) { return !equal(x, y, pfpsf); }
 
 #define QUIET(name, set)                                                                   \
     int name(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);                            \
@@ -89,14 +105,12 @@ PRIM_ALWAYS_INLINE int compare(BID_UINT128 x, BID_UINT128 y, bool signaling, _ID
         return ((set) >> compare(x, y, true, pfpsf)) & 1;                                  \
     }
 
-QUIET(d128bid_quiet_equal, EQ)
 QUIET(d128bid_quiet_greater, GT)
 QUIET(d128bid_quiet_greater_equal, GT | EQ)
 QUIET(d128bid_quiet_greater_unordered, GT | UN)
 QUIET(d128bid_quiet_less, LT)
 QUIET(d128bid_quiet_less_equal, LT | EQ)
 QUIET(d128bid_quiet_less_unordered, LT | UN)
-QUIET(d128bid_quiet_not_equal, LT | GT | UN)
 QUIET(d128bid_quiet_not_greater, LT | EQ | UN)
 QUIET(d128bid_quiet_not_less, GT | EQ | UN)
 
