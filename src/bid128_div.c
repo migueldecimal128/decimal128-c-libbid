@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Divide, on the stored BID words for ties-to-even (see bid128_addsub.c). The kernels
-// are the engine's (D128ArithDiv.c).
+// Divide, on the stored BID words (see bid128_addsub.c). The kernels are the engine's
+// (D128ArithDiv.c), here for every rounding mode; ties-to-even has its own copy.
 
 #include <stddef.h>
 #include <stdint.h>
@@ -83,11 +83,18 @@ static inline void divExactPow10_128(uint64_t lo, uint64_t hi, int s, uint64_t *
     *qhi = qh;
 }
 
-static PRIM_NOINLINE BID_UINT128 divRest(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
+// What is added to the dividend before dividing, so that the truncated quotient is the rounded
+// one: 0 nothing, 1 half the divisor, 2 the divisor less one. The division is exact when the
+// remainder is what was added. signBit is the sign of the quotient.
+PRIM_ALWAYS_INLINE int divKind(_IDEC_round rnd, int64_t signBit) {
+    return ((rnd == 0) || (rnd == 4)) ? 1 : ((signBit != 0) ? (rnd == 1) : (rnd == 2)) ? 2 : 0;
+}
+
+PRIM_ALWAYS_INLINE BID_UINT128 divRestBody(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd, _IDEC_flags *pfpsf) {
     uint64_t a = x.w[0], xhi = (x.w[1] & BID_HI49);
     uint64_t b = y.w[0], yhi = (y.w[1] & BID_HI49);
     if ((!bid_admit(x) || !bid_admit(y)) || (yhi == 0) || ((a | xhi) == 0)) {
-        return d128bid_divGeneral(x, y, 0, pfpsf);
+        return d128bid_divGeneral(x, y, rnd, pfpsf);
     }
     int64_t signBit = ((int64_t)x.w[1] ^ (int64_t)y.w[1]) & BID_SIGN;
     int exp = bid_qExp(x) - bid_qExp(y);
@@ -133,8 +140,14 @@ static PRIM_NOINLINE BID_UINT128 divRest(BID_UINT128 x, BID_UINT128 y, _IDEC_fla
     c2 = addCarry64(c2, n2, l11, &n2);
     n3 = h11 + c1 + c2;
 
-    // Biased by half the divisor.
+    // Biased by half the divisor, or as divKind says.
     uint64_t hl = (b >> 1) | (yhi << 63), hh = yhi >> 1;
+    if (rnd != 0) {
+        int kind = divKind(rnd, signBit);
+        uint64_t down = b - 1, downHi = yhi - (b == 0);
+        hl = (kind == 1) ? hl : (kind == 2) ? down : 0;
+        hh = (kind == 1) ? hh : (kind == 2) ? downHi : 0;
+    }
     uint64_t c = addCarry64(0, n0, hl, &n0);
     c = addCarry64(c, n1, hh, &n1);
     c = addCarry64(c, n2, 0, &n2);
@@ -180,19 +193,27 @@ static PRIM_NOINLINE BID_UINT128 divRest(BID_UINT128 x, BID_UINT128 y, _IDEC_fla
         int j = imax3(ty - tx, fy - fivesUpTo_128(a, xhi, fy), 0);
         divExactPow10_128(q0, q1, k - j, &q0, &q1);
         e2 = exp - j;
-    } else if (((remLo | remHi) == 0) && ((b & 1) == 0)) {
+    } else if ((rnd == 0) && ((remLo | remHi) == 0) && ((b & 1) == 0)) {
         q0 &= ~(uint64_t)1; // a tie: the even neighbour
     }
     if (((q1 == (uint64_t)pow10_128_dw1(34)) && (q0 == (uint64_t)pow10_128_dw0(34))) || (e2 < -6176) || (e2 > 6111)) {
-        return d128bid_divGeneral(x, y, 0, pfpsf);
+        return d128bid_divGeneral(x, y, rnd, pfpsf);
     }
     if (!((remLo == hl) && (remHi == hh))) { *pfpsf |= BID_INEXACT; }
     return bid_make((int64_t)q0, (int64_t)((uint64_t)(e2 + 6176) << 49) | signBit | (int64_t)q1);
 }
 
-// divWords is the ties-to-even divide, in one frame for a
+static PRIM_NOINLINE BID_UINT128 divRest(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
+    return divRestBody(x, y, 0, pfpsf);
+}
+
+static PRIM_NOINLINE BID_UINT128 divRestModes(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd, _IDEC_flags *pfpsf) {
+    return divRestBody(x, y, rnd, pfpsf);
+}
+
+// divWordsBody is the divide, in one frame for a
 // one-word divisor; everything else goes to
-// divRest, which takes a two-word divisor in one more frame. Every other case
+// divRestBody, which takes a two-word divisor in one more frame. Every other case
 // (a special or zero operand, an exponent that leaves the format, a quotient that
 // rounds up to 10^34) goes to divGeneral, which gives the same value
 // there.
@@ -201,19 +222,19 @@ static PRIM_NOINLINE BID_UINT128 divRest(BID_UINT128 x, BID_UINT128 y, _IDEC_fla
 //     digits(y) - 1 trailing zeros toward the preferred exponent.
 //   - Otherwise the dividend is scaled by 10^k so that the quotient has exactly 34
 //     digits (k from the digit counts and one branch-free compare), half of the
-//     divisor is added, and the division is two steps of two words by one. The
-//     rounded quotient is then the truncated one; a remainder equal to the half
+//     divisor (or as divKind says) is added, and the division is two steps of two
+//     words by one. The rounded quotient is then the truncated one; a remainder equal to what was added
 //     means the division was exact (the quotient is stripped back toward the
-//     preferred exponent), and a zero remainder with an even divisor is a tie
-//     (made even).
+//     preferred exponent), and for ties-to-even a zero remainder with an even
+//     divisor is a tie (made even).
 //   - The two steps divide by 32-bit halves on the hardware divider for a
 //     divisor below 2^32, and otherwise by the Moller-Granlund reciprocal
 //     (vReciprocal_64_64_mgNewton, no divide): a 128/64 divide is a software
 //     routine on arm64.
-static PRIM_NOINLINE BID_UINT128 divWords(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
+PRIM_ALWAYS_INLINE BID_UINT128 divWordsBody(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd, _IDEC_flags *pfpsf) {
     uint64_t a = x.w[0], xhi = (x.w[1] & BID_HI49), b = y.w[0];
     if ((!bid_admit(x) || !bid_admit(y)) || ((y.w[1] & BID_HI49) != 0) || (b == 0) || ((a | xhi) == 0)) {
-        return divRest(x, y, pfpsf);
+        return (rnd == 0) ? divRest(x, y, pfpsf) : divRestModes(x, y, rnd, pfpsf);
     }
     int64_t signBit = ((int64_t)x.w[1] ^ (int64_t)y.w[1]) & BID_SIGN; // the quotient's sign, at bit 49
     int exp = bid_qExp(x) - bid_qExp(y);                           // the preferred exponent
@@ -230,7 +251,7 @@ static PRIM_NOINLINE BID_UINT128 divWords(BID_UINT128 x, BID_UINT128 y, _IDEC_fl
             e = e + ss.stripCount;
         }
         if ((e < -6176) || (e > 6111)) {
-            return d128bid_divGeneral(x, y, 0, pfpsf);
+            return d128bid_divGeneral(x, y, rnd, pfpsf);
         }
         return bid_make((int64_t)q0, (int64_t)((uint64_t)(e + 6176) << 49) | signBit | (int64_t)q1);
     }
@@ -314,6 +335,10 @@ static PRIM_NOINLINE BID_UINT128 divWords(BID_UINT128 x, BID_UINT128 y, _IDEC_fl
         n2 = h01 + h10 + xhi * t1 + c1 + c2;
     }
     uint64_t half = b >> 1;
+    if (rnd != 0) {
+        int kind = divKind(rnd, signBit);
+        half = (kind == 1) ? half : (kind == 2) ? b - 1 : 0;
+    }
     uint64_t c = addCarry64(0, n0, half, &n0);
     c = addCarry64(c, n1, 0, &n1);
     n2 += c;
@@ -363,18 +388,27 @@ static PRIM_NOINLINE BID_UINT128 divWords(BID_UINT128 x, BID_UINT128 y, _IDEC_fl
         int j = imax3(tb - tx, fb - fivesUpTo_128(a, xhi, fb), 0);
         divExactPow10_128(q0, q1, k - j, &q0, &q1);
         e = exp - j;
-    } else if ((rem == 0) && ((b & 1) == 0)) {
+    } else if ((rnd == 0) && (rem == 0) && ((b & 1) == 0)) {
         q0 &= ~(uint64_t)1; // a tie: the even neighbour
     }
     if (((q1 == (uint64_t)pow10_128_dw1(34)) && (q0 == (uint64_t)pow10_128_dw0(34))) || (e < -6176) || (e > 6111)) {
-        return d128bid_divGeneral(x, y, 0, pfpsf);
+        return d128bid_divGeneral(x, y, rnd, pfpsf);
     }
     if (rem != half) { *pfpsf |= BID_INEXACT; }
     return bid_make((int64_t)q0, (int64_t)((uint64_t)(e + 6176) << 49) | signBit | (int64_t)q1);
 }
 
+static PRIM_NOINLINE BID_UINT128 divWords(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
+    return divWordsBody(x, y, 0, pfpsf);
+}
+
+static PRIM_NOINLINE BID_UINT128 divWordsModes(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd, _IDEC_flags *pfpsf) {
+    return divWordsBody(x, y, rnd, pfpsf);
+}
+
 BID_UINT128 d128bid_div(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 BID_UINT128 d128bid_div(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    return (rnd_mode == 0) ? divWords(x, y, pfpsf) : d128bid_divGeneral(x, y, rnd_mode, pfpsf);
+    return (rnd_mode == 0) ? divWords(x, y, pfpsf)
+        : (rnd_mode <= 4) ? divWordsModes(x, y, rnd_mode, pfpsf) : d128bid_divGeneral(x, y, rnd_mode, pfpsf);
 }
