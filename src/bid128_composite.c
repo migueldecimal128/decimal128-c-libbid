@@ -2,6 +2,7 @@
 // Minimum and maximum, remainders, fdim and modf.
 #include "bid_kernel.h"
 
+#include "ReciprocalDivMG.h"
 #include "U256Div.h"
 #include "U256.h"
 #include "U256Mul.h"
@@ -122,22 +123,8 @@ static bid_u128 mulModulo(bid_u128 a, bid_u128 b, bid_u128 m) {
     return ((bid_u128)(uint64_t)qr.remDw1 << 64) | (uint64_t)qr.remDw0;
 }
 
-// c * 10^gap modulo m; c is below 2^113, and m from 2 to below 2^118.
-static bid_u128 scaledModulo(bid_u128 c, int gap, bid_u128 m) {
-    c %= m;
-    if (((m >> 64) == 0) && (gap <= 57)) {
-        for (; gap > 0; gap -= 19) { // 19 digits at a time
-            c = (c * p10lo((gap < 19) ? gap : 19)) % m;
-        }
-        return c;
-    }
-    if (gap == 0) {
-        return c;
-    }
-    if (gap <= 38) {
-        return mulModulo(bid_ten(gap), c, m);
-    }
-    // 10^gap: five bits of gap at a time.
+// 10^gap modulo m, for large gaps: five bits of gap at a time.
+static PRIM_NOINLINE bid_u128 pow10Modulo(int gap, bid_u128 m) {
     int shift = 0;
     while ((gap >> shift) > 31) {
         shift += 5;
@@ -150,7 +137,45 @@ static bid_u128 scaledModulo(bid_u128 c, int gap, bid_u128 m) {
         }
         t = mulModulo(bid_ten((gap >> shift) & 31), t, m);
     }
-    return mulModulo(c, t, m);
+    return t;
+}
+
+// (h:l) modulo d, for a normalized d, its reciprocal v, and h below d.
+PRIM_ALWAYS_INLINE bid_u128 reduce(bid_u128 h, uint64_t l, bid_u128 d, uint64_t v) {
+    Quot64Rem128 r = divRem_q64r128_192x128x64_v_mg((int64_t)(h >> 64), (int64_t)h, (int64_t)l, (int64_t)(d >> 64),
+                                                    (int64_t)d, (int64_t)v);
+    return ((bid_u128)(uint64_t)r.remDw1 << 64) | (uint64_t)r.remDw0;
+}
+
+// c * 10^gap modulo m; c is below 2^113, and m from 2 to below 2^118.
+PRIM_ALWAYS_INLINE bid_u128 scaledModulo(bid_u128 c, int gap, bid_u128 m) {
+    uint64_t m1 = (uint64_t)(m >> 64);
+    if (m1 == 0) {
+        c = ((c >> 64) == 0) ? (uint64_t)c % (uint64_t)m : c % m;
+    }
+    if ((c == 0) || ((gap == 0) && (c < m))) {
+        return c;
+    }
+    if (gap > 190) {
+        return mulModulo(c, pow10Modulo(gap, m), m);
+    }
+    // One reciprocal, and then 19 digits at a time, all shifted left by s.
+    int s = (m1 != 0) ? clz_int_64((int64_t)m1) : 64 + clz_int_64((int64_t)m);
+    bid_u128 d = m << s;
+    uint64_t v = vReciprocal_64_128_mgNewton((uint64_t)(d >> 64), (uint64_t)d);
+    if (c >= m) { // m has two words, so s is below 64, and at least 10
+        bid_u128 low = c << s;
+        c = reduce(((bid_u128)(uint64_t)(c >> (128 - s)) << 64) | (uint64_t)(low >> 64), (uint64_t)low, d, v);
+    } else {
+        c <<= s;
+    }
+    for (; gap > 0; gap -= 19) {
+        uint64_t t = p10lo((gap < 19) ? gap : 19);
+        bid_u128 low = (bid_u128)(uint64_t)c * t;
+        bid_u128 high = (bid_u128)(uint64_t)(c >> 64) * t + (uint64_t)(low >> 64);
+        c = reduce(high, (uint64_t)low, d, v);
+    }
+    return c >> s;
 }
 
 // x - n * y, always exact: n is x / y toward zero or, if near, to the nearest integer,

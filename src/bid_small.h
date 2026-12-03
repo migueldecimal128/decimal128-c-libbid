@@ -156,6 +156,22 @@ PRIM_ALWAYS_INLINE int d128bid_quiet_ordered(BID_UINT128 x, BID_UINT128 y, _IDEC
     return 1 - d128bid_quiet_unordered(x, y, pfpsf);
 }
 
+BID_UINT128 d128bid_scalbnRest(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+
+// Usually only the exponent changes.
+PRIM_ALWAYS_INLINE BID_UINT128 d128bid_scalbn(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+    uint64_t e = ((x.w[1] >> 49) & 0x3fff) + (uint64_t)(int64_t)n;
+    if (bid_plain(x) && (e <= 12287)) {
+        x.w[1] += (uint64_t)(int64_t)n << 49;
+        return x;
+    }
+    return d128bid_scalbnRest(x, n, rnd_mode, pfpsf);
+}
+
+PRIM_ALWAYS_INLINE BID_UINT128 d128bid_ldexp(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+    return d128bid_scalbn(x, n, rnd_mode, pfpsf);
+}
+
 #undef CHECK
 
 #endif

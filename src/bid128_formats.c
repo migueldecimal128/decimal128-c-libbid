@@ -35,6 +35,8 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "bid_kernel.h"
 
+#include "bid_dpd_table.h"
+
 typedef unsigned long long BID_UINT64;
 typedef unsigned int BID_UINT32;
 typedef unsigned __int128 u128;
@@ -130,8 +132,16 @@ static u128 pow10_128(int n) {
 // Divides by 10^n and rounds a magnitude.
 static u128 roundOff(u128 coeff, int n, bool sign, _IDEC_round rnd, bool *exact) {
     u128 ten = pow10_128(n);
-    u128 q = coeff / ten;
-    u128 rem = coeff % ten;
+    u128 q, rem;
+    if ((n >= 1) && (n <= 34)) {
+        uint64_t q0, q1, r0, r1;
+        divRemPow10_recip128((uint64_t)coeff, (uint64_t)(coeff >> 64), n, &q0, &q1, &r0, &r1);
+        q = ((u128)q1 << 64) | q0;
+        rem = ((u128)r1 << 64) | r0;
+    } else {
+        q = coeff / ten;
+        rem = coeff % ten;
+    }
     *exact = (rem == 0);
     switch (rnd) {
     case TO_NEAREST:
@@ -153,10 +163,7 @@ static Narrow narrow(u128 coeff, int expon, bool sign, Format fmt, _IDEC_round r
     bool exact;
     const uint64_t most = (uint64_t)pow10_128(fmt.digits) - 1;
     if (coeff > most) {
-        int extra = 0;
-        for (u128 c = coeff; c > most; c /= 10) {
-            extra++;
-        }
+        int extra = bid_digits(coeff) - fmt.digits;
         r.expon += extra;
         bool tiny = r.expon < 0;
         if (tiny && r.expon - extra + 35 >= 0) {
@@ -211,6 +218,31 @@ BID_UINT32 d128bid_to_bid32(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pf
 
 BID_UINT64 d128bid_to_bid64(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     const Format fmt = {16, 398, 767};
+    // Usually it fits as it is. Such an exponent rules out special values.
+    unsigned e = (unsigned)((x.w[1] >> 49) & 0x3fff) - (unsigned)(BIAS_128 - fmt.bias);
+    if (((x.w[1] & BID_HI49) == 0) && (x.w[0] < 10000000000000000u) && (e <= (unsigned)fmt.maxExpon)) {
+        uint64_t s = x.w[1] & SIGN_BIT;
+        return (x.w[0] < 0x0020000000000000u) ? s | ((uint64_t)e << 53) | x.w[0]
+                                              : s | 0x6000000000000000u | ((uint64_t)e << 51) | (x.w[0] & 0x0007ffffffffffffu);
+    }
+    // Or it is rounded to 16 digits, and stays in range.
+    if (bid_admit(x) && (rnd_mode < 5)) {
+        u128 c = bid_coeff(x);
+        int extra = bid_digits(c) - 16;
+        unsigned e2 = e + (unsigned)extra;
+        if ((extra > 0) && (e2 < (unsigned)fmt.maxExpon)) {
+            uint64_t s = x.w[1] & SIGN_BIT;
+            bool inexact;
+            uint64_t q = (uint64_t)bid_dropDigits(c, extra, s != 0, shim_round(rnd_mode), &inexact);
+            *pfpsf |= inexact ? INEXACT : 0;
+            if (q == 10000000000000000u) {
+                q = 1000000000000000u;
+                e2++;
+            }
+            return (q < 0x0020000000000000u) ? s | ((uint64_t)e2 << 53) | q
+                                             : s | 0x6000000000000000u | ((uint64_t)e2 << 51) | (q & 0x0007ffffffffffffu);
+        }
+    }
     x = bid_canonical(x);
     uint64_t sign = x.w[1] & SIGN_BIT;
     if (!bid_isFinite(x)) {
@@ -261,56 +293,6 @@ BID_UINT32 d128bid_to_bid32(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pf
 
 BID_UINT128 d128bid_to_dpd(BID_UINT128 x);
 BID_UINT128 d128bid_from_dpd(BID_UINT128 x);
-
-// Decode a 10-bit IEEE-754 DPD declet (bits 9..0) into 0..999.
-// Mapping: bit9..bit0 -> p q r s t u v w x y
-// Equations: Cowlishaw's dpd2bcd (handles canonical and non-canonical forms).
-static int64_t dpdDecodeDeclet(int64_t declet) {
-
-    if (declet == 0) { return 0; }
-
-    int64_t p = (declet >> 9) & 1;
-    int64_t q = (declet >> 8) & 1;
-    int64_t r = (declet >> 7) & 1;
-    int64_t s = (declet >> 6) & 1;
-    int64_t t = (declet >> 5) & 1;
-    int64_t u = (declet >> 4) & 1;
-    int64_t v = (declet >> 3) & 1;
-    int64_t w = (declet >> 2) & 1;
-    int64_t x = (declet >> 1) & 1;
-    int64_t y = declet & 1;
-
-    int64_t ns = s ^ 1;
-    int64_t nx = x ^ 1;
-    int64_t nv = v ^ 1;
-    int64_t nw = w ^ 1;
-    int64_t nt = t ^ 1;
-
-    int64_t a = (v & w) & (ns | t | nx);
-    int64_t b = p & (nv | nw | (s & (t ^ 1) & x));
-    int64_t c = q & (nv | nw | (s & (t ^ 1) & x));
-    int64_t d = r;
-
-    int64_t e = v & ((nw & x) | ((t ^ 1) & x) | (s & x));
-    int64_t f = (s & (nv | nx)) | (p & ns & t & v & w & x);
-    int64_t g = (t & (nv | nx)) | (q & ns & t & w);
-    int64_t h = u;
-
-    int64_t i = v & ((nw & nx) | (w & x & (s | t)));
-    int64_t j =
-        (nv & w)
-        | (s & v & nw & x)
-        | (p & w & (nx | (ns & (t ^ 1))));
-    int64_t k = (nv & x) | (t & nw & x) | (q & v & w & (nx | (ns & nt)));
-    int64_t m = y;
-
-    int64_t d2 = (a << 3) | (b << 2) | (c << 1) | d;
-    int64_t d1 = (e << 3) | (f << 2) | (g << 1) | h;
-    int64_t d0 = (i << 3) | (j << 2) | (k << 1) | m;
-
-
-    return d2 * 100 + d1 * 10 + d0;
-}
 
 // Encode 0..999 into a 10-bit IEEE-754 DPD declet.
 static int64_t dpdEncodeDeclet(int64_t n) {
@@ -370,14 +352,12 @@ static uint64_t declets(uint64_t n) {
     return r;
 }
 
-// Up to six groups of three digits, and a leading digit above them.
-static uint64_t fromDeclets(uint64_t d) {
-    uint64_t r = 0;
-    for (uint64_t scale = 1; d != 0; d >>= 10) {
-        r += (uint64_t)dpdDecodeDeclet((int64_t)(d & 0x3ff)) * scale;
-        scale *= 1000;
-    }
-    return r;
+// Five groups of three digits, and a leading digit or group above them.
+PRIM_ALWAYS_INLINE uint64_t fromDeclets(uint64_t d) {
+    uint64_t low = DPD_VALUE[d & 0x3ff] + (uint64_t)DPD_VALUE[(d >> 10) & 0x3ff] * 1000;
+    uint64_t mid = DPD_VALUE[(d >> 20) & 0x3ff] + (uint64_t)DPD_VALUE[(d >> 30) & 0x3ff] * 1000;
+    uint64_t top = DPD_VALUE[(d >> 40) & 0x3ff] + (uint64_t)DPD_VALUE[(d >> 50) & 0x3ff] * 1000;
+    return low + mid * 1000000 + top * 1000000000000u;
 }
 
 BID_UINT128 d128bid_to_dpd(BID_UINT128 x) {

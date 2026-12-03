@@ -19,8 +19,7 @@ static int biasedExponent(uint64_t hi) {
 static bool isSpecial(uint64_t hi) { return (hi & SPECIAL) == SPECIAL; }
 
 BID_UINT128 d128bid_quantize(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
-BID_UINT128 d128bid_scalbn(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
-BID_UINT128 d128bid_ldexp(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_scalbnRest(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_scalbln(BID_UINT128 x, long n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 int d128bid_ilogb(BID_UINT128 x, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_logb(BID_UINT128 x, _IDEC_flags *pfpsf);
@@ -58,7 +57,7 @@ BID_UINT128 d128bid_quantize(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode,
     return bid_pack(sign, target, c);
 }
 
-BID_UINT128 d128bid_scalbn(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+BID_UINT128 d128bid_scalbnRest(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     const int maxExpon = 12287;
     if (bid_isNaN(x)) {
         return bid_quiet(x, pfpsf);
@@ -86,13 +85,9 @@ BID_UINT128 d128bid_scalbn(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_fla
     return d128bid_getBid128(sign, (int)expon, coeff, rnd_mode, pfpsf);
 }
 
-BID_UINT128 d128bid_ldexp(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    return d128bid_scalbn(x, n, rnd_mode, pfpsf);
-}
-
 BID_UINT128 d128bid_scalbln(BID_UINT128 x, long n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     int n1 = (n > INT_MAX) ? INT_MAX : (n < INT_MIN) ? INT_MIN : (int)n;
-    return d128bid_scalbn(x, n1, rnd_mode, pfpsf);
+    return d128bid_scalbnRest(x, n1, rnd_mode, pfpsf);
 }
 
 int d128bid_ilogb(BID_UINT128 x, _IDEC_flags *pfpsf) {
