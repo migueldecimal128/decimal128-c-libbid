@@ -29,7 +29,7 @@ bool d128bid_fixed_round(const uint64_t *m, int n, int sh, int d, bool neg, int 
         all0 |= f[i] & mask;
         all1 &= f[i] | ~mask;
     }
-    if ((all0 == 0) || (all1 == ones)) return false;
+    if ((window > 1) && ((all0 == 0) || (all1 == ones))) return false;
     *res = fixed_result(z, (o[3] >> 63) != 0, neg, d - 33, rnd, pfpsf);
     return true;
 }
@@ -50,7 +50,7 @@ static void div512(uint64_t a[9], uint64_t d) {
     }
 }
 
-bool d128bid_fixed_slow(bool log, bool neg, u128 c, int q, _IDEC_round rnd, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+bool d128bid_fixed_slow(FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd, _IDEC_flags *pfpsf, BID_UINT128 *res) {
     // x = c * 10^q, 512 fraction bits
     uint64_t y[10] = {0};
     y[8] = (uint64_t)c;
@@ -63,6 +63,13 @@ bool d128bid_fixed_slow(bool log, bool neg, u128 c, int q, _IDEC_round rnd, _IDE
             y[i] = (uint64_t)(r / d);
             r %= d;
         }
+    }
+    bool log = (fn == FIXED_LOG) || (fn == FIXED_LOG2);
+    if (fn == FIXED_EXP2) { // e^(x ln 2)
+        uint64_t x9[9];
+        for (int i = 0; i < 9; i++) x9[i] = y[i];
+        mul512(x9, FIXED_LN2_512);
+        for (int i = 0; i < 9; i++) y[i] = x9[i];
     }
     // |x|^13 < 2^-512. Horner, from the last term: s = 1 + s x / n, or 1/n - s x.
     uint64_t s[9] = {0};
@@ -84,6 +91,11 @@ bool d128bid_fixed_slow(bool log, bool neg, u128 c, int q, _IDEC_round rnd, _IDE
     }
     if (!log) return d128bid_fixed_round(s, 9, 512, neg ? -1 : 0, false, 240, rnd, pfpsf, res);
     mul512(s, y);
+    int sh = 512;
+    if (fn == FIXED_LOG2) {
+        mul512(s, FIXED_INVLN2_511);
+        sh = 511;
+    }
     int d = q + digitLen_u128((uint64_t)c, (uint64_t)(c >> 64)) - 1;
-    return d128bid_fixed_round(s, 9, 512, d, neg, 240, rnd, pfpsf, res);
+    return d128bid_fixed_round(s, 9, sh, d, neg, 240, rnd, pfpsf, res);
 }

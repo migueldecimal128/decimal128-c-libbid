@@ -8,6 +8,7 @@ bid128_copySign
 bid128_div
 bid128_exp
 bid128_exp10
+bid128_exp2
 bid128_expm1
 bid128_fdim
 bid128_fma
@@ -36,6 +37,7 @@ bid128_llround
 bid128_log
 bid128_log10
 bid128_log1p
+bid128_log2
 bid128_logb
 bid128_lrint
 bid128_lround

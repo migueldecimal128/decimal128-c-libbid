@@ -130,12 +130,13 @@ PRIM_ALWAYS_INLINE BID_UINT128 fixed_result(u128 z, bool half, bool neg, int e, 
 }
 
 // Rounds m / 2^sh, where sh >= 192, m has n words (at most 9), 10^d is a guess at its leading digit,
-// and the error is below 2^-window of a unit in the last place. False when undecided.
+// and the error is below 2^-window of a unit in the last place. False when undecided, unless window is 0.
 bool d128bid_fixed_round(const uint64_t *m, int n, int sh, int d, bool neg, int window, _IDEC_round rnd,
                          _IDEC_flags *pfpsf, BID_UINT128 *res);
 
-// For |c * 10^q| < 2^-40 and q >= -80, when 192 bits do not decide: e^x - or, for log,
-// ln(1 + x) - with 512 bits.
-bool d128bid_fixed_slow(bool log, bool neg, u128 c, int q, _IDEC_round rnd, _IDEC_flags *pfpsf, BID_UINT128 *res);
+// For |c * 10^q| < 2^-40 and q >= -80, when 192 bits do not decide: e^x, 2^x, ln(1 + x) or
+// log2(1 + x) with 512 bits.
+typedef enum { FIXED_EXP, FIXED_EXP2, FIXED_LOG, FIXED_LOG2 } FixedFn;
+bool d128bid_fixed_slow(FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd, _IDEC_flags *pfpsf, BID_UINT128 *res);
 
 #endif

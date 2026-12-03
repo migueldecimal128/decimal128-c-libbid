@@ -6,6 +6,9 @@
 // ln 10 - 2 and ln 2, 256 fraction bits
 static const uint64_t FIXED_LN10[4] = {0x0f187a0807c0b5cau, 0x8a3fb3e76977e43au, 0xa95b58ae0b4c28a3u, 0x4d763776aaa2b05bu};
 static const uint64_t FIXED_LN2[4] = {0x8a0d175b8baafa2cu, 0x40f343267298b62du, 0xc9e3b39803f2f6afu, 0xb17217f7d1cf79abu};
+// ln 2, 512 fraction bits; 1 / ln 2, 511 fraction bits
+static const uint64_t FIXED_LN2_512[8] = {0x27573b291169b825u, 0xed2eae35c1382144u, 0x559552fb4afa1b10u, 0xe7b876206debac98u, 0x8a0d175b8baafa2bu, 0x40f343267298b62du, 0xc9e3b39803f2f6afu, 0xb17217f7d1cf79abu};
+static const uint64_t FIXED_INVLN2_511[8] = {0xc4bfaf0353df39b3u, 0xea90b9e60c4a909fu, 0x24d92f75c16be0b3u, 0xde1c43f755176cd6u, 0x8b25166cd1a13247u, 0xeb577aa8dd695a58u, 0xbe87fed0691d3e88u, 0xb8aa3b295c17f0bbu};
 // 10^-(16 j) is the row / 2^the shift, rounded down
 static const uint64_t FIXED_P10[6][4] = {
     {0x0000000000000000u, 0x0000000000000000u, 0x0000000000000000u, 0x8000000000000000u},

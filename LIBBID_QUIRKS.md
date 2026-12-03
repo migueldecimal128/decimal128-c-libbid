@@ -100,11 +100,11 @@ each one is not known beyond these examples. readtest has no line for either.
 
 ## Math functions (decided 2026-12-02)
 
-- **D4.** `exp`, `exp10`, `expm1`, `log`, `log10`, `log1p`, `pow` and `cbrt` are
-  computed by this library's own methods. They are meant to be correctly rounded, but
-  apart from `exp` and `log` some results near a rounding boundary, mostly for tiny
-  inputs, can be off by one in the last digit. `exp` and `log` (192-bit fixed point,
-  2026-12-02) had no wrong result in their tests. For inputs that are not
+- **D4.** `exp`, `exp2`, `exp10`, `expm1`, `log`, `log2`, `log10`, `log1p`, `pow` and
+  `cbrt` are computed by this library's own methods. They are meant to be correctly
+  rounded. `exp`, `exp2`, `log` and `log2` (192-bit fixed point, 2026-12-02) had no wrong
+  result in their tests. For the others, some results near a rounding boundary, mostly for
+  tiny inputs, can be off by one in the last digit. For inputs that are not
   a zero, infinity or NaN, these can differ from libbid:
   - **the value.** Often by a digit or two in the last place. Sometimes by a lot: libbid's
     `pow(10, -1E+34)`, rounding up, is -843641E-6176, and it should be 1E-6176.
