@@ -114,7 +114,7 @@ static BID_UINT128 underflow(uint64_t sign, int expon, u128 coeff, _IDEC_round r
 
 // bid_get_BID128: coeff <= 10^34, biased exponent in any range.
 BID_UINT128 d128bid_getBid128(uint64_t sign, int expon, u128 coeff, _IDEC_round rnd, _IDEC_flags *pfpsf) {
-    const u128 ten33 = pow10_128(DIGITS - 1);
+    const u128 ten33 = (u128)TEN17 * (TEN17 / 10);
     if (coeff == ten33 * 10) {
         expon++;
         coeff = ten33;
@@ -200,26 +200,32 @@ BID_UINT128 d128bid_from_string(char *ps, _IDEC_round rnd_mode, _IDEC_flags *pfp
     char buffer[BUFFER];
     int before = 0, total = 0;
     bool inexact = false, sticky = false;
-    for (;; ps++) {
-        if (*ps == '.' && !point) {
-            point = true;
-            before = total;
-            continue;
+    for (;;) {
+        char d = *ps;
+        while (isDigit(d) && total < DIGITS) {
+            buffer[total++] = d;
+            d = *++ps;
         }
-        if (!isDigit(*ps)) {
+        while (isDigit(d)) {
+            if (total < BUFFER) {
+                buffer[total] = d;
+            }
+            if (d > '0') {
+                inexact = true;
+                sticky |= (total >= BUFFER);
+            }
+            total++;
+            d = *++ps;
+        }
+        if (d != '.' || point) {
             break;
         }
-        if (total < BUFFER) {
-            buffer[total] = *ps;
-        }
-        if (*ps > '0' && total >= DIGITS) {
-            inexact = true;
-            sticky |= (total >= BUFFER);
-        }
-        total++;
-        if (!point) {
-            before = total;
-        }
+        point = true;
+        before = total;
+        ps++;
+    }
+    if (!point) {
+        before = total;
     }
 
     int expon = 0;
@@ -251,10 +257,16 @@ BID_UINT128 d128bid_from_string(char *ps, _IDEC_round rnd_mode, _IDEC_flags *pfp
     }
 
     int kept = (total < DIGITS) ? total : DIGITS;
-    u128 coeff = 0;
-    for (int i = 0; i < kept; i++) {
-        coeff = coeff * 10 + (unsigned)(buffer[i] - '0');
+    // In two halves of at most 17 digits, so that most of it is 64-bit arithmetic.
+    int first = (kept > 17) ? kept - 17 : kept;
+    uint64_t high = 0, low = 0;
+    for (int i = 0; i < first; i++) {
+        high = high * 10 + (unsigned)(buffer[i] - '0');
     }
+    for (int i = first; i < kept; i++) {
+        low = low * 10 + (unsigned)(buffer[i] - '0');
+    }
+    u128 coeff = (kept > 17) ? (u128)high * TEN17 + low : high;
     if (total <= DIGITS) {
         expon += BIAS - (total - before) - (int)pointZeros;
         return d128bid_getBid128(sign, expon, coeff, rnd_mode, pfpsf);
