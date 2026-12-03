@@ -3,100 +3,209 @@
 // what libbid gives.
 #include "bid_explog.h"
 
-#include "D128ArithCompare.h"
-#include "D128NonComputational.h"
-#include "D128Pow.h"
-#include "D128ToIntegral.h"
-
 #include <math.h>
 
 #include "bid_wide.h"
 
-static D128 powSpecial(D128 x, D128 y, Context *ctx) {
-    if (d128_isZER(x) && d128_isFNZ(y) && !d128_signFlag(y)) {
-        // A zero with exponent 0, negative if x is and y is an odd integer.
-        D128 whole = d128_roundToIntegralTowardZero(y);
-        bool isOdd = d128_isEqual(whole, y) && d128_qExp(whole) == 0 && (d128_u128(whole).dw0 & 1) != 0;
-        return d128_zero(d128_signFlag(x) && isOdd, 0);
-    }
-    if (d128_isSNAN(y) && d128_isEqual(x, d128_fromInt64(1))) {
-        flags_set(ctx->flags, EXC754_INVALID_OPERATION);
-        return d128_fromInt64(1);
-    }
-    return d128_pow_ctx(x, y, ctx);
+BID_UINT128 d128bid_mul(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+BID_UINT128 d128bid_div(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+
+static bool isOne(BID_UINT128 x) { // |x| is 1, for a canonical x
+    int q = bid_qExp(x);
+    return bid_isFinite(x) && (q <= 0) && (q >= -33) && (bid_coeff(x) == bid_ten(-q));
 }
 
-// The engine's pow: special values and exact results.
-static PRIM_NOINLINE BID_UINT128 powGeneral(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    Flags flags = flags_make();
-    Context ctx = context_make(shim_round(rnd_mode), &flags);
-    D128 r = powSpecial(bid_toEngine(x), bid_toEngine(y), &ctx);
-    *pfpsf |= shim_flags(flags);
-    return bid_ofEngine(r);
+// 0: not whole. 1: whole and even. 2: odd. For a canonical y that is not 0.
+static int wholeness(u128 yc, int yq, uint64_t *low, bool *fits) {
+    if (yq < 0) {
+        // 2^-yq has to divide yc, and 10^-yq
+        if ((yq < -33) || (((uint64_t)yc & ((UINT64_C(1) << -yq) - 1)) != 0)) return 0;
+        u128 ten = bid_ten(-yq), t = yc / ten;
+        if (t * ten != yc) return 0;
+        yc = t;
+    }
+    *fits = (yq <= 0) && ((yc >> 64) == 0);
+    *low = (uint64_t)yc;
+    return ((yq <= 0) && ((yc & 1) != 0)) ? 2 : 1;
 }
 
-// When 192 bits do not decide, or the result is near the ends of the range.
-static PRIM_NOINLINE BID_UINT128 powSlow(BID_UINT128 x, BID_UINT128 y, bool whole, bool resultNeg, _IDEC_round rnd_mode,
-                                         _IDEC_flags *pfpsf) {
-    u128 c = bid_coeff(x), yc = bid_coeff(y);
-    int q = bid_qExp(x), yq = bid_qExp(y);
-    bool yneg = (y.w[1] >> 63) != 0;
-    BID_UINT128 res;
-    if (!whole) {
-        Flags f = flags_make();
-        Context ctx = context_make(shim_round(rnd_mode), &f);
-        D128 exact;
-        if (d128_powExact_ctx(bid_toEngine(x), bid_toEngine(y), &ctx, &exact)) {
-            *pfpsf |= shim_flags(f);
-            return bid_ofEngine(exact);
+// Either is a zero, an infinity or a NaN.
+static PRIM_NOINLINE BID_UINT128 powSpecial(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
+    const BID_UINT128 one = bid_pack(0, 6176, 1);
+    x = bid_canonical(x);
+    y = bid_canonical(y);
+    bool xneg = (x.w[1] >> 63) != 0, yneg = (y.w[1] >> 63) != 0;
+    if (bid_isZero(y) && !bid_isSNaN(x)) return one;
+    if (isOne(x) && !xneg) { // even for a NaN, but a signaling one raises invalid, as libbid
+        *pfpsf |= bid_isSNaN(y) ? BID_INVALID : 0;
+        return one;
+    }
+    if (bid_isNaN(x) || bid_isNaN(y)) return bid_quiet2(x, y, pfpsf);
+    if (bid_isInf(y)) {
+        if (isOne(x)) return one;
+        bool small = bid_isFinite(x) && (bid_isZero(x) || (bid_qExp(x) + bid_digits(bid_coeff(x)) <= 0));
+        return (small != yneg) ? bid_pack(0, 6176, 0) : bid_make(0, (int64_t)BID_INF_HI);
+    }
+    uint64_t low;
+    bool fits, odd = wholeness(bid_coeff(y), bid_qExp(y), &low, &fits) == 2;
+    uint64_t sign = (xneg && odd) ? (uint64_t)BID_SIGN : 0;
+    if (bid_isZero(x) && yneg) *pfpsf |= 0x04; // divide by zero
+    // The exponent of a zero is 0, as libbid.
+    return (bid_isZero(x) == yneg) ? bid_make(0, (int64_t)(sign | BID_INF_HI)) : bid_pack(sign, 6176, 0);
+}
+
+static bool mulBelowTen35(u128 *a, u128 b) { // a *= b; false if that is too large
+    const u128 limit = bid_ten(35);
+    if ((b != 0) && (*a > (limit - 1) / b)) return false;
+    *a *= b;
+    return true;
+}
+
+// v = its square root or fifth root; false if that is not whole
+static bool root2(u128 *v) {
+    uint64_t s = (uint64_t)sqrt((double)*v);
+    while ((u128)s * s > *v) s--;
+    while (((u128)s + 1) * (s + 1) <= *v) s++;
+    if ((u128)s * s != *v) return false;
+    *v = s;
+    return true;
+}
+
+static bool root5(u128 *v) {
+    uint64_t s = (uint64_t)(pow((double)*v, 0.2) + 0.5); // below 7 * 10^6
+    if ((u128)(s * s) * (s * s) * s != *v) return false;
+    *v = s;
+    return true;
+}
+
+static int twos(u128 *v) {
+    int n = 0;
+    while (((uint64_t)*v & 1) == 0) {
+        *v >>= 1;
+        n++;
+    }
+    return n;
+}
+
+static int fives(u128 *v) {
+    int n = 0;
+    while (*v % 5 == 0) {
+        *v /= 5;
+        n++;
+    }
+    return n;
+}
+
+// (c 10^q)^y = coeff * 10^e exactly, with at most 35 digits (35 can be half way); false if it is not so.
+// y = m / n in lowest terms, n = 2^a2 5^a5. c 10^q = 2^A 5^B w, w prime to 10. Then n has to
+// divide A and B, and w to be r^n, and the result is 2^(A m/n) 5^(B m/n) r^m. Not for 1 unless
+// y is below 2^40. Where the exponent is beyond the range it can be false.
+static bool powExact(u128 c, int q, bool yneg, u128 m, int yq, u128 *coeff, int *e) {
+    while ((yq < 0) && (((uint64_t)m & 1) == 0) && (m % 10 == 0)) {
+        m /= 10;
+        yq++;
+    }
+    for (; yq > 0; yq--) {
+        if ((m >> 40) != 0) return false;
+        m *= 10;
+    }
+    int a2 = -yq, a5 = -yq;
+    while ((a2 > 0) && (((uint64_t)m & 1) == 0)) {
+        m >>= 1;
+        a2--;
+    }
+    while ((a5 > 0) && (m % 5 == 0)) {
+        m /= 5;
+        a5--;
+    }
+    // |A| and |B| are below 2^14
+    if ((a2 > 14) || (a5 > 6) || ((m >> 40) != 0)) return false;
+    int64_t n = (int64_t)1 << a2;
+    for (int i = 0; i < a5; i++) n *= 5;
+    int64_t A = twos(&c) + q, B = fives(&c) + q;
+    if ((A % n != 0) || (B % n != 0)) return false;
+    u128 r = 1;
+    if (c != 1) { // r is at least 3, so n and m are below 74
+        if (yneg || (n > 73) || (m > 73)) return false;
+        for (int i = 0; i < a5; i++) {
+            if (!root5(&c)) return false;
+        }
+        for (int i = 0; i < a2; i++) {
+            if (!root2(&c)) return false;
+        }
+        for (int i = (int)m; i > 0; i--) {
+            if (!mulBelowTen35(&r, c)) return false;
         }
     }
-    if (d128bid_wide_pow(false, resultNeg, c, q, yneg, yc, yq, rnd_mode, pfpsf, &res)) return res;
-    // Exact, or half way. The engine is right for all but half way with a y that is not whole.
-    _IDEC_flags flags = 0;
-    res = powGeneral(x, y, rnd_mode, &flags);
-    if (!whole && (flags == BID_INEXACT)) {
-        d128bid_wide_pow(true, false, c, q, yneg, yc, yq, 3, &flags, &res);
-        bool away = (rnd_mode == 2) || (rnd_mode == 4) || ((shim_round(rnd_mode) == ROUND_TIES_TO_EVEN) && ((res.w[0] & 1) != 0));
-        if (away) d128bid_wide_pow(true, false, c, q, yneg, yc, yq, 2, &flags, &res);
+    int64_t k = (yneg) ? -(int64_t)m : (int64_t)m, two = A / n * k, five = B / n * k;
+    int64_t more = two - five, low = (more > 0) ? five : two;
+    if ((more > 116) || (more < -50) || (low < -20000) || (low > 20000)) return false;
+    u128 f = 1;
+    if (more >= 0) {
+        f <<= more;
+    } else {
+        for (int64_t i = more; i < 0; i++) f *= 5;
     }
-    *pfpsf |= flags;
-    return res;
+    if (!mulBelowTen35(&r, f)) return false;
+    *coeff = r;
+    *e = (int)low;
+    return true;
+}
+
+// An exact result, with the exponent as close as it can be to floor(y * q).
+static BID_UINT128 exactResult(bool resultNeg, u128 coeff, int e, int q, bool yneg, u128 yc, int yq, bool x10,
+                               _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+    bool neg = (q < 0) != yneg;
+    u128 t = yc * (unsigned)((q < 0) ? -q : q); // below 2^126
+    if (yq < 0) {
+        u128 ten = (yq < -38) ? 0 : bid_ten(-yq), whole = (ten == 0) ? 0 : t / ten;
+        t = whole + (neg && (whole * ten != t || (ten == 0 && t != 0)));
+    }
+    for (; (yq > 0) && (t != 0) && (t < 100000); yq--) t *= 10;
+    int64_t preferred = (t > 100000) ? 100000 : (int64_t)t;
+    preferred = neg ? -preferred : preferred;
+    // 10^n is 1E+n if it has more than 34 digits.
+    if ((preferred < e) && (e > -6176) && !(x10 && (e > 33))) {
+        int64_t pad = e - preferred, room = 34 - bid_digits(coeff);
+        pad = (pad > room) ? room : pad;
+        pad = (pad > e + 6176) ? e + 6176 : pad;
+        if (pad > 0) {
+            coeff *= bid_ten((int)pad);
+            e -= (int)pad;
+        }
+    }
+    return d128bid_wide_result(resultNeg, coeff, e, RESIDUE_EXACT, rnd_mode, pfpsf);
 }
 
 BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    if (!bid_admit(x) || !bid_admit(y)) return powGeneral(x, y, rnd_mode, pfpsf);
+    if (!bid_admit(x) || !bid_admit(y)) return powSpecial(x, y, pfpsf);
     u128 c = bid_coeff(x), yc = bid_coeff(y);
-    if ((c == 0) || (yc == 0)) return powGeneral(x, y, rnd_mode, pfpsf);
+    if ((c == 0) || (yc == 0)) return powSpecial(x, y, pfpsf);
     int q = bid_qExp(x), yq = bid_qExp(y);
-    bool xneg = (x.w[1] >> 63) != 0, yneg = (y.w[1] >> 63) != 0;
-    // Whether y is a whole number, an odd one, and its size if that is below 2^64.
-    bool whole = yq >= 0, odd = false, small = false;
-    uint64_t n = 0;
-    if (whole) {
-        odd = (yq == 0) && ((yc & 1) != 0);
-        small = (yq == 0) && ((yc >> 64) == 0);
-        n = (uint64_t)yc;
-    } else if ((yq >= -33) && (((uint64_t)yc & ((UINT64_C(1) << -yq) - 1)) == 0)) { // 2^-yq divides yc
-        u128 ten = bid_ten(-yq), t = yc / ten;
-        whole = t * ten == yc;
-        odd = whole && ((t & 1) != 0);
-        small = whole && ((t >> 64) == 0);
-        n = (uint64_t)t;
-    }
-    if (xneg && !whole) return powGeneral(x, y, rnd_mode, pfpsf);
-    bool resultNeg = xneg && odd;
-    int digits = bid_digits(c);
-    if (c == bid_ten(digits - 1)) { // a power of ten, or 1
-        if (whole || (q + digits == 1)) return powGeneral(x, y, rnd_mode, pfpsf);
-    }
+    bool xneg = (x.w[1] >> 63) != 0, yneg = (y.w[1] >> 63) != 0, small = false;
+    uint64_t n = 0; // y, if it is whole and small
+    int whole = wholeness(yc, yq, &n, &small);
+    if (xneg && (whole == 0)) return bid_invalid(pfpsf);
+    bool resultNeg = xneg && (whole == 2);
+    int digits = bid_digits(c), e;
+    bool maybe = false, x10 = false; // whether to see first if it is exact
+    u128 coeff;
     if (small) {
-        if ((n == 1) || (!yneg && (n == 2))) return powGeneral(x, y, rnd_mode, pfpsf);
+        if (n == 1) return yneg ? d128bid_div(bid_pack(0, 6176, 1), x, rnd_mode, pfpsf) : x;
+        if (!yneg && (n == 2)) return d128bid_mul(x, x, rnd_mode, pfpsf);
         int bits = ((c >> 64) != 0) ? 64 + bitLen_u64((uint64_t)(c >> 64)) : bitLen_u64((uint64_t)c);
         bits -= (c & (c - 1)) == 0;
-        if (!yneg && (n <= 112) && ((uint64_t)bits * n <= 112)) return powGeneral(x, y, rnd_mode, pfpsf); // exact
+        maybe = !yneg && (n <= 112) && ((uint64_t)bits * n <= 112);
+    }
+    if (c == bid_ten(digits - 1)) { // a power of ten
+        if (q + digits == 1) return exactResult(resultNeg, 1, 0, q, yneg, yc, yq, false, rnd_mode, pfpsf);
+        x10 = (q + digits == 2) && (whole != 0);
+        maybe = whole != 0;
+    }
+    if (maybe && powExact(c, q, yneg, yc, yq, &coeff, &e)) {
+        return exactResult(resultNeg, coeff, e, q, yneg, yc, yq, x10, rnd_mode, pfpsf);
     }
     // |u| = |y ln x|. ln x is from 10^-34 to 14300 in size.
     int ysci = yq + bid_digits(yc) - 1;
@@ -152,5 +261,8 @@ BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
     words_shr(o, 5, w, 11, shift - 256);
     BID_UINT128 res;
     if (expFixed(o, neg, 0, false, resultNeg, 42, rnd_mode, pfpsf, &res)) return res;
-    return powSlow(x, y, whole, resultNeg, rnd_mode, pfpsf);
+    if (powExact(c, q, yneg, yc, yq, &coeff, &e)) {
+        return exactResult(resultNeg, coeff, e, q, yneg, yc, yq, x10, rnd_mode, pfpsf);
+    }
+    return d128bid_wide_pow(resultNeg, c, q, yneg, yc, yq, rnd_mode, pfpsf);
 }

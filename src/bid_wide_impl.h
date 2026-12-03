@@ -446,6 +446,22 @@ static bool X(hyper)(WideHyper fn, bool neg, u128 c, int q, _IDEC_round rnd_mode
     return X(round)(v, safe, rnd_mode, pfpsf, res);
 }
 
+// e^x, 2^x, 10^x or e^x - 1 for |x| = c 10^q below 10^5, and for e^x - 1 not below 2^-16
+static bool X(power)(FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+    bf u = X(pow10)(X(of128)(c), q);
+    if (fn == FIXED_EXP2) u = X(mul)(u, X(load)(WIDE_LN2, 0));
+    if (fn == FIXED_EXP10) u = X(mul)(u, X(ln)(X(of)(10)));
+    u.neg = neg;
+    bf v = X(exp)(u);
+    int safe = BSAFE - ((u.e > 0) ? u.e : 0);
+    if (fn == FIXED_EXPM1) {
+        int e = (v.e > 1) ? v.e : 1;
+        v = X(sub)(v, X(of)(1));
+        safe -= e - v.e;
+    }
+    return X(round)(v, safe, rnd_mode, pfpsf, res);
+}
+
 // x^y for x = c 10^q other than 1, with |y ln x| below 2^15
 static bool X(pow)(bool resultNeg, u128 c, int q, bool yneg, u128 yc, int yq, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
                    BID_UINT128 *res) {

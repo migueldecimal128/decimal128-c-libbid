@@ -177,12 +177,4 @@ PRIM_ALWAYS_INLINE bid_u128 bid_dropDigits(bid_u128 c, int k, bool negative, Rou
     return (((bid_u128)q1 << 64) | q0) + up;
 }
 
-// The engine's D128 is a canonical BID value, so nothing is converted.
-PRIM_ALWAYS_INLINE D128 bid_toEngine(BID_UINT128 x) {
-    x = bid_canonical(x);
-    return d128_make((int64_t)x.w[0], (int64_t)x.w[1]);
-}
-
-PRIM_ALWAYS_INLINE BID_UINT128 bid_ofEngine(D128 x) { return bid_make(x.bidLo64, x.bidHi64); }
-
 #endif

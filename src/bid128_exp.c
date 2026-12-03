@@ -3,18 +3,20 @@
 // the result is 10^k e^r, with e^r in [1, 10) found in fixed point.
 #include "bid_explog.h"
 
-#include "D128Exp.h"
-#include "D128LogP1ExpM1.h"
-#include "D128Pow.h"
-
 #include "bid_wide.h"
 
-static PRIM_NOINLINE BID_UINT128 expGeneral(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    Flags flags = flags_make();
-    Context ctx = context_make(shim_round(rnd_mode), &flags);
-    D128 r = d128_exp_ctx(bid_toEngine(x), &ctx);
-    *pfpsf |= shim_flags(flags);
-    return bid_ofEngine(r);
+// Zeros, infinities and NaNs: 1, 0 with the biased exponent zeroExp or infinity, and a NaN.
+static PRIM_NOINLINE BID_UINT128 expSpecial(BID_UINT128 x, int zeroExp, _IDEC_flags *pfpsf) {
+    if (bid_isNaN(x)) return bid_quiet(x, pfpsf);
+    if (!bid_isInf(x)) return bid_pack(0, 6176, 1);
+    return ((x.w[1] >> 63) != 0) ? bid_pack(0, zeroExp, 0) : bid_make(0, (int64_t)BID_INF_HI);
+}
+
+// The ends of the range, inputs extremely close to 0, and undecided results. Not for exact ones.
+static PRIM_NOINLINE BID_UINT128 expSlow(FixedFn fn, bool neg, u128 c, int q, int sci, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+    if (sci < -35) return d128bid_nudge(false, 1, 0, !neg, rnd_mode, pfpsf);
+    if (sci > 4) return d128bid_wide_result(false, ten33(), neg ? -9000 : 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
+    return d128bid_wide_exp(fn, neg, c, q, rnd_mode, pfpsf);
 }
 
 BID_UINT128 d128bid_exp(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
@@ -22,27 +24,18 @@ BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
 
 BID_UINT128 d128bid_exp(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
-    if (!bid_admit(x) || ((c0 | c1) == 0)) return expGeneral(x, rnd_mode, pfpsf);
+    if (!bid_admit(x) || ((c0 | c1) == 0)) return expSpecial(x, 6176, pfpsf);
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
-    if ((sci > 4) || (sci < -35)) return expGeneral(x, rnd_mode, pfpsf);
     bool neg = (x.w[1] >> 63) != 0;
+    if ((sci > 4) || (sci < -35)) return expSlow(FIXED_EXP, neg, c, q, sci, rnd_mode, pfpsf);
     uint64_t o[5];
     toFixed(o, c, q);
     BID_UINT128 res;
-    if (o[4] > 14200) return expGeneral(x, rnd_mode, pfpsf);
+    if (o[4] > 14200) return expSlow(FIXED_EXP, neg, c, q, sci, rnd_mode, pfpsf);
     if (expFixed(o, neg, 0, false, false, 74, rnd_mode, pfpsf, &res)) return res;
     if ((sci < -12) && d128bid_fixed_slow(FIXED_EXP, neg, c, q, rnd_mode, pfpsf, &res)) return res;
-    return expGeneral(x, rnd_mode, pfpsf);
-}
-
-// 2^x from the engine's pow: results at the ends of the range, and undecided ones.
-static PRIM_NOINLINE BID_UINT128 exp2General(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    Flags flags = flags_make();
-    Context ctx = context_make(shim_round(rnd_mode), &flags);
-    D128 r = d128_pow_ctx(d128_fromInt64(2), bid_toEngine(x), &ctx);
-    *pfpsf |= shim_flags(flags);
-    return bid_ofEngine(r);
+    return expSlow(FIXED_EXP, neg, c, q, sci, rnd_mode, pfpsf);
 }
 
 // 2^n is exact from -48 to 112, and half way between two results at -49 and -50. For no
@@ -66,12 +59,11 @@ static PRIM_NOINLINE BID_UINT128 exp2Whole(int n, _IDEC_round rnd_mode, _IDEC_fl
 
 BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
-    // Zeros, infinities and NaNs are as for exp.
-    if (!bid_admit(x) || ((c0 | c1) == 0)) return expGeneral(x, rnd_mode, pfpsf);
+    if (!bid_admit(x) || ((c0 | c1) == 0)) return expSpecial(x, 6176, pfpsf);
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
     bool neg = (x.w[1] >> 63) != 0;
-    if (sci > 4) return exp2General(x, rnd_mode, pfpsf);
+    if (sci > 4) return expSlow(FIXED_EXP2, neg, c, q, sci, rnd_mode, pfpsf);
     if (sci < -35) { // within 10^-35 of 1, so nearer to it than to a half unit
         return neg ? fixed_result(10 * ten33() - 1, true, false, -34, rnd_mode, pfpsf)
                    : fixed_result(ten33(), false, false, -33, rnd_mode, pfpsf);
@@ -89,31 +81,21 @@ BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
     words_mul(p, o, 5, FIXED_LN2, 4);
     for (int i = 0; i < 5; i++) o[i] = p[i + 4];
     BID_UINT128 res;
-    if (o[4] > 14200) return exp2General(x, rnd_mode, pfpsf);
+    if (o[4] > 14200) return expSlow(FIXED_EXP2, neg, c, q, sci, rnd_mode, pfpsf);
     if (expFixed(o, neg, 0, false, false, 74, rnd_mode, pfpsf, &res)) return res;
     if ((sci < -12) && d128bid_fixed_slow(FIXED_EXP2, neg, c, q, rnd_mode, pfpsf, &res)) return res;
-    return exp2General(x, rnd_mode, pfpsf);
-}
-
-// The engine's exp10: results at the ends of the range, special values, and undecided ones.
-static PRIM_NOINLINE BID_UINT128 exp10General(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    if (bid_isInf(x) && ((x.w[1] >> 63) != 0)) return bid_make(0, 0); // as libbid
-    Flags flags = flags_make();
-    Context ctx = context_make(shim_round(rnd_mode), &flags);
-    D128 r = d128_exp10_ctx(bid_toEngine(x), &ctx);
-    *pfpsf |= shim_flags(flags);
-    return bid_ofEngine(r);
+    return expSlow(FIXED_EXP2, neg, c, q, sci, rnd_mode, pfpsf);
 }
 
 BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
-    if (!bid_admit(x) || ((c0 | c1) == 0)) return exp10General(x, rnd_mode, pfpsf);
+    if (!bid_admit(x) || ((c0 | c1) == 0)) return expSpecial(x, 0, pfpsf); // the zero as libbid
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
     bool neg = (x.w[1] >> 63) != 0;
-    if (sci > 3) return exp10General(x, rnd_mode, pfpsf);
+    if (sci > 3) return expSlow(FIXED_EXP10, neg, c, q, 5, rnd_mode, pfpsf);
     if (sci < -35) { // within 10^-35 ln 10 of 1, so nearer to it than to a half unit
         return neg ? fixed_result(10 * ten33() - 1, true, false, -34, rnd_mode, pfpsf)
                    : fixed_result(ten33(), false, false, -33, rnd_mode, pfpsf);
@@ -131,8 +113,8 @@ BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
         }
         if (whole) {
             int n = neg ? -(int)w : (int)w;
-            if ((n < -6176) || (n > 6111)) return exp10General(x, rnd_mode, pfpsf);
-            return bid_make(1, (int64_t)((uint64_t)(n + 6176) << 49));
+            if ((n < -6176) || (n > 6144)) return expSlow(FIXED_EXP10, neg, c, q, 5, rnd_mode, pfpsf);
+            return (n > 6111) ? bid_pack(0, 6111 + 6176, bid_ten(n - 6111)) : bid_pack(0, n + 6176, 1);
         }
     }
     uint64_t o[5], p[9];
@@ -143,7 +125,7 @@ BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
         n = -n - ((o[0] | o[1] | o[2] | o[3]) != 0);
         words_negate(o, 4);
     }
-    if ((n > 6144) || (n < -6144)) return exp10General(x, rnd_mode, pfpsf);
+    if ((n > 6144) || (n < -6144)) return expSlow(FIXED_EXP10, neg, c, q, sci, rnd_mode, pfpsf);
     // Times ln 10. The error is below 2^-240.
     words_mul(p, o, 4, FIXED_LN10, 4);
     uint64_t carry = 0;
@@ -157,16 +139,7 @@ BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
     BID_UINT128 res;
     if (expFixed(p + 4, false, n, false, false, 74, rnd_mode, pfpsf, &res)) return res;
     if ((sci < -12) && d128bid_fixed_slow(FIXED_EXP10, neg, c, q, rnd_mode, pfpsf, &res)) return res;
-    return exp10General(x, rnd_mode, pfpsf);
-}
-
-// The engine's expm1: overflow and special values.
-static PRIM_NOINLINE BID_UINT128 expm1General(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    Flags flags = flags_make();
-    Context ctx = context_make(shim_round(rnd_mode), &flags);
-    D128 r = d128_expm1_ctx(bid_toEngine(x), &ctx);
-    *pfpsf |= shim_flags(flags);
-    return bid_ofEngine(r);
+    return expSlow(FIXED_EXP10, neg, c, q, sci, rnd_mode, pfpsf);
 }
 
 // e^x - 1 for |x| = c * 10^q below 2^-16: the series, with 192 bits kept after the leading
@@ -201,13 +174,17 @@ BID_UINT128 d128bid_expm1(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
 
 BID_UINT128 d128bid_expm1(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
-    if (!bid_admit(x) || ((c0 | c1) == 0)) return expm1General(x, rnd_mode, pfpsf);
+    if (!bid_admit(x) || ((c0 | c1) == 0)) {
+        if (bid_isNaN(x)) return bid_quiet(x, pfpsf);
+        if (bid_isInf(x) && ((x.w[1] >> 63) != 0)) return bid_pack((uint64_t)BID_SIGN, 6176, 1);
+        return bid_canonical(x);
+    }
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
     bool neg = (x.w[1] >> 63) != 0;
     if (sci < -35) return d128bid_nudge(neg, c, q, !neg, rnd_mode, pfpsf); // x + x^2 / 2
     if (sci > 4) {
-        return neg ? d128bid_nudge(true, 1, 0, false, rnd_mode, pfpsf) : expm1General(x, rnd_mode, pfpsf);
+        return neg ? d128bid_nudge(true, 1, 0, false, rnd_mode, pfpsf) : expSlow(FIXED_EXPM1, neg, c, q, sci, rnd_mode, pfpsf);
     }
     uint64_t o[5];
     toFixed(o, c, q);
@@ -216,11 +193,11 @@ BID_UINT128 d128bid_expm1(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
     if (neg ? (o[4] >= 85) : (o[4] >= 77)) {
         if (neg) return d128bid_nudge(true, 1, 0, false, rnd_mode, pfpsf); // e^-85 < 10^-36
         if ((o[4] <= 14200) && expFixed(o, false, 0, true, false, 74, rnd_mode, pfpsf, &res)) return res;
-        return expm1General(x, rnd_mode, pfpsf);
+        return expSlow(FIXED_EXPM1, neg, c, q, sci, rnd_mode, pfpsf);
     }
     F3 y;
     int k;
-    if (!expCore(o, neg, &y, &k)) return expm1General(x, rnd_mode, pfpsf);
+    if (!expCore(o, neg, &y, &k)) return expSlow(FIXED_EXPM1, neg, c, q, sci, rnd_mode, pfpsf);
     // |e^x - 1|, 192 fraction bits. The error is below 2^-185 (e^x), and |x| is at least 2^-16, so
     // that is below 2^-55 of a unit in the last place.
     uint64_t m[6] = {0};

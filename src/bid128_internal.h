@@ -10,8 +10,9 @@
 
 #include <stdint.h>
 
-#include "Context.h"
-#include "D128.h"
+#include <stdbool.h>
+
+#include "Round.h"
 
 // entry.c includes libbid's headers, which have the same types.
 #ifndef _BID_FUNCTIONS_H
@@ -36,16 +37,5 @@ static inline Round shim_round(_IDEC_round rnd) {
 // libbid's bid_get_BID128 (bid128_from_string.c): rounds and packs a coefficient of at
 // most 10^34 with a biased exponent in any range.
 BID_UINT128 d128bid_getBid128(uint64_t sign, int expon, unsigned __int128 coeff, _IDEC_round rnd, _IDEC_flags *pfpsf);
-
-// Engine flag bits to libbid's DEC_FE_* bits.
-static inline _IDEC_flags shim_flags(Flags f) {
-    _IDEC_flags r = 0;
-    if (flags_isSet(&f, EXC754_INVALID_OPERATION)) r |= 0x01;
-    if (flags_isSet(&f, EXC754_DIVISION_BY_ZERO)) r |= 0x04;
-    if (flags_isSet(&f, EXC754_OVERFLOW)) r |= 0x08;
-    if (flags_isSet(&f, EXC754_UNDERFLOW)) r |= 0x10;
-    if (flags_isSet(&f, EXC754_INEXACT)) r |= 0x20;
-    return r;
-}
 
 #endif

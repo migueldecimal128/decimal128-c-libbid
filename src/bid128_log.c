@@ -3,17 +3,17 @@
 // point. For log2 that is divided by ln 2, and for log10 by ln 10.
 #include "bid_explog.h"
 
-#include "D128Log.h"
-#include "D128LogP1ExpM1.h"
-
 #include "bid_wide.h"
 
-static PRIM_NOINLINE BID_UINT128 logGeneral(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    Flags flags = flags_make();
-    Context ctx = context_make(shim_round(rnd_mode), &flags);
-    D128 r = d128_ln_ctx(bid_toEngine(x), &ctx);
-    *pfpsf |= shim_flags(flags);
-    return bid_ofEngine(r);
+// Zeros, infinities, NaNs and negative numbers.
+static PRIM_NOINLINE BID_UINT128 logSpecial(BID_UINT128 x, _IDEC_flags *pfpsf) {
+    if (bid_isNaN(x)) return bid_quiet(x, pfpsf);
+    if (bid_isZero(x)) {
+        *pfpsf |= 0x04; // divide by zero
+        return bid_make(0, (int64_t)((uint64_t)BID_SIGN | BID_INF_HI));
+    }
+    if ((x.w[1] >> 63) != 0) return bid_invalid(pfpsf);
+    return bid_canonical(x);
 }
 
 typedef enum { BASE_E, BASE_2, BASE_10 } Base;
@@ -35,7 +35,8 @@ PRIM_ALWAYS_INLINE void divideByLn10(uint64_t s[4]) {
 // ln(1 + d * 10^q) or, when neg, ln(1 - d * 10^q), both below 2^-16: the series, with 192
 // bits kept after the leading zeros. The error is below 2^-187 of the result. In
 // another base, its log.
-static PRIM_NOINLINE bool logNear1(Base base, u128 d, int q, bool neg, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+static PRIM_NOINLINE BID_UINT128 logNear1(Base base, u128 d, int q, bool neg, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+    BID_UINT128 res;
     uint64_t m[4];
     int shift = lnNear1(d, q, neg, m);
     int guess = q + digitLen_u128((uint64_t)d, (uint64_t)(d >> 64)) - 1;
@@ -45,11 +46,12 @@ static PRIM_NOINLINE bool logNear1(Base base, u128 d, int q, bool neg, _IDEC_rou
     } else if (base == BASE_10) {
         divideByLn10(m);
     }
-    if (d128bid_fixed_round(m, 4, shift, guess, neg, 70, rnd_mode, pfpsf, res)) return true;
+    if (d128bid_fixed_round(m, 4, shift, guess, neg, 70, rnd_mode, pfpsf, &res)) return res;
     FixedFn fn = (base == BASE_2) ? FIXED_LOG2 : (base == BASE_10) ? FIXED_LOG10 : FIXED_LOG;
-    if ((guess < -12) && d128bid_fixed_slow(fn, neg, d, q, rnd_mode, pfpsf, res)) return true;
+    if ((guess < -12) && d128bid_fixed_slow(fn, neg, d, q, rnd_mode, pfpsf, &res)) return res;
     // Still undecided, which no input is known to be: as it is.
-    return d128bid_fixed_round(m, 4, shift, guess, neg, 0, rnd_mode, pfpsf, res);
+    d128bid_fixed_round(m, 4, shift, guess, neg, 0, rnd_mode, pfpsf, &res);
+    return res;
 }
 
 // Whether x = 2^n. 2^n fits 34 digits from n = -48 to 112; no other log2 is exact.
@@ -94,7 +96,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 wholeResult(int n) {
 
 PRIM_ALWAYS_INLINE BID_UINT128 logAny(Base base, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
-    if (!bid_admit(x) || ((c0 | c1) == 0) || ((x.w[1] >> 63) != 0)) return logGeneral(x, rnd_mode, pfpsf);
+    if (!bid_admit(x) || ((c0 | c1) == 0) || ((x.w[1] >> 63) != 0)) return logSpecial(x, pfpsf);
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), n;
     BID_UINT128 res;
@@ -103,10 +105,9 @@ PRIM_ALWAYS_INLINE BID_UINT128 logAny(Base base, BID_UINT128 x, _IDEC_round rnd_
         u128 one = u128_of(p10hi(-q), p10lo(-q));
         bool below = c < one;
         u128 d = below ? one - c : c - one;
-        if (d == 0) return logGeneral(x, rnd_mode, pfpsf);
+        if (d == 0) return wholeResult(0);
         if (d < (one >> 16)) {
-            if (logNear1(base, d, q, below, rnd_mode, pfpsf, &res)) return res;
-            return logGeneral(x, rnd_mode, pfpsf); // never
+            return logNear1(base, d, q, below, rnd_mode, pfpsf);
         }
     }
     // m = 1 + v
@@ -131,7 +132,6 @@ PRIM_ALWAYS_INLINE BID_UINT128 logAny(Base base, BID_UINT128 x, _IDEC_round rnd_
     }
     int guess = firstDigit(s);
     if (d128bid_fixed_round(s, 4, 192, guess, neg, 58, rnd_mode, pfpsf, &res)) return res;
-    if (base == BASE_E) return logGeneral(x, rnd_mode, pfpsf);
     // An exact log2 is always undecided.
     if ((base == BASE_2) && powerOfTwo(c, q, &n)) return wholeResult(n);
     d128bid_fixed_round(s, 4, 192, guess, neg, 0, rnd_mode, pfpsf, &res); // as for logNear1
@@ -157,8 +157,8 @@ BID_UINT128 d128bid_log10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
     return logAny(BASE_10, x, rnd_mode, pfpsf);
 }
 
-// Special values, the engine's. log1p(0) is as libbid, which computes x * -x + x: -0 when rounding down.
-static PRIM_NOINLINE BID_UINT128 log1pGeneral(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+// Special values, and -1 and below. log1p(0) is as libbid, which computes x * -x + x: -0 when rounding down.
+static PRIM_NOINLINE BID_UINT128 log1pSpecial(BID_UINT128 x, bool belowMinus1, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     if (bid_isZero(x)) {
         int q = bid_biased(x.w[1]) - 6176;
         q = (q < 0) ? 2 * q : q;
@@ -166,11 +166,11 @@ static PRIM_NOINLINE BID_UINT128 log1pGeneral(BID_UINT128 x, _IDEC_round rnd_mod
         bool neg = ((x.w[1] >> 63) != 0) || (shim_round(rnd_mode) == ROUND_TOWARD_NEGATIVE);
         return bid_pack((uint64_t)neg << 63, q + 6176, 0);
     }
-    Flags flags = flags_make();
-    Context ctx = context_make(shim_round(rnd_mode), &flags);
-    D128 r = d128_lnp1_ctx(bid_toEngine(x), &ctx);
-    *pfpsf |= shim_flags(flags);
-    return bid_ofEngine(r);
+    if (bid_isFinite(x) && ((x.w[1] >> 63) != 0) && !belowMinus1) {
+        *pfpsf |= 0x04; // ln 0: divide by zero
+        return bid_make(0, (int64_t)((uint64_t)BID_SIGN | BID_INF_HI));
+    }
+    return logSpecial(x, pfpsf);
 }
 
 BID_UINT128 d128bid_log1p(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
@@ -178,7 +178,7 @@ BID_UINT128 d128bid_log1p(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
 // As log, for 1 + x = w * 10^q, exactly.
 BID_UINT128 d128bid_log1p(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
-    if (!bid_admit(x) || ((c0 | c1) == 0)) return log1pGeneral(x, rnd_mode, pfpsf);
+    if (!bid_admit(x) || ((c0 | c1) == 0)) return log1pSpecial(x, true, rnd_mode, pfpsf);
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
     bool neg = (x.w[1] >> 63) != 0;
@@ -186,21 +186,19 @@ BID_UINT128 d128bid_log1p(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
     BID_UINT128 res;
     uint64_t w[7] = {c0, c1};
     if (q < -38) { // so |x| is below 10^-5
-        if (logNear1(BASE_E, c, q, neg, rnd_mode, pfpsf, &res)) return res;
-        return log1pGeneral(x, rnd_mode, pfpsf); // never
+        return logNear1(BASE_E, c, q, neg, rnd_mode, pfpsf);
     }
     if (q < 0) {
         u128 one = bid_ten(-q);
         if (c < (one >> 16)) {
-            if (logNear1(BASE_E, c, q, neg, rnd_mode, pfpsf, &res)) return res;
-            return log1pGeneral(x, rnd_mode, pfpsf); // never
+            return logNear1(BASE_E, c, q, neg, rnd_mode, pfpsf);
         }
-        if (neg && (c >= one)) return log1pGeneral(x, rnd_mode, pfpsf);
+        if (neg && (c >= one)) return log1pSpecial(x, c > one, rnd_mode, pfpsf);
         one = neg ? one - c : one + c;
         w[0] = (uint64_t)one;
         w[1] = (uint64_t)(one >> 64);
     } else if (neg) {
-        return log1pGeneral(x, rnd_mode, pfpsf);
+        return log1pSpecial(x, (c > 1) || (q > 0), rnd_mode, pfpsf);
     } else if (sci < 57) { // and beyond that, 1 is too small to matter
         uint64_t t[4], b = 1;
         pow10_4(q, &t[0], &t[1], &t[2], &t[3]);

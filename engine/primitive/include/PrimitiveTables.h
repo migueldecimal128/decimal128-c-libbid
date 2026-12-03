@@ -9,9 +9,9 @@
 #include "Verify.h"    // verify (pow10_128_dw0/dw1 domain guard)
 
 // Shared read-only power-of-ten tables (PrimitiveLayer.md Section 4.5, D16):
-// 10^0..10^38 as 128-bit entries, 10^39..10^77 as 256-bit entries, the 320-bit powers
-// the D48 domain reads, and 5^0..5^13. Core reads only the dword surface
-// (pow10_128_dw0/_dw1, pow10_256_dw0..3, pow10_320_dw0..4, pow5_64); Primitive composes
+// 10^0..10^38 as 128-bit entries, 10^39..10^77 as 256-bit entries,
+// and 5^0..5^13. Core reads only the dword surface
+// (pow10_128_dw0/_dw1, pow10_256_dw0..3, pow5_64); Primitive composes
 // whole values from those accessors. Every index is masked (POW10_BCE and its
 // siblings), so each read is provably in bounds. The values are the same in every
 // port; the storage layout is platform-local.
@@ -80,19 +80,6 @@ static inline int64_t pow10_256_dw1(int i) { return POW10[(((POW10_QUAD_BASE + (
 static inline int64_t pow10_256_dw2(int i) { return POW10[((POW10_QUAD_BASE + (i << 1) + 1) & POW10_BCE) << 1]; }
 static inline int64_t pow10_256_dw3(int i) { return POW10[(((POW10_QUAD_BASE + (i << 1) + 1) & POW10_BCE) << 1) | 1]; }
 #endif
-
-// Region C -- 10^78 .. 10^96 as five dwords each (D48CWorkOrder.md C-4), read
-// only by the D48 width-aware helpers (U320Mul.h, U320Pow10.h); 10^0..10^77 are
-// read from regions A/B above. The ENTRY index i = k - 78 is masked with
-// POW10_320_BCE (32 entries) before scaling by 5, so every read is in bounds.
-#define POW10_320_BCE 0x1F
-extern const int64_t POW10_320_DW[160];
-
-static inline int64_t pow10_320_dw0(int i) { verify("", (i >= 0) && (i <= 18)); return POW10_320_DW[(i & POW10_320_BCE) * 5]; }
-static inline int64_t pow10_320_dw1(int i) { verify("", (i >= 0) && (i <= 18)); return POW10_320_DW[(i & POW10_320_BCE) * 5 + 1]; }
-static inline int64_t pow10_320_dw2(int i) { verify("", (i >= 0) && (i <= 18)); return POW10_320_DW[(i & POW10_320_BCE) * 5 + 2]; }
-static inline int64_t pow10_320_dw3(int i) { verify("", (i >= 0) && (i <= 18)); return POW10_320_DW[(i & POW10_320_BCE) * 5 + 3]; }
-static inline int64_t pow10_320_dw4(int i) { verify("", (i >= 0) && (i <= 18)); return POW10_320_DW[(i & POW10_320_BCE) * 5 + 4]; }
 
 // POW5_64 region -- 5^p (p <= 13) as a single int64_t limb (5^13 < 2^31, so the
 // sign bit is always clear).
