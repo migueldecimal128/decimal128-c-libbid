@@ -1,6 +1,10 @@
 # Every function readtest tests that this library will provide.
 bid128_abs
+bid128_acos
 bid128_add
+bid128_asin
+bid128_atan
+bid128_atan2
 bid128_cbrt
 bid128_class
 bid128_copy

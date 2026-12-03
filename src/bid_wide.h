@@ -19,4 +19,9 @@ BID_UINT128 d128bid_wide_erf(bool complement, bool xneg, u128 c, int q, _IDEC_ro
 typedef enum { WIDE_SIN, WIDE_COS, WIDE_TAN } WideTrig;
 BID_UINT128 d128bid_wide_trig(WideTrig fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
+// Every result is inexact; y / x is not below 10^-41 unless y is 0 or left is true.
+typedef enum { WIDE_ATAN2, WIDE_ASIN, WIDE_ACOS } WideArc;
+BID_UINT128 d128bid_wide_angle(WideArc fn, bool neg, bool left, u128 yc, int yq, u128 xc, int xq, _IDEC_round rnd_mode,
+                               _IDEC_flags *pfpsf);
+
 #endif

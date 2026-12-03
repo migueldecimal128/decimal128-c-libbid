@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// lgamma, tgamma, erf, erfc, sin, cos and tan in BN-word binary floating point: simple and slow, for what
+// lgamma, tgamma, erf, erfc and trig functions in BN-word binary floating point: simple and slow, for what
 // the fast paths do not decide. Included by bid_wide.c once for each BN.
 // A number is (-1)^neg * 0.w * 2^e, with the top bit of w set, or zero, with w all 0.
 // Each operation is right to a few last bits; BSAFE leaves 80 bits for all of them.
@@ -186,13 +186,16 @@ static bf X(ln)(bf a) { // a > 0
     return X(add)(l, X(add)(y, s));
 }
 
-// sin(pi f) for 0 < f <= 1/2
-static bf X(sinpi)(bf f) {
-    bf a = X(mul)(X(load)(WIDE_PI, 2), f), q = X(mul)(a, a), s = X(of)(1);
+// 0 <= a <= pi/2
+static bf X(sin)(bf a) {
+    bf q = X(mul)(a, a), s = X(of)(1);
     int n = 12 * BN + 12;
     for (; n >= 1; n--) s = X(sub)(X(of)(1), X(divw)(X(mul)(q, s), (uint64_t)(2 * n * (2 * n + 1))));
     return X(mul)(a, s);
 }
+
+// sin(pi f) for 0 < f <= 1/2
+static bf X(sinpi)(bf f) { return X(sin)(X(mul)(X(load)(WIDE_PI, 2), f)); }
 
 // ln Gamma(x + m) and x (x + 1) ... (x + m - 1), for x > 0 and some m.
 static bf X(stirling)(bf x, bf *product) {
@@ -363,6 +366,59 @@ static bool X(trig)(WideTrig fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode,
     bf toHalf, v = X(sinpi)(X(turns)(c, q, fn == WIDE_COS, &odd, &above, &toHalf));
     if (fn == WIDE_TAN) v = X(div)(v, X(sinpi)(toHalf));
     v.neg = (fn == WIDE_SIN) ? (xneg != odd) : (fn == WIDE_COS) ? odd : (xneg != above);
+    return X(round)(v, BSAFE, rnd_mode, pfpsf, res);
+}
+
+static bf X(sqrt)(bf a) { // a >= 0
+    if (X(zero)(&a)) return a;
+    int half = a.e >> 1;
+    a.e &= 1;
+    bf r = X(ofd)(1 / sqrt(X(dbl)(a)));
+    for (int bits = 50; bits < 64 * BN; bits *= 2) {
+        bf t = X(sub)(X(of)(1), X(mul)(a, X(mul)(r, r)));
+        r = X(add)(r, X(scale)(X(mul)(r, t), -1));
+    }
+    return X(scale)(X(mul)(a, r), half);
+}
+
+// atan t, for 0 <= t <= 1: y + atan((t cos y - sin y) / (cos y + t sin y))
+static bf X(atan)(bf t) {
+    bf y = X(ofd)(atan(X(dbl)(t)));
+    if (!X(zero)(&y)) {
+        bf sn = X(sin)(y), cs = X(sin)(X(sub)(X(load)(WIDE_PI, 1), y));
+        t = X(div)(X(sub)(X(mul)(t, cs), sn), X(add)(cs, X(mul)(t, sn)));
+    }
+    if (X(zero)(&t)) return y;
+    bf q = X(mul)(t, t), s = X(of)(0); // t is below 2^-45
+    for (int n = 64 * BN / (-2 * t.e) + 2; n >= 0; n--) {
+        s = X(sub)(X(divw)(X(of)(1), (uint64_t)(2 * n + 1)), X(mul)(q, s));
+    }
+    return X(add)(y, X(mul)(t, s));
+}
+
+// The angle of the point (xc 10^xq, yc 10^yq), or with -xc if left. Not both are 0. For asin
+// and acos, where one is at most 1, the other is the root of 1 - its square.
+static bool X(angle)(WideArc fn, bool neg, bool left, u128 yc, int yq, u128 xc, int xq, _IDEC_round rnd_mode,
+                     _IDEC_flags *pfpsf, BID_UINT128 *res) {
+    bf y = X(pow10)(X(of128)(yc), yq), x = X(pow10)(X(of128)(xc), xq), one = X(of)(1);
+    if (fn != WIDE_ATAN2) {
+        bf a = (fn == WIDE_ASIN) ? y : x;
+        u128 c = (fn == WIDE_ASIN) ? yc : xc;
+        int q = (fn == WIDE_ASIN) ? yq : xq;
+        bf less = X(sub)(one, a);
+        if ((q <= 0) && (q >= -34)) less = X(pow10)(X(of128)(bid_ten(-q) - c), q); // exact, for a near 1
+        bf root = X(sqrt)(X(mul)(less, X(add)(one, a)));
+        if (fn == WIDE_ASIN) x = root;
+        else y = root;
+    }
+    bf d = X(sub)(x, y), v;
+    if (d.neg) {
+        v = X(sub)(X(load)(WIDE_PI, 1), X(atan)(X(div)(x, y)));
+    } else {
+        v = X(atan)(X(div)(y, x));
+    }
+    if (left) v = X(sub)(X(load)(WIDE_PI, 2), v);
+    v.neg = neg;
     return X(round)(v, BSAFE, rnd_mode, pfpsf, res);
 }
 

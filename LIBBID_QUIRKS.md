@@ -101,11 +101,11 @@ each one is not known beyond these examples. readtest has no line for either.
 ## Math functions (decided 2026-12-02)
 
 - **D4.** `exp`, `exp2`, `exp10`, `expm1`, `log`, `log2`, `log10`, `log1p`, `pow`, `cbrt`,
-  `hypot`, `erf`, `erfc`, `lgamma`, `tgamma`, `sin`, `cos` and `tan` are computed by this library's own methods.
+  `hypot`, `erf`, `erfc`, `lgamma`, `tgamma` and the trig functions are computed by this library's own methods.
   They are meant to be correctly rounded. `exp10`, `expm1`, `log10`, `log1p` and
   `pow` use the engine, and some of their results near a rounding boundary, mostly for tiny
   inputs, can be off by one in the last digit. `cbrt` is always right. The others (2026-12-02) had no wrong result
-  in their tests; the error limits of `erf`, `erfc`, `lgamma`, `tgamma`, `sin`, `cos` and `tan` are estimates,
+  in their tests; the error limits of `erf`, `erfc`, `lgamma`, `tgamma` and the trig functions are estimates,
   not proofs. For inputs that are not
   a zero, infinity or NaN, these can differ from libbid:
   - **the value.** Often by a digit or two in the last place. Sometimes by a lot: libbid's
@@ -118,6 +118,9 @@ each one is not known beyond these examples. readtest has no line for either.
     arm64, but its readtest expects an exact 0. This library gives 0 and no flags.
   - **`cos(0)`.** libbid on macOS arm64 gives an inexact 1 with 34 digits, or the next number
     above it when rounding up, but its readtest expects an exact 1. This library gives an exact 1.
+  - **Multiples of pi/4 from `atan` and `atan2`,** as for infinities. libbid's `atan2` uses constants:
+    it ignores the rounding mode, sets no inexact flag, and has pi/4 with 33 digits. Its
+    `atan(Infinity)` can be off by one in the last digit. This library rounds these like any other result.
 
 ### `pow` with a whole-number power
 

@@ -19,8 +19,7 @@ A drop-in replacement for the decimal128 (`bid128_*`) part of Intel's libbid
 
 Using any of these gives a link error.
 
-- **Trig, not yet provided (10):** `asin acos atan atan2 sinh cosh tanh
-  asinh acosh atanh`
+- **Trig, not yet provided (6):** `sinh cosh tanh asinh acosh atanh`
 - **Binary float conversions, deferred (8):** `binary{32,64,80,128}_to_bid128` and
   `bid128_to_binary{32,64,80,128}`
 - The `bid32_*` and `bid64_*` operations, and libgcc's `__bid_*td*` functions.

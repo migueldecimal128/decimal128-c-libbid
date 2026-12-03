@@ -45,3 +45,11 @@ BID_UINT128 d128bid_wide_trig(WideTrig fn, bool xneg, u128 c, int q, _IDEC_round
     if (trig_12(fn, xneg, c, q, rnd_mode, pfpsf, &r)) return r;
     return undecided(pfpsf);
 }
+
+BID_UINT128 d128bid_wide_angle(WideArc fn, bool neg, bool left, u128 yc, int yq, u128 xc, int xq, _IDEC_round rnd_mode,
+                               _IDEC_flags *pfpsf) {
+    BID_UINT128 r;
+    if (angle_6(fn, neg, left, yc, yq, xc, xq, rnd_mode, pfpsf, &r)) return r;
+    if (angle_12(fn, neg, left, yc, yq, xc, xq, rnd_mode, pfpsf, &r)) return r;
+    return undecided(pfpsf);
+}

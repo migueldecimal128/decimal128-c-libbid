@@ -5,19 +5,20 @@ Made by `tests/coverage.py`, which also checks it.
 Intel's header declares 680 functions. The 410 not listed here work only on decimal32,
 decimal64 and binary floating point, and are out of scope.
 
-## Provided (226)
+## Provided (230)
 
-`bid128_abs` `bid128_add` `bid128_cbrt` `bid128_class` `bid128_copy` `bid128_copySign`
-`bid128_cos` `bid128_div` `bid128_erf` `bid128_erfc` `bid128_exp` `bid128_exp10`
-`bid128_exp2` `bid128_expm1` `bid128_fdim` `bid128_fma` `bid128_fmod` `bid128_frexp`
-`bid128_from_int32` `bid128_from_int64` `bid128_from_string` `bid128_from_uint32`
-`bid128_from_uint64` `bid128_hypot` `bid128_ilogb` `bid128_inf` `bid128_isCanonical`
-`bid128_isFinite` `bid128_isInf` `bid128_isNaN` `bid128_isNormal` `bid128_isSignaling`
-`bid128_isSigned` `bid128_isSubnormal` `bid128_isZero` `bid128_ldexp` `bid128_lgamma`
-`bid128_llquantexp` `bid128_llrint` `bid128_llround` `bid128_log` `bid128_log10`
-`bid128_log1p` `bid128_log2` `bid128_logb` `bid128_lrint` `bid128_lround` `bid128_maxnum`
-`bid128_maxnum_mag` `bid128_minnum` `bid128_minnum_mag` `bid128_modf` `bid128_mul`
-`bid128_nan` `bid128_nearbyint` `bid128_negate` `bid128_nextafter` `bid128_nextdown`
+`bid128_abs` `bid128_acos` `bid128_add` `bid128_asin` `bid128_atan` `bid128_atan2`
+`bid128_cbrt` `bid128_class` `bid128_copy` `bid128_copySign` `bid128_cos` `bid128_div`
+`bid128_erf` `bid128_erfc` `bid128_exp` `bid128_exp10` `bid128_exp2` `bid128_expm1`
+`bid128_fdim` `bid128_fma` `bid128_fmod` `bid128_frexp` `bid128_from_int32`
+`bid128_from_int64` `bid128_from_string` `bid128_from_uint32` `bid128_from_uint64`
+`bid128_hypot` `bid128_ilogb` `bid128_inf` `bid128_isCanonical` `bid128_isFinite`
+`bid128_isInf` `bid128_isNaN` `bid128_isNormal` `bid128_isSignaling` `bid128_isSigned`
+`bid128_isSubnormal` `bid128_isZero` `bid128_ldexp` `bid128_lgamma` `bid128_llquantexp`
+`bid128_llrint` `bid128_llround` `bid128_log` `bid128_log10` `bid128_log1p` `bid128_log2`
+`bid128_logb` `bid128_lrint` `bid128_lround` `bid128_maxnum` `bid128_maxnum_mag`
+`bid128_minnum` `bid128_minnum_mag` `bid128_modf` `bid128_mul` `bid128_nan`
+`bid128_nearbyint` `bid128_negate` `bid128_nextafter` `bid128_nextdown`
 `bid128_nexttoward` `bid128_nextup` `bid128_pow` `bid128_quantexp` `bid128_quantize`
 `bid128_quantum` `bid128_quiet_equal` `bid128_quiet_greater` `bid128_quiet_greater_equal`
 `bid128_quiet_greater_unordered` `bid128_quiet_less` `bid128_quiet_less_equal`
@@ -68,10 +69,9 @@ decimal64 and binary floating point, and are out of scope.
 `bid_restoreFlags` `bid_saveFlags` `bid_setDecimalRoundingDirection` `bid_signalException`
 `bid_strtod128` `bid_testFlags` `bid_testSavedFlags` `bid_to_dpd128` `bid_wcstod128`
 
-## Not yet provided: trig (10)
+## Not yet provided: trig (6)
 
-`bid128_acos` `bid128_acosh` `bid128_asin` `bid128_asinh` `bid128_atan` `bid128_atan2`
-`bid128_atanh` `bid128_cosh` `bid128_sinh` `bid128_tanh`
+`bid128_acosh` `bid128_asinh` `bid128_atanh` `bid128_cosh` `bid128_sinh` `bid128_tanh`
 
 ## Not yet provided: binary floating point (8)
 
