@@ -62,6 +62,26 @@ PRIM_ALWAYS_INLINE F3 f3_mul(F3 a, F3 b) {
     return (F3){{r3, (uint64_t)t, (uint64_t)(t >> 64)}};
 }
 
+// The high 192 bits of a * a.
+PRIM_ALWAYS_INLINE F3 f3_sqr(F3 a) {
+    // The products of two different words, doubled, and the squares of the words.
+    u128 t = (u128)a.w[0] * a.w[1];
+    uint64_t c1 = (uint64_t)t;
+    t = (u128)a.w[0] * a.w[2] + (uint64_t)(t >> 64);
+    uint64_t c2 = (uint64_t)t;
+    t = (u128)a.w[1] * a.w[2] + (uint64_t)(t >> 64);
+    uint64_t c3 = (uint64_t)t, c4 = (uint64_t)(t >> 64);
+    u128 s0 = (u128)a.w[0] * a.w[0], s1 = (u128)a.w[1] * a.w[1], s2 = (u128)a.w[2] * a.w[2];
+    uint64_t low;
+    F3 r;
+    uint64_t c = addCarry64(0, c1 << 1, (uint64_t)(s0 >> 64), &low);
+    c = addCarry64(c, (c2 << 1) | (c1 >> 63), (uint64_t)s1, &low);
+    c = addCarry64(c, (c3 << 1) | (c2 >> 63), (uint64_t)(s1 >> 64), &r.w[0]);
+    c = addCarry64(c, (c4 << 1) | (c3 >> 63), (uint64_t)s2, &r.w[1]);
+    r.w[2] = (uint64_t)(s2 >> 64) + (c4 >> 63) + c;
+    return r;
+}
+
 // The high 128 bits of a * b.
 PRIM_ALWAYS_INLINE u128 mulhi128(u128 a, u128 b) {
     uint64_t a0 = (uint64_t)a, a1 = (uint64_t)(a >> 64), b0 = (uint64_t)b, b1 = (uint64_t)(b >> 64);

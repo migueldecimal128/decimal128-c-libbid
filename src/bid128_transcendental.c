@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
-// pow: x^y = e^(y ln x), in fixed point. Correctly rounded, where libbid's is not always. For zeros, infinities and NaNs, as
-// libbid, but with the exponents of IEEE 754-2019 9.2.2.
+// pow: x^y = e^(y ln x), in fixed point, or by squaring for whole powers up to 1000. Correctly
+// rounded, where libbid's is not always. For zeros, infinities and NaNs, as libbid, but with
+// the exponents of IEEE 754-2019 9.2.2.
 #include "bid_explog.h"
 
 #include <math.h>
@@ -195,6 +196,50 @@ static BID_UINT128 exactResult(bool resultNeg, u128 coeff, int e, int q, bool yn
     return lowerTo(preferredExponent(q, yneg, yc, yq), resultNeg, coeff, e, rnd_mode, pfpsf);
 }
 
+// v * 10 if v is below a tenth, and then 1 less in *e
+PRIM_ALWAYS_INLINE F3 atLeastTenth(F3 v, int *e) {
+    if (v.w[2] >= UINT64_C(0x1999999999999999)) return v;
+    (*e)--;
+    u128 t = (u128)v.w[0] * 10;
+    v.w[0] = (uint64_t)t;
+    t = (u128)v.w[1] * 10 + (uint64_t)(t >> 64);
+    v.w[1] = (uint64_t)t;
+    v.w[2] = v.w[2] * 10 + (uint64_t)(t >> 64);
+    return v;
+}
+
+// (c 10^q)^n by squaring, for n from 1 to 1000. False when undecided, or near the ends of the range.
+static PRIM_NOINLINE bool powWhole(u128 c, int q, int digits, uint64_t n, bool resultNeg, _IDEC_round rnd_mode,
+                                   _IDEC_flags *pfpsf, BID_UINT128 *res) {
+    // x = v 10^(q + digits), with v from 0.1 to 1
+    c *= bid_ten(34 - digits);
+    uint64_t cw[2] = {(uint64_t)c, (uint64_t)(c >> 64)}, p[5], w[5];
+    words_mul(p, FIXED_TENTH34, 3, cw, 2);
+    F3 x, v;
+    for (int i = 0; i < 3; i++) x.w[i] = (p[i + 1] >> 48) | (p[i + 2] << 16);
+    v = x;
+    int e = 0; // the power so far, of v, is v 10^e
+    for (int i = bitLen_u64(n) - 2; i >= 0; i--) {
+        e *= 2;
+        v = atLeastTenth(f3_sqr(v), &e);
+        if (((n >> i) & 1) != 0) v = atLeastTenth(f3_mul(v, x), &e);
+    }
+    // The relative error, in 2^-192: that of x is below 12, as it is at least a tenth. A square or
+    // product drops less than 1 from a value that is at least a hundredth, so less than 101. Squaring
+    // also doubles the error so far, and multiplying by x adds that of x. For the nth power it is
+    // below 12 n + 2 101 n, which is 214 n. That is below 2^-174 for n up to 1000, and below 2^-61
+    // of a unit in the last place.
+    uint64_t ten[2] = {p10lo(34), p10hi(34)};
+    words_mul(w, v.w, 3, ten, 2);
+    u128 z = u128_of(w[4], w[3]), fr = u128_of(w[2], w[1]), gap = (u128)1 << (128 - 60), half = (u128)1 << 127;
+    if ((fr + gap < 2 * gap) || (fr - half + gap < 2 * gap)) return false;
+    int e10 = e + (int)n * (q + digits) - 34;
+    // The last exponent in range is left out, for rounding up to the next.
+    if ((z < ten33()) || (e10 < -6176) || (e10 > 6110)) return false;
+    *res = fixed_result(z, fr >= half, resultNeg, e10, rnd_mode, pfpsf);
+    return true;
+}
+
 BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
@@ -223,6 +268,10 @@ BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
     }
     if (maybe && powExact(c, q, yneg, yc, yq, &coeff, &e)) {
         return exactResult(resultNeg, coeff, e, q, yneg, yc, yq, rnd_mode, pfpsf);
+    }
+    if (small && !yneg && (n <= 1000)) {
+        BID_UINT128 res;
+        if (powWhole(c, q, digits, n, resultNeg, rnd_mode, pfpsf, &res)) return res;
     }
     // |u| = |y ln x|. ln x is from 10^-34 to 14300 in size.
     int ysci = yq + bid_digits(yc) - 1;

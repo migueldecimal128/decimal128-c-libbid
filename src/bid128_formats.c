@@ -294,59 +294,12 @@ BID_UINT32 d128bid_to_bid32(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pf
 BID_UINT128 d128bid_to_dpd(BID_UINT128 x);
 BID_UINT128 d128bid_from_dpd(BID_UINT128 x);
 
-// Encode 0..999 into a 10-bit IEEE-754 DPD declet.
-static int64_t dpdEncodeDeclet(int64_t n) {
-
-    if (n == 0) { return 0; }
-
-    int64_t q10 = (n * 205 >> 11);  // n / 10
-    int64_t q100 = (n * 41 >> 12);   // n / 100
-
-    int64_t d2 = q100;
-    int64_t d1 = q10 - (q100 * 10);
-    int64_t d0 = n - (q10 * 10);
-
-    int64_t a = (d2 >> 3) & 1;
-    int64_t b = (d2 >> 2) & 1;
-    int64_t c = (d2 >> 1) & 1;
-    int64_t d = d2 & 1;
-
-    int64_t e = (d1 >> 3) & 1;
-    int64_t f = (d1 >> 2) & 1;
-    int64_t g = (d1 >> 1) & 1;
-    int64_t h = d1 & 1;
-
-    int64_t i = (d0 >> 3) & 1;
-    int64_t j = (d0 >> 2) & 1;
-    int64_t k = (d0 >> 1) & 1;
-    int64_t m = d0 & 1;
-
-    int64_t na = a ^ 1;
-    int64_t ne = e ^ 1;
-    int64_t ni = i ^ 1;
-
-    int64_t p = b | ((a & j) | ((a & f) & i));
-    int64_t q = c | ((a & k) | ((a & g) & i));
-    int64_t r = d;
-    int64_t s = (f & (na | ni)) | ((na & (e & j)) | (e & i));
-    int64_t t = g | ((na & (e & k)) | (a & i));
-    int64_t u = h;
-    int64_t v = a | (e | i);
-    int64_t w = a | ((e & i) | (ne & j));
-    int64_t x = e | ((a & i) | (na & k));
-    int64_t y = m;
-
-    return (p << 9) | (q << 8) | (r << 7) | (s << 6)
-        | (t << 5) | (u << 4) | (v << 3) | (w << 2)
-        | (x << 1) | y;
-}
-
 // Below 10^18, as six groups of three digits.
 static uint64_t declets(uint64_t n) {
     uint64_t r = 0;
     for (int shift = 0; n != 0; shift += 10) {
         uint64_t q = n / 1000;
-        r |= (uint64_t)dpdEncodeDeclet((int64_t)(n - q * 1000)) << shift;
+        r |= (uint64_t)DPD_GROUP[n - q * 1000] << shift;
         n = q;
     }
     return r;
@@ -368,7 +321,13 @@ BID_UINT128 d128bid_to_dpd(BID_UINT128 x) {
     }
     bool isNaN = bid_isNaN(x);
     u128 coeff = isNaN ? ((u128)(x.w[1] & 0x00003fffffffffffu) << 64) | x.w[0] : bid_coeff(x);
-    uint64_t high = (uint64_t)(coeff / TEN18), low = (uint64_t)(coeff % TEN18);
+    // coeff / 10^18, where 10633823966279326983 is 2^123 / 10^18. It is at most one too small.
+    uint64_t high = (uint64_t)(((u128)(uint64_t)(coeff >> 50) * 10633823966279326983u) >> 73);
+    uint64_t low = (uint64_t)coeff - high * TEN18;
+    if (low >= TEN18) {
+        low -= TEN18;
+        high++;
+    }
     uint64_t lead = high / 1000000000000000u;
     uint64_t d = declets(high - lead * 1000000000000000u);
     BID_UINT128 res = {{(d << 60) | declets(low), sign | (d >> 4)}};

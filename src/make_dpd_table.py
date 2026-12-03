@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Writes bid_dpd_table.h, the value of each 10-bit DPD group: make_dpd_table.py > bid_dpd_table.h"""
+"""Writes bid_dpd_table.h, the value of each 10-bit DPD group and the group of each value: make_dpd_table.py > bid_dpd_table.h"""
 
 
 def value(n):
@@ -30,4 +30,12 @@ print("#ifndef BID_DPD_TABLE_H\n#define BID_DPD_TABLE_H\n#include <stdint.h>")
 print("static const uint16_t DPD_VALUE[1024] = {")
 for i in range(0, 1024, 16):
     print("    " + ", ".join(str(value(k)) for k in range(i, i + 16)) + ",")
+print("};")
+# Some values have more than one group. The smallest is the standard one.
+group = {}
+for k in range(1024):
+    group.setdefault(value(k), k)
+print("static const uint16_t DPD_GROUP[1000] = {")
+for i in range(0, 1000, 20):
+    print("    " + ", ".join(str(group[k]) for k in range(i, i + 20)) + ",")
 print("};\n#endif")
