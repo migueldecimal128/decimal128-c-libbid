@@ -10,6 +10,10 @@ All times are nanoseconds per call. Lower is better.
 
 ## Summary
 
+**Measured at 88fa515.** Since then these have become faster, and are not measured again here:
+`to_dpd128`, `pow` with whole powers from 3 to 1000, `bid64_to_bid128`, and the functions that
+take decimal64 inputs. The sizes are from just before those changes, which add about 2 KB of tables.
+
 There are 198 cases. We are faster in 148, slower in 31, and within 3% of Intel in 19.
 In the middle case we take 0.70 of Intel's time.
 
@@ -29,6 +33,66 @@ Where we are more than 10% slower:
 
 Both kinds of trig function are slow on purpose: they aim for the correctly rounded
 result (`LIBBID_QUIRKS.md`, D4).
+
+### Size
+
+This library supports decimal128 only. For other formats it generally only converts:
+
+| format | here |
+|---|---|
+| decimal32, binary32, binary64 | conversions to and from decimal128 |
+| decimal64 | conversions to and from decimal128, and libbid's `add`, `sub`, `mul`, `div`, `fma` and `sqrt` that take decimal64 inputs and give a decimal128 result |
+| binary80, binary128 | nothing, not even conversions |
+
+Intel's library also has full arithmetic and math for decimal32 and decimal64, and the
+binary80 and binary128 conversions, so the whole `libbid.a` files cannot be compared.
+The tables below count only the 240 functions that are in both. Intel's binary128
+tables are still counted, because its decimal128 math functions use them.
+
+How much each library adds to a program that uses these functions, with everything the
+program does not need left out by the linker. Both are the builds timed here (`-O3`, arm64).
+1 KB is 1,024 bytes. `size.py` makes these tables.
+
+Code and tables together:
+
+| functions | Intel | ours | ours / Intel |
+|---|--:|--:|--:|
+| all 240 functions in both | 2,127 KB | 336 KB | 0.16 |
+| all but trig and hyperbolic | 1,246 KB | 313 KB | 0.25 |
+| also without exp, log, pow, roots, erf and gamma | 360 KB | 119 KB | 0.33 |
+| `add` `sub` `mul` `div` `from_string` `to_string` `quiet_less` `quiet_equal` | 113 KB | 39 KB | 0.35 |
+
+Tables and other data only:
+
+| functions | Intel | ours | ours / Intel |
+|---|--:|--:|--:|
+| all 240 functions in both | 1,850 KB | 46 KB | 0.02 |
+| all but trig and hyperbolic | 984 KB | 43 KB | 0.04 |
+| also without exp, log, pow, roots, erf and gamma | 143 KB | 31 KB | 0.21 |
+| `add` `sub` `mul` `div` `from_string` `to_string` `quiet_less` `quiet_equal` | 52 KB | 12 KB | 0.22 |
+
+Code only:
+
+| functions | Intel | ours | ours / Intel |
+|---|--:|--:|--:|
+| all 240 functions in both | 278 KB | 290 KB | 1.05 |
+| all but trig and hyperbolic | 262 KB | 270 KB | 1.03 |
+| also without exp, log, pow, roots, erf and gamma | 217 KB | 89 KB | 0.41 |
+| `add` `sub` `mul` `div` `from_string` `to_string` `quiet_less` `quiet_equal` | 61 KB | 27 KB | 0.45 |
+
+The largest tables, with all 240 functions:
+
+| Intel | ours |
+|---|---|
+| `bid_decimal128_moduli` (3 copies) 864.4 KB | `BINARY_P10` 16.8 KB |
+| `bid_multipliers1_binary128` 310.4 KB | `WIDE_INV_PI` 2.6 KB |
+| `bid_multipliers2_binary128` 310.4 KB | `RMP10_256_M` 2.4 KB |
+| `bid_breakpoints_binary128` 155.2 KB | `DPD_VALUE` 2.0 KB |
+| `bid_exponents_binary128` 38.8 KB | `POW10` 2.0 KB |
+| `bid_multipliers1_binary64` 20.9 KB | `RECIP10_128_M` 2.0 KB |
+| `bid_multipliers2_binary64` 20.9 KB | `FIXED_INV` (3 copies) 1.8 KB |
+| `bid_breakpoints_binary64` 10.4 KB | `RMP10_192_M` 1.8 KB |
+
 
 ## How it was measured
 
@@ -53,7 +117,7 @@ same on every run. Math functions get 34-digit numbers unless the name says othe
 | NQ, MQ | exponents 1 to 4 apart; more than 4 apart. The result is exact |
 | OQ | the result has to be rounded |
 | FQ | one number is too small to change the other's digits, except by rounding |
-| ss, os | same signs, opposite signs |
+| _ss, _os | add and subtract: the two inputs have the **s**ame **s**ign, or **o**pposite **s**igns. So `add _ss` and `sub _os` add the digits, and `add _os` and `sub _ss` subtract them |
 | CP, WP, XP | multiply: a product of up to 34 digits, 35 to 38, or more |
 | CD, WD, XD | divide: by a number of 1 to 4 digits, 5 to 19, or 20 to 34 |
 | ET, PT | divide: exact result; by a power of ten |

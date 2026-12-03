@@ -30,6 +30,11 @@ sh(cc, *opt, "-w", "-DRAW", "-DVERIFY_ENABLED=0", "-I" + raw + "/core/include",
    "-I" + raw + "/primitive/include", bench, *glob.glob(raw + "/core/src/*.c"),
    *glob.glob(raw + "/primitive/src/*.c"), "-lm", "-o", work + "/raw")
 
+if sys.platform == "darwin":
+    table = subprocess.run([sys.executable, here + "/size.py", intel, work + "/lib/libbid.a"],
+                            check=True, capture_output=True, text=True).stdout
+    print("\n## Size\n\n" + table, end="")
+
 arms = ["intel", "ours", "raw"]
 times = {}  # (group, name) -> arm -> one list of times for each session
 for session in range(sessions):
