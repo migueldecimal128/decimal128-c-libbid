@@ -61,6 +61,9 @@ BID_UINT128 d128bid_from_bid64(BID_UINT64 x, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_from_bid32(BID_UINT32 x, _IDEC_flags *pfpsf);
 
 BID_UINT128 d128bid_from_bid64(BID_UINT64 x, _IDEC_flags *pfpsf) {
+    if ((x & 0x6000000000000000u) != 0x6000000000000000u) { // nearly always; the rest are large 16-digit numbers
+        return pack(x & SIGN_BIT, ((int)(x >> 53) & 0x3ff) - 398 + BIAS_128, x & 0x001fffffffffffffu);
+    }
     if ((x & 0x7800000000000000u) == 0x7800000000000000u) {
         bool isNaN = (x & 0x7c00000000000000u) == 0x7c00000000000000u;
         if ((x & 0x7e00000000000000u) == 0x7e00000000000000u) {
@@ -74,13 +77,9 @@ BID_UINT128 d128bid_from_bid64(BID_UINT64 x, _IDEC_flags *pfpsf) {
         res.w[1] |= x & ((isNaN) ? 0xfc00000000000000u : 0xf800000000000000u);
         return res;
     }
-    int expon = (int)(x >> 53) & 0x3ff;
-    uint64_t coeff = x & 0x001fffffffffffffu;
-    if ((x & 0x6000000000000000u) == 0x6000000000000000u) {
-        expon = (int)(x >> 51) & 0x3ff;
-        coeff = (x & 0x0007ffffffffffffu) | 0x0020000000000000u;
-        coeff = (coeff > 9999999999999999u) ? 0 : coeff;
-    }
+    int expon = (int)(x >> 51) & 0x3ff;
+    uint64_t coeff = (x & 0x0007ffffffffffffu) | 0x0020000000000000u;
+    coeff = (coeff > 9999999999999999u) ? 0 : coeff;
     return pack(x & SIGN_BIT, expon - 398 + BIAS_128, coeff);
 }
 
