@@ -71,7 +71,7 @@ decimal128-c at commit `e9803e71a208c4b26f2faf7807b39b6ac6a59147`. Fixes made in
 decimal128-c after that commit have to be copied here by hand.
 
 Every function works on BID values; none converts to another decimal128 format. `exp10`,
-`expm1`, `log10`, `log1p`, `pow`, `cbrt`, and the rare cases of `exp`, `exp2` and `log`
+`expm1`, `log10`, `log1p`, `pow`, and the rare cases of `exp`, `exp2` and `log`
 use the engine's math code, in which the decimal128 type (`D128.h`) has been changed to
 hold the BID bits. The rest of the engine's decimal128 code has been deleted. It keeps its
 integer code, and the 48-digit numbers that the math functions compute with.

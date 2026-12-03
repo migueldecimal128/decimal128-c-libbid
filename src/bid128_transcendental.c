@@ -9,7 +9,6 @@
 #include "D128LogP1ExpM1.h"
 #include "D128NonComputational.h"
 #include "D128Pow.h"
-#include "D128Rootn.h"
 #include "D128ToIntegral.h"
 
 #define UNARY(name, op)                                                                    \
@@ -27,13 +26,6 @@ static D128 exp10Special(D128 x, Context *ctx) {
         return d128_zero(false, -6176);
     }
     return d128_exp10_ctx(x, ctx);
-}
-
-static D128 cbrtSpecial(D128 x, Context *ctx) {
-    if (d128_isZER(x)) {
-        return d128_zero(d128_signFlag(x), -6176);
-    }
-    return d128_rootn_ctx(x, 3, ctx);
 }
 
 static D128 log1pSpecial(D128 x, Context *ctx) {
@@ -63,7 +55,6 @@ UNARY(d128bid_exp10, exp10Special)
 UNARY(d128bid_expm1, d128_expm1_ctx)
 UNARY(d128bid_log10, d128_log10_ctx)
 UNARY(d128bid_log1p, log1pSpecial)
-UNARY(d128bid_cbrt, cbrtSpecial)
 
 BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
