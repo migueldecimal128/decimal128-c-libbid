@@ -109,3 +109,24 @@ each one is not known beyond these examples. readtest has no line for either.
     as exact. It can raise divide-by-zero in `pow`, and does not raise it for `log1p(-1)`.
   - **the exponent, for the same value.** libbid's `exp(1E-35)` is 1E+0; this library's
     is 1 written with 34 digits.
+
+### `pow` with a whole-number power
+
+libbid multiplies 34-digit decimals by repeated squaring, and rounds after each
+multiply, so the error grows about as fast as the power. The error in the last digit, for
+200 random x from 1 to 1.1 with 34 digits, rounded to nearest, against a 120-digit
+reference (macOS arm64, 2026-12-02):
+
+| Power | libbid, median | libbid, worst | This library, worst |
+|---|---|---|---|
+| 3 | 0.33 | 1.0 | 0.50 |
+| 10 | 1.9 | 6.3 | 0.49 |
+| 100 | 33 | 215 | 0.50 |
+| 1,000 | 291 | 3,310 | 0.50 |
+| 10,000 | 2,960 | 22,100 | 0.50 |
+| 100,000 | 32,500 | 227,000 | 0.49 |
+| 1,000,000 | 349,000 | 2,610,000 | 0.50 |
+| 10,000,000 | 4,500,000 | 31,700,000 | 0.50 |
+
+From the power 10,000 up, x is closer to 1 (at most 1 + 100 / power), so that the result
+does not overflow.
