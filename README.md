@@ -12,8 +12,8 @@ A drop-in replacement for the decimal128 (`bid128_*`) part of Intel's libbid
 - The `bid128_*` functions, plus conversions between decimal128 and decimal32/64.
 - Results and status flags identical to libbid's, including libbid's bugs
   (`LIBBID_QUIRKS.md`).
-- One exception: transcendental functions (`exp`, `log`, `pow`, ...) are correctly
-  rounded, where libbid's sometimes are not.
+- One exception: transcendental functions (`exp`, `log`, `pow`, ...) use this library's
+  own methods, which are more accurate than libbid's (`LIBBID_QUIRKS.md`, D4).
 
 ## What is left out
 

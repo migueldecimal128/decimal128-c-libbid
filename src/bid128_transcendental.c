@@ -58,10 +58,8 @@ static D128 powSpecial(D128 x, D128 y, Context *ctx) {
     return d128_pow_ctx(x, y, ctx);
 }
 
-UNARY(d128bid_exp, d128_exp_ctx)
 UNARY(d128bid_exp10, exp10Special)
 UNARY(d128bid_expm1, d128_expm1_ctx)
-UNARY(d128bid_log, d128_ln_ctx)
 UNARY(d128bid_log10, d128_log10_ctx)
 UNARY(d128bid_log1p, log1pSpecial)
 UNARY(d128bid_cbrt, cbrtSpecial)

@@ -7,6 +7,18 @@ alone, each in its own program, on the numbers in decimal128-resources `swept`.
 ties-to-even they are slower than the kernels this library now uses, so "ours" can be
 faster than "raw".
 
+## `exp` and `log` in fixed point, Apple M3 Pro, 2026-12-02
+
+A separate timing, so not from `run.py`: nanoseconds per call, the same builds, and
+tables of 2.8 KB. It replaces the `exp` and `log` lines below.
+
+| | Intel | before | now |
+|---|---|---|---|
+| `exp`, short and 34-digit inputs | 206 to 211 | 1,772 to 1,784 | 92 |
+| `log`, short and 34-digit inputs | 193 to 200 | 1,929 to 1,974 | 99 to 102 |
+| `log`, 1 to 1.01 | 249 | 1,161 | 101 |
+| `log`, extremely close to 1 | 233 | 1,161 | 82 |
+
 ## Apple M3 Pro, macOS 26.6.2, Apple clang 21, 2026-12-02, without conversion
 
 Add, subtract, multiply, divide, FMA, square root, compares and integer conversions
