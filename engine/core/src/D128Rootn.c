@@ -4,10 +4,9 @@
 #include <stddef.h> // NULL
 #include <stdlib.h> // llabs
 
-#include "D128ArithDiv.h"       // d128_divide_rnd_ctxnull
+#include "D128Arith.h"
 #include "D128ExpD48.h"         // exp10Scaled_d48, ambiguousScaled, finalizeScaled, E_EXP_D48
 #include "D128NonComputational.h" // d128_negate
-#include "D128Sqrt.h"           // d128_sqrt_rnd_ctxnull, d128_sqrt_tte
 #include "D128LogD48.h"         // d48_fromD128, d48_logMagnitude
 #include "D48.h"
 #include "D48Decide.h"          // d48_ambiguous, finalizeD48_ctxnull, d48_exactWithPreferred, d48_forceInexact
@@ -24,7 +23,7 @@
 #include "Verify.h"
 #include "Round05Up.h"
 
-static const D128 D128_ROOTN_ONE = {.ubdLo64 = 1, .ubdHi64 = 0};
+static const D128 D128_ROOTN_ONE = {.bidLo64 = 1, .bidHi64 = INT64_C(0x3040000000000000)};
 
 // Swift's Int << wraps; a C left shift of a negative or overflowing int64_t is undefined.
 static int64_t shl(int64_t v, int n) { return (int64_t)((uint64_t)v << n); }

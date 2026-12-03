@@ -5,9 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "bid_kernel.h"
+#include "bid_arith.h"
 
-#include "D128ArithDiv.h"
 #include "FinalizeTte.h"
 #include "Native128.h"
 #include "PrimitiveTables.h"
@@ -15,8 +14,6 @@
 #include "Tier0.h"
 #include "U128Strip.h"
 #include "Verify.h"
-
-BID_GENERAL2(divGeneral, d128_divide_ctx)
 
 static int imax3(int a, int b, int c) {
     int m = (a > b) ? a : b;
@@ -90,7 +87,7 @@ static PRIM_NOINLINE BID_UINT128 divRest(BID_UINT128 x, BID_UINT128 y, _IDEC_fla
     uint64_t a = x.w[0], xhi = (x.w[1] & BID_HI49);
     uint64_t b = y.w[0], yhi = (y.w[1] & BID_HI49);
     if ((!bid_admit(x) || !bid_admit(y)) || (yhi == 0) || ((a | xhi) == 0)) {
-        return divGeneral(x, y, 0, pfpsf);
+        return d128bid_divGeneral(x, y, 0, pfpsf);
     }
     int64_t signBit = ((int64_t)x.w[1] ^ (int64_t)y.w[1]) & BID_SIGN;
     int exp = bid_qExp(x) - bid_qExp(y);
@@ -187,7 +184,7 @@ static PRIM_NOINLINE BID_UINT128 divRest(BID_UINT128 x, BID_UINT128 y, _IDEC_fla
         q0 &= ~(uint64_t)1; // a tie: the even neighbour
     }
     if (((q1 == (uint64_t)pow10_128_dw1(34)) && (q0 == (uint64_t)pow10_128_dw0(34))) || (e2 < -6176) || (e2 > 6111)) {
-        return divGeneral(x, y, 0, pfpsf);
+        return d128bid_divGeneral(x, y, 0, pfpsf);
     }
     if (!((remLo == hl) && (remHi == hh))) { *pfpsf |= BID_INEXACT; }
     return bid_make((int64_t)q0, (int64_t)((uint64_t)(e2 + 6176) << 49) | signBit | (int64_t)q1);
@@ -233,7 +230,7 @@ static PRIM_NOINLINE BID_UINT128 divWords(BID_UINT128 x, BID_UINT128 y, _IDEC_fl
             e = e + ss.stripCount;
         }
         if ((e < -6176) || (e > 6111)) {
-            return divGeneral(x, y, 0, pfpsf);
+            return d128bid_divGeneral(x, y, 0, pfpsf);
         }
         return bid_make((int64_t)q0, (int64_t)((uint64_t)(e + 6176) << 49) | signBit | (int64_t)q1);
     }
@@ -370,7 +367,7 @@ static PRIM_NOINLINE BID_UINT128 divWords(BID_UINT128 x, BID_UINT128 y, _IDEC_fl
         q0 &= ~(uint64_t)1; // a tie: the even neighbour
     }
     if (((q1 == (uint64_t)pow10_128_dw1(34)) && (q0 == (uint64_t)pow10_128_dw0(34))) || (e < -6176) || (e > 6111)) {
-        return divGeneral(x, y, 0, pfpsf);
+        return d128bid_divGeneral(x, y, 0, pfpsf);
     }
     if (rem != half) { *pfpsf |= BID_INEXACT; }
     return bid_make((int64_t)q0, (int64_t)((uint64_t)(e + 6176) << 49) | signBit | (int64_t)q1);
@@ -379,5 +376,5 @@ static PRIM_NOINLINE BID_UINT128 divWords(BID_UINT128 x, BID_UINT128 y, _IDEC_fl
 BID_UINT128 d128bid_div(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 BID_UINT128 d128bid_div(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    return (rnd_mode == 0) ? divWords(x, y, pfpsf) : divGeneral(x, y, rnd_mode, pfpsf);
+    return (rnd_mode == 0) ? divWords(x, y, pfpsf) : d128bid_divGeneral(x, y, rnd_mode, pfpsf);
 }

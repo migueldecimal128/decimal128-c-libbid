@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "D128.h"
 
-// Non-finite encoding constants (D128.swift). The bias forces non-finite
-// coefficients into the bits 44..48 band so they read as >= 10^34; it lives
-// wholly within the 49-bit coefficient field.
-static const int64_t D128_NON_FINITE_BIAS = INT64_C(0x1F00000000000);
-static const int64_t D128_INF_HI64 = INT64_C(14) << 59;
-static const int64_t D128_NAN_HI64 = INT64_C(15) << 59;
-
 // MARK: - Scientific exponent
 
 int d128_sciExp(D128 x) {
@@ -47,32 +40,15 @@ int d128_ieeeClass(D128 x) {
 
 // MARK: - Non-finite factories
 
-D128 d128_infinity(bool sign) {
-    int64_t signBit = (int64_t)((sign) ? 1 : 0) << 49;
-    return d128_make(0, D128_INF_HI64 | signBit | D128_NON_FINITE_BIAS);
-}
+D128 d128_infinity(bool sign) { return (sign) ? D128_NEG_INFINITY : D128_POS_INFINITY; }
 
 D128 d128_nan_64x64(bool sign, bool signaling, int64_t payloadDw0, int64_t payloadDw1) {
-    int64_t payload110Lo;
-    int64_t payload110Hi;
     if (cmp_int_128x128_pow10(payloadDw0, payloadDw1, 33) >= 0) {
-        payload110Lo = 0;
-        payload110Hi = 0;
-    } else {
-        payload110Lo = payloadDw0;
-        payload110Hi = payloadDw1;
+        payloadDw0 = 0;
+        payloadDw1 = 0;
     }
-    int64_t payloadLo64 = payload110Lo;
-    int64_t payloadHi46 = payload110Hi;
-    int64_t payloadHi2 = ushr_64_64(payloadHi46, 44);
-    int64_t payloadMid44 = payloadHi46 & ((INT64_C(1) << 44) - 1);
-    int64_t payloadMid44Biased = D128_NON_FINITE_BIAS + payloadMid44;
-    verify("", payloadMid44Biased < (INT64_C(1) << 49));
-    int64_t signBit = (int64_t)((sign) ? 1 : 0) << 49;
-    int64_t payloadQBits = payloadHi2 << 50;
-    int64_t snanBit = (int64_t)((signaling) ? 1 : 0) << 58;
-    int64_t ubdHi = D128_NAN_HI64 | snanBit | payloadQBits | signBit | payloadMid44Biased;
-    return d128_make(payloadLo64, ubdHi);
+    uint64_t hi = ((uint64_t)((sign) ? 1 : 0) << 63) | (uint64_t)((signaling) ? D128_SNAN0 : D128_QNAN0).bidHi64;
+    return d128_make(payloadDw0, (int64_t)hi | payloadDw1);
 }
 
 U128 d128_nanPayload(D128 x) {
@@ -80,22 +56,13 @@ U128 d128_nanPayload(D128 x) {
         U128 z = {.dw0 = 0, .dw1 = 0};
         return z;
     }
-    int64_t ubdHi = x.ubdHi64;
-    int64_t payloadMid44Biased = ubdHi & ((INT64_C(1) << 49) - 1);
-    verify("", payloadMid44Biased >= D128_NON_FINITE_BIAS);
-    int64_t payloadMid44 = payloadMid44Biased - D128_NON_FINITE_BIAS;
-    int64_t payloadHi2 = ushr_64_64(ubdHi, 50) & 0x03;
-    int64_t payloadHi46 = (payloadHi2 << 44) | payloadMid44;
-    return fromLoHi_128_64x64(x.ubdLo64, payloadHi46);
+    return fromLoHi_128_64x64(x.bidLo64, x.bidHi64 & ((INT64_C(1) << 46) - 1));
 }
 
-// Canonical non-finite constants (machine-checked against the factories above
-// in test_d128). Bit patterns: NAN_HI64 / INF_HI64 OR the bias, OR the sNaN /
-// sign bits.
-const D128 D128_QNAN0 = {.ubdLo64 = 0, .ubdHi64 = INT64_C(0x7801F00000000000)};
-const D128 D128_SNAN0 = {.ubdLo64 = 0, .ubdHi64 = INT64_C(0x7C01F00000000000)};
-const D128 D128_POS_INFINITY = {.ubdLo64 = 0, .ubdHi64 = INT64_C(0x7001F00000000000)};
-const D128 D128_NEG_INFINITY = {.ubdLo64 = 0, .ubdHi64 = INT64_C(0x7003F00000000000)};
+const D128 D128_QNAN0 = {.bidLo64 = 0, .bidHi64 = INT64_C(0x7C00000000000000)};
+const D128 D128_SNAN0 = {.bidLo64 = 0, .bidHi64 = INT64_C(0x7E00000000000000)};
+const D128 D128_POS_INFINITY = {.bidLo64 = 0, .bidHi64 = INT64_C(0x7800000000000000)};
+const D128 D128_NEG_INFINITY = {.bidLo64 = 0, .bidHi64 = (int64_t)UINT64_C(0xF800000000000000)};
 
 // MARK: - Finite factories
 
@@ -120,10 +87,5 @@ D128 decimalFNZ_64x64(bool sign, int32_t qExp, int64_t dw0, int64_t dw1) {
     verify("", qExp >= -6176 && qExp <= 6111);
     verify("", dw0 != 0 || dw1 != 0);
     verify("", isLt_pow10_34_bool_128(dw0, dw1));
-    int64_t qExpAndSignBit = (int64_t)((uint64_t)(int64_t)qExp << 50)
-                           | (int64_t)((uint64_t)((sign) ? 1 : 0) << 49);
-    D128 d;
-    d.ubdLo64 = dw0;
-    d.ubdHi64 = qExpAndSignBit | dw1;
-    return d;
+    return d128_fromSignQExpCoeff(sign, qExp, fromLoHi_128_64x64(dw0, dw1));
 }

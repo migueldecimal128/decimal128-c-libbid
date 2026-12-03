@@ -1,18 +1,12 @@
 // SPDX-License-Identifier: MIT
-// Add and subtract, on the stored BID words for ties-to-even. The other rounding modes,
-// and what the kernels do not take, go through the engine. The kernels are the engine's
-// (AddSubTte.h), with the fields where BID has them.
+// Add and subtract: fast kernels for ties-to-even. The other rounding modes, and what the
+// kernels do not take, are in bid_arith.c. The kernels are decimal128-c's (AddSubTte.h),
+// with the fields where BID has them.
 
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "bid_kernel.h"
-
-#include "D128ArithAdd.h"
-#include "D128ArithSub.h"
-
-BID_GENERAL2(addGeneral, d128_add_ctx)
-BID_GENERAL2(subGeneral, d128_subtract_ctx)
+#include "bid_arith.h"
 
 static BID_UINT128 addRest(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
 static BID_UINT128 subRest(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
@@ -277,7 +271,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 addSubRest(BID_UINT128 x, BID_UINT128 y, bool isS
         }
     }
 slow:
-    return (isSub) ? subGeneral(x, y, 0, pfpsf) : addGeneral(x, y, 0, pfpsf);
+    return d128bid_addGeneral(x, y, isSub, 0, pfpsf);
 }
 
 // The word paths need no saved registers; the rest is out of line so that they pay
@@ -313,7 +307,7 @@ BID_UINT128 d128bid_add(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
     if (rnd_mode == 0) {
         return addWords(x, y, pfpsf);
     }
-    return addGeneral(x, y, rnd_mode, pfpsf);
+    return d128bid_addGeneral(x, y, false, rnd_mode, pfpsf);
 }
 
 BID_UINT128 d128bid_sub(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
@@ -325,5 +319,5 @@ BID_UINT128 d128bid_sub(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
     if (rnd_mode == 0) {
         return subWords(x, y, pfpsf);
     }
-    return subGeneral(x, y, rnd_mode, pfpsf);
+    return d128bid_addGeneral(x, y, true, rnd_mode, pfpsf);
 }

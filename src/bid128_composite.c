@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Minimum and maximum, remainders, fdim and modf.
-#include "bid128_internal.h"
+#include "bid_kernel.h"
 
-#include "D128ArithCompare.h"
-#include "D128ArithDiv.h"
-#include "D128NonComputational.h"
+#include "U256Div.h"
+#include "U256.h"
+#include "U256Mul.h"
 
 #define SIGN_BIT 0x8000000000000000u
 
+int d128bid_quiet_equal(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
+int d128bid_quiet_less(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
+int d128bid_quiet_greater(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_sub(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_round_integral_zero(BID_UINT128 x, _IDEC_flags *pfpsf);
 
@@ -20,57 +23,55 @@ BID_UINT128 d128bid_fmod(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_fdim(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_modf(BID_UINT128 x, BID_UINT128 *pint, _IDEC_flags *pfpsf);
 
+#define ABS(x) bid_make((int64_t)(x).w[0], (int64_t)((x).w[1] & ~SIGN_BIT))
+
 // Whether the minimum of two numbers is x.
-static bool minIsX(D128 x, D128 y) {
-    if (!d128_isEqual(x, y)) {
-        return d128_isLess(x, y);
+static bool minIsX(BID_UINT128 x, BID_UINT128 y) {
+    _IDEC_flags none = 0;
+    if (!d128bid_quiet_equal(x, y, &none)) {
+        return d128bid_quiet_less(x, y, &none);
     }
-    if (!d128_isFNZ(x) || d128_qExp(x) == d128_qExp(y)) {
+    int xe = (int)((x.w[1] >> 49) & 0x3fff), ye = (int)((y.w[1] >> 49) & 0x3fff);
+    if (bid_isInf(x) || bid_isZero(x) || (xe == ye)) {
         return true;
     }
     // Equal values: the larger exponent if positive, the smaller if negative.
-    return (d128_qExp(x) > d128_qExp(y)) != d128_signFlag(x);
+    return (xe > ye) != ((x.w[1] >> 63) != 0);
 }
 
 // Whether the number of smaller magnitude is x.
-static bool minMagIsX(D128 x, D128 y) {
-    D128 xMag = d128_abs(x);
-    D128 yMag = d128_abs(y);
-    if (!d128_isEqual(xMag, yMag)) {
-        return d128_isLess(xMag, yMag);
+static bool minMagIsX(BID_UINT128 x, BID_UINT128 y) {
+    _IDEC_flags none = 0;
+    if (!d128bid_quiet_equal(ABS(x), ABS(y), &none)) {
+        return d128bid_quiet_less(ABS(x), ABS(y), &none);
     }
-    if (d128_isZER(x)) {
+    if (bid_isZero(x)) {
         return true;
     }
-    if (d128_isINF(x) || d128_qExp(x) == d128_qExp(y)) {
-        return d128_signFlag(x);
+    if (bid_isInf(x) || ((((x.w[1] ^ y.w[1]) >> 49) & 0x3fff) == 0)) {
+        return (x.w[1] >> 63) != 0;
     }
-    return !d128_signFlag(y);
+    return (y.w[1] >> 63) == 0;
 }
 
-static BID_UINT128 minMax(BID_UINT128 x, BID_UINT128 y, bool max, bool mag, _IDEC_flags *pfpsf) {
-    D128 dx = shim_decode(x);
-    D128 dy = shim_decode(y);
-    if (d128_isNAN(dx) || d128_isNAN(dy)) {
+PRIM_ALWAYS_INLINE BID_UINT128 minMax(BID_UINT128 x, BID_UINT128 y, bool max, bool mag, _IDEC_flags *pfpsf) {
+    x = bid_canonical(x);
+    y = bid_canonical(y);
+    if (bid_isNaN(x) || bid_isNaN(y)) {
         // A quiet NaN gives way to a number; a signaling one does not.
-        if (d128_isQNAN(dx) && !d128_isNAN(dy)) {
-            return shim_encode(dy);
+        if (bid_isNaN(x) && !bid_isSNaN(x) && !bid_isNaN(y)) {
+            return y;
         }
-        if (d128_isQNAN(dy) && !d128_isNAN(dx)) {
-            return shim_encode(dx);
+        if (bid_isNaN(y) && !bid_isSNaN(y) && !bid_isNaN(x)) {
+            return x;
         }
-        Flags flags = flags_make();
-        Context ctx = context_make(ROUND_TIES_TO_EVEN, &flags);
-        D128 r = ctxNanOperand2_ctxnull(&ctx, dx, dy);
-        *pfpsf |= shim_flags(flags);
-        return shim_encode(r);
+        return bid_quiet2(x, y, pfpsf);
     }
-    bool takeX = (mag) ? minMagIsX(dx, dy) : minIsX(dx, dy);
-    bool bothZero = d128_isZER(dx) && d128_isZER(dy);
-    if (max && (mag || !bothZero)) {
+    bool takeX = (mag) ? minMagIsX(x, y) : minIsX(x, y);
+    if (max && (mag || !bid_isZero(x) || !bid_isZero(y))) {
         takeX = !takeX;
     }
-    return shim_encode((takeX) ? dx : dy);
+    return (takeX) ? x : y;
 }
 
 BID_UINT128 d128bid_minnum(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
@@ -89,23 +90,96 @@ BID_UINT128 d128bid_maxnum_mag(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf)
     return minMax(x, y, true, true, pfpsf);
 }
 
-#define REMAINDER(name, op)                                                    \
-    BID_UINT128 name(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {       \
-        Flags flags = flags_make();                                            \
-        Context ctx = context_make(ROUND_TIES_TO_EVEN, &flags);                \
-        D128 r = op(shim_decode(x), shim_decode(y), &ctx);                     \
-        *pfpsf |= shim_flags(flags);                                           \
-        return shim_encode(r);                                                 \
-    }
+// a * b modulo m, for a, b < 2^128, one of them below m.
+static bid_u128 mulModulo(bid_u128 a, bid_u128 b, bid_u128 m) {
+    U256 p = mul_256_128x128((int64_t)a, (int64_t)(a >> 64), (int64_t)b, (int64_t)(b >> 64));
+    U128 d = {.dw0 = (int64_t)m, .dw1 = (int64_t)(m >> 64)};
+    Quot128Rem128 qr = u256DivRem_128(p, d);
+    return ((bid_u128)(uint64_t)qr.remDw1 << 64) | (uint64_t)qr.remDw0;
+}
 
-REMAINDER(d128bid_rem, d128_remainderNear_ctx)
-REMAINDER(d128bid_fmod, d128_remainderTrunc_ctx)
+// c * 10^gap modulo m; c is below 2^113, and m from 2 to below 2^118.
+static bid_u128 scaledModulo(bid_u128 c, int gap, bid_u128 m) {
+    c %= m;
+    if (((m >> 64) == 0) && (gap <= 57)) {
+        for (; gap > 0; gap -= 19) { // 19 digits at a time
+            c = (c * p10lo((gap < 19) ? gap : 19)) % m;
+        }
+        return c;
+    }
+    if (gap == 0) {
+        return c;
+    }
+    if (gap <= 38) {
+        return mulModulo(bid_ten(gap), c, m);
+    }
+    // 10^gap: five bits of gap at a time.
+    int shift = 0;
+    while ((gap >> shift) > 31) {
+        shift += 5;
+    }
+    bid_u128 t = bid_ten(gap >> shift) % m;
+    while (shift > 0) {
+        shift -= 5;
+        for (int i = 0; i < 5; i++) {
+            t = mulModulo(t, t, m);
+        }
+        t = mulModulo(bid_ten((gap >> shift) & 31), t, m);
+    }
+    return mulModulo(c, t, m);
+}
+
+// x - n * y, always exact: n is x / y toward zero or, if near, to the nearest integer,
+// ties to even.
+PRIM_ALWAYS_INLINE BID_UINT128 remainder(BID_UINT128 x, BID_UINT128 y, bool near, _IDEC_flags *pfpsf) {
+    if (!bid_admit(x) || !bid_admit(y)) {
+        if (bid_isNaN(x) || bid_isNaN(y)) {
+            return bid_quiet2(x, y, pfpsf);
+        }
+        x = bid_canonical(x);
+        y = bid_canonical(y);
+        if (bid_isInf(x)) {
+            return bid_invalid(pfpsf);
+        }
+        if (bid_isInf(y)) {
+            return x;
+        }
+    }
+    uint64_t sign = x.w[1] & SIGN_BIT;
+    bid_u128 a = bid_coeff(x), b = bid_coeff(y);
+    int xe = (int)((x.w[1] >> 49) & 0x3fff), ye = (int)((y.w[1] >> 49) & 0x3fff);
+    int e = (xe < ye) ? xe : ye;
+    if (b == 0) {
+        return bid_invalid(pfpsf);
+    }
+    if (a == 0) {
+        return bid_pack(sign, e, 0);
+    }
+    // x below a tenth of y, so also below half.
+    if ((ye > xe) && (xe + bid_digits(a) + 1 < ye + bid_digits(b))) {
+        return x;
+    }
+    if (ye > e) {
+        b *= bid_ten(ye - e); // below 10^35
+    }
+    // Modulo 2 b, which also tells whether the quotient is odd.
+    bid_u128 r = scaledModulo(a, xe - e, 2 * b);
+    bool odd = r >= b;
+    r -= odd ? b : 0;
+    if (near && ((2 * r > b) || ((2 * r == b) && odd))) {
+        r = b - r;
+        sign ^= SIGN_BIT;
+    }
+    return bid_pack(sign, e, r);
+}
+
+BID_UINT128 d128bid_rem(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) { return remainder(x, y, true, pfpsf); }
+BID_UINT128 d128bid_fmod(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) { return remainder(x, y, false, pfpsf); }
 
 // x - y if x > y or either is a NaN, and +0 otherwise.
 BID_UINT128 d128bid_fdim(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    D128 dx = shim_decode(x);
-    D128 dy = shim_decode(y);
-    if (!d128_isNAN(dx) && !d128_isNAN(dy) && !d128_isGreater(dx, dy)) {
+    _IDEC_flags none = 0;
+    if (!bid_isNaN(x) && !bid_isNaN(y) && !d128bid_quiet_greater(x, y, &none)) {
         BID_UINT128 zero = {{0, 0x3040000000000000u}};
         return zero;
     }

@@ -66,26 +66,18 @@ Needs Python 3, and gcc or clang, on a little-endian 64-bit machine. No Windows 
 
 ## Engine
 
-`engine/` is a copy of the `core` and `primitive` sources and headers of
+`engine/` began as a copy of the `core` and `primitive` sources and headers of
 decimal128-c at commit `e9803e71a208c4b26f2faf7807b39b6ac6a59147`. Fixes made in
 decimal128-c after that commit have to be copied here by hand.
 
-Add, subtract, multiply, divide and fused multiply-add do not need it when rounding
-ties to even. Comparing and square root do not need it either, and converting to
-integers never does.
-They work on the stored words directly (`src/bid128_addsub.c` and others).
-Everything else converts to the engine's form and back, and so do the arithmetic,
-the compares and square root when an operand is an infinity, a NaN or not canonical, and
-square root when it is zero or negative.
+Every function works on BID values; none converts to another decimal128 format. `exp10`,
+`expm1`, `log10`, `log1p`, `pow`, `cbrt`, and the rare cases of `exp`, `exp2` and `log`
+use the engine's math code, in which the decimal128 type (`D128.h`) has been changed to
+hold the BID bits. The rest of the engine's decimal128 code has been deleted. It keeps its
+integer code, and the 48-digit numbers that the math functions compute with.
 
 The build gives its global names a prefix (`src/engine_names.h`), so they cannot
 clash with a program's own.
-
-Two changes have been made to the copy. The fast ties-to-even add, subtract,
-multiply, divide and fused multiply-add can report flags, and are used whenever the
-rounding is ties-to-even. And which NaN an operation returns, and the flags
-of a fused multiply-add with a NaN, follow libbid (`ctxNanOperand2_ctxnull` and
-`fmaNanOperand_ctxnull`).
 
 ## Intel's tests
 

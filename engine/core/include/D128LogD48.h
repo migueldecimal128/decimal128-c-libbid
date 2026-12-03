@@ -13,7 +13,7 @@
 
 // D128 -> D48, exact: a 34-digit coefficient fits the low two limbs.
 static inline D48 d48_fromD128(D128 x, bool sign) {
-    return d48_fromSignQExp_64x64x64(sign, d128_qExp(x), x.ubdLo64, d128_hi49(x), 0);
+    return d48_fromSignQExp_64x64x64(sign, d128_qExp(x), x.bidLo64, d128_hi49(x), 0);
 }
 
 // P(z)/Q(z) by Horner's method with fused multiply-adds. Shared by the

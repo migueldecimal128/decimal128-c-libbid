@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: MIT
-// Square root, on the stored BID words, in every rounding mode. Zeros, negative values,
-// infinities, NaNs and non-canonical values go through the engine.
+// Square root, in every rounding mode.
 
 #include <math.h>
 #include <stdint.h>
 
 #include "bid_kernel.h"
 
-#include "D128Sqrt.h"
 #include "MulPow10.h"
 #include "ReciprocalDivMG.h"
 #include "U128Strip.h"
@@ -16,12 +14,17 @@
 typedef unsigned __int128 u128;
 typedef __int128 s128;
 
-static PRIM_NOINLINE BID_UINT128 sqrtGeneral(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    Flags flags = flags_make();
-    Context ctx = context_make(shim_round(rnd_mode), &flags);
-    D128 r = d128_sqrt_ctx(shim_decode(x), &ctx);
-    *pfpsf |= shim_flags(flags);
-    return shim_encode(r);
+// A zero, a negative value, an infinity, a NaN or a value that is not canonical.
+static PRIM_NOINLINE BID_UINT128 sqrtSpecial(BID_UINT128 x, _IDEC_flags *pfpsf) {
+    if (bid_isNaN(x)) {
+        return bid_quiet(x, pfpsf);
+    }
+    x = bid_canonical(x);
+    uint64_t sign = x.w[1] & (uint64_t)BID_SIGN;
+    if (bid_isFinite(x) && (bid_coeff(x) == 0)) {
+        return bid_pack(sign, (bid_qExp(x) >> 1) + 6176, 0);
+    }
+    return (sign != 0) ? bid_invalid(pfpsf) : x;
 }
 
 // floor(sqrt(a)) for a >= 2^126, and the remainder.
@@ -51,7 +54,7 @@ BID_UINT128 d128bid_sqrt(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
 BID_UINT128 d128bid_sqrt(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
     if (!bid_admit(x) || ((x.w[1] >> 63) != 0) || ((c0 | c1) == 0)) {
-        return sqrtGeneral(x, rnd_mode, pfpsf);
+        return sqrtSpecial(x, pfpsf);
     }
     // R = c * 10^k, of 67 or 68 digits, with an even exponent left over. Its root has 34
     // digits.

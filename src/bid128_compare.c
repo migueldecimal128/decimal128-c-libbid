@@ -1,19 +1,16 @@
 // SPDX-License-Identifier: MIT
-// Comparisons, on the stored BID words. Infinities, NaNs and non-canonical values go
-// through the engine.
+// Comparisons.
 
 #include <stdbool.h>
 #include <stdint.h>
 
 #include "bid_kernel.h"
 
-#include "D128ArithCompare.h"
-
 // A set of the four outcomes: bit CMP754_LT, CMP754_EQ, CMP754_GT or CMP754_UNORDERED.
 enum { LT = 1, EQ = 2, GT = 4, UN = 8 };
 
 // The outcome for magnitudes, of nonzero values with exponents that differ.
-static PRIM_NOINLINE int compareScaled(uint64_t x0, uint64_t x1, int xe, uint64_t y0, uint64_t y1, int ye) {
+PRIM_NOINLINE int d128bid_compareScaled(uint64_t x0, uint64_t x1, int xe, uint64_t y0, uint64_t y1, int ye) {
     bool swap = xe < ye;
     int gap = (swap) ? ye - xe : xe - ye;
     uint64_t a0 = (swap) ? y0 : x0, a1 = (swap) ? y1 : x1;
@@ -37,20 +34,8 @@ static PRIM_NOINLINE int compareScaled(uint64_t x0, uint64_t x1, int xe, uint64_
     return ((hi > b1) || ((hi == b1) && (lo > b0))) ? above : CMP754_LT + CMP754_GT - above;
 }
 
-static PRIM_NOINLINE int compareGeneral(BID_UINT128 x, BID_UINT128 y, bool signaling, _IDEC_flags *pfpsf) {
-    Flags flags = flags_make();
-    Context ctx = context_make(ROUND_TIES_TO_EVEN, &flags);
-    D128 dx = shim_decode(x);
-    D128 dy = shim_decode(y);
-    int r = (signaling) ? comparePartialSignaling754_ctx(dx, dy, &ctx) : comparePartialQuiet754_ctx(dx, dy, &ctx);
-    *pfpsf |= shim_flags(flags);
-    return r;
-}
-
-PRIM_ALWAYS_INLINE int compare(BID_UINT128 x, BID_UINT128 y, bool signaling, _IDEC_flags *pfpsf) {
-    if (!bid_admit(x) || !bid_admit(y)) {
-        return compareGeneral(x, y, signaling, pfpsf);
-    }
+// Of two finite, canonical values.
+PRIM_ALWAYS_INLINE int compareFinite(BID_UINT128 x, BID_UINT128 y) {
     uint64_t x0 = x.w[0], x1 = x.w[1] & BID_HI49;
     uint64_t y0 = y.w[0], y1 = y.w[1] & BID_HI49;
     bool xNeg = (x.w[1] >> 63) != 0, yNeg = (y.w[1] >> 63) != 0;
@@ -60,14 +45,36 @@ PRIM_ALWAYS_INLINE int compare(BID_UINT128 x, BID_UINT128 y, bool signaling, _ID
     if (((y0 | y1) == 0) || (xNeg != yNeg)) {
         return (xNeg) ? CMP754_LT : CMP754_GT;
     }
-    int mag;
-    if (((x.w[1] ^ y.w[1]) & (uint64_t)BID_EXP_MASK) == 0) {
-        mag = ((x0 == y0) && (x1 == y1)) ? CMP754_EQ
-            : ((x1 > y1) || ((x1 == y1) && (x0 > y0))) ? CMP754_GT : CMP754_LT;
-    } else {
-        mag = compareScaled(x0, x1, bid_qExp(x), y0, y1, bid_qExp(y));
-    }
+    int mag = bid_compareMag(x, y);
     return (xNeg) ? CMP754_LT + CMP754_GT - mag : mag;
+}
+
+// At least one operand is an infinity, a NaN or not canonical.
+static PRIM_NOINLINE int compareSpecial(BID_UINT128 x, BID_UINT128 y, bool signaling, _IDEC_flags *pfpsf) {
+    if (bid_isNaN(x) || bid_isNaN(y)) {
+        if (signaling || bid_isSNaN(x) || bid_isSNaN(y)) {
+            *pfpsf |= BID_INVALID;
+        }
+        return CMP754_UNORDERED;
+    }
+    bool xNeg = (x.w[1] >> 63) != 0, yNeg = (y.w[1] >> 63) != 0;
+    if (bid_isInf(x)) {
+        if (bid_isInf(y) && (xNeg == yNeg)) {
+            return CMP754_EQ;
+        }
+        return (xNeg) ? CMP754_LT : CMP754_GT;
+    }
+    if (bid_isInf(y)) {
+        return (yNeg) ? CMP754_GT : CMP754_LT;
+    }
+    return compareFinite(bid_canonical(x), bid_canonical(y));
+}
+
+PRIM_ALWAYS_INLINE int compare(BID_UINT128 x, BID_UINT128 y, bool signaling, _IDEC_flags *pfpsf) {
+    if (!bid_admit(x) || !bid_admit(y)) {
+        return compareSpecial(x, y, signaling, pfpsf);
+    }
+    return compareFinite(x, y);
 }
 
 #define QUIET(name, set)                                                                   \
@@ -92,8 +99,6 @@ QUIET(d128bid_quiet_less_unordered, LT | UN)
 QUIET(d128bid_quiet_not_equal, LT | GT | UN)
 QUIET(d128bid_quiet_not_greater, LT | EQ | UN)
 QUIET(d128bid_quiet_not_less, GT | EQ | UN)
-QUIET(d128bid_quiet_ordered, LT | EQ | GT)
-QUIET(d128bid_quiet_unordered, UN)
 
 SIGNALING(d128bid_signaling_greater, GT)
 SIGNALING(d128bid_signaling_greater_equal, GT | EQ)

@@ -20,8 +20,8 @@ D128 round05Up_fromTowardZero(D128 truncated, bool inexact) {
     // The coefficient ends in 0 or 5, so it is at most 10^34 - 5: one more stays
     // canonical, and the carry out of the low word lands in the coefficient bits
     // of the high word, leaving the sign and exponent alone.
-    uint64_t lo = (uint64_t)truncated.ubdLo64 + 1;
-    uint64_t hi = (uint64_t)truncated.ubdHi64 + (lo == 0);
+    uint64_t lo = (uint64_t)truncated.bidLo64 + 1;
+    uint64_t hi = (uint64_t)truncated.bidHi64 + (lo == 0);
     D128 r = d128_make((int64_t)lo, (int64_t)hi);
     verify("", d128_qExp(r) == d128_qExp(truncated));
     return r;

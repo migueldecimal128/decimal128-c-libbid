@@ -23,7 +23,7 @@
 #include "U320Mul.h"                // mulPow10_320
 #include "Round05Up.h"
 
-static const D128 D128_POW_ONE = {.ubdLo64 = 1, .ubdHi64 = 0};
+static const D128 D128_POW_ONE = {.bidLo64 = 1, .bidHi64 = INT64_C(0x3040000000000000)};
 
 // Ported from the Swift reference (D128Pow.swift). Integer exponents in int32
 // delegate to d128_pown; a larger integer y keeps x's sign iff y is odd

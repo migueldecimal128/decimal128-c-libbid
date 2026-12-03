@@ -35,7 +35,7 @@ static const D48 D48_EXP10M1_MINUS_ONE = {.coeffDw0 = 50, .coeffDw1 = 0, .coeffD
 
 static const D48 D48_EXP10M1_OVERFLOW = {.coeffDw0 = 6200, .coeffDw1 = 0, .coeffDw2 = 0, .qExpAndSignBit = 0};
 
-static const D128 D128_LOGP1_ONE = {.ubdLo64 = 1, .ubdHi64 = 0};
+static const D128 D128_LOGP1_ONE = {.bidLo64 = 1, .bidHi64 = INT64_C(0x3040000000000000)};
 
 // Log family, L = ln(1 + x): |x| < 10^-5 runs the log1p series on x (exact in
 // D48, accurate relative to x however small); otherwise t = 1 + x is formed in

@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: MIT
 #include "bid_wide.h"
 
+#include "bid_arith.h"
+
 #include <math.h>
 
 #include "bid_wide_tables.h"
 
 BID_UINT128 d128bid_wide_result(bool neg, u128 z, int e, Residue residue, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    Flags flags = flags_make();
-    Context ctx = context_make(shim_round(rnd_mode), &flags);
-    U128 c = {.dw0 = (int64_t)z, .dw1 = (int64_t)(z >> 64)};
-    D128 r = finalize_128_ctxnull(neg, e, c, residue, ctx.round, &ctx);
-    *pfpsf |= shim_flags(flags);
-    return shim_encode(r);
+    return bid_finish128(neg, e, z, residue, rnd_mode, pfpsf);
 }
 
 #define BN 6

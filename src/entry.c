@@ -8,6 +8,15 @@
 #include "bid_conf.h"
 #include "bid_functions.h"
 
+// With global settings, libbid's headers make macros of these names.
+#pragma push_macro("pfpsf")
+#pragma push_macro("rnd_mode")
+#undef pfpsf
+#undef rnd_mode
+#include "bid_small.h"
+#pragma pop_macro("rnd_mode")
+#pragma pop_macro("pfpsf")
+
 #if DECIMAL_GLOBAL_ROUNDING
 BID_THREAD _IDEC_round _IDEC_glbround = BID_ROUNDING_TO_NEAREST;
 #define RND _IDEC_glbround

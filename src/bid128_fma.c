@@ -5,9 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "bid_kernel.h"
+#include "bid_arith.h"
 
-#include "D128ArithFma.h"
 #include "FinalizeTte.h"
 #include "MulPow10.h"
 #include "Native128.h"
@@ -17,21 +16,12 @@
 
 BID_UINT128 d128bid_add(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
-static PRIM_NOINLINE BID_UINT128 fmaGeneral(BID_UINT128 x, BID_UINT128 y, BID_UINT128 a, _IDEC_round rnd_mode,
-                                            _IDEC_flags *pfpsf) {
-    Flags flags = flags_make();
-    Context ctx = context_make(shim_round(rnd_mode), &flags);
-    D128 r = d128_fma_ctx(shim_decode(x), shim_decode(y), shim_decode(a), &ctx);
-    *pfpsf |= shim_flags(flags);
-    return shim_encode(r);
-}
-
 static PRIM_NOINLINE BID_UINT128 fmaWords(BID_UINT128 x, BID_UINT128 y, BID_UINT128 a, _IDEC_flags *pfpsf) {
     uint64_t xl = x.w[0], xh = (x.w[1] & BID_HI49);
     uint64_t yl = y.w[0], yh = (y.w[1] & BID_HI49);
     uint64_t al = a.w[0], ah = (a.w[1] & BID_HI49);
     if ((!bid_admit(x) || !bid_admit(y)) || !bid_admit(a) || ((xl | xh) == 0) || ((yl | yh) == 0) || ((al | ah) == 0)) {
-        return fmaGeneral(x, y, a, 0, pfpsf);
+        return d128bid_fmaGeneral(x, y, a, 0, pfpsf);
     }
     uint64_t z;
     // The product, four words.
@@ -108,7 +98,7 @@ static PRIM_NOINLINE BID_UINT128 fmaWords(BID_UINT128 x, BID_UINT128 y, BID_UINT
         if (j > 0) {
             if (exp + j < -6176) {
                 // The subnormal range removes more digits than the precision does.
-                return fmaGeneral(x, y, a, 0, pfpsf);
+                return d128bid_fmaGeneral(x, y, a, 0, pfpsf);
             }
             uint64_t h0, h1, h2, h3;
             pow10_4(j, &h0, &h1, &h2, &h3);
@@ -205,19 +195,19 @@ static PRIM_NOINLINE BID_UINT128 fmaWords(BID_UINT128 x, BID_UINT128 y, BID_UINT
             bw = subBorrow64(bw, (uint64_t)pow10_128_dw1(33), s1, &z);
             if (bw == 0) {
                 // At most 10^33: a digit was lost to the scale.
-                return fmaGeneral(x, y, a, 0, pfpsf);
+                return d128bid_fmaGeneral(x, y, a, 0, pfpsf);
             }
         }
     } else {
-        return fmaGeneral(x, y, a, 0, pfpsf);
+        return d128bid_fmaGeneral(x, y, a, 0, pfpsf);
     }
     if (((s3 | s2) != 0) || (exp < -6176) || (exp > 6111)) {
-        return fmaGeneral(x, y, a, 0, pfpsf);
+        return d128bid_fmaGeneral(x, y, a, 0, pfpsf);
     }
     uint64_t bw = subBorrow64(0, s0, (uint64_t)pow10_128_dw0(34), &z);
     bw = subBorrow64(bw, s1, (uint64_t)pow10_128_dw1(34), &z);
     if (bw == 0) {
-        return fmaGeneral(x, y, a, 0, pfpsf);
+        return d128bid_fmaGeneral(x, y, a, 0, pfpsf);
     }
     if (inexact) { *pfpsf |= BID_INEXACT; }
     return bid_make((int64_t)s0, (int64_t)((uint64_t)(exp + 6176) << 49) | sign | (int64_t)s1);
@@ -226,5 +216,5 @@ static PRIM_NOINLINE BID_UINT128 fmaWords(BID_UINT128 x, BID_UINT128 y, BID_UINT
 BID_UINT128 d128bid_fma(BID_UINT128 x, BID_UINT128 y, BID_UINT128 z, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 BID_UINT128 d128bid_fma(BID_UINT128 x, BID_UINT128 y, BID_UINT128 z, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    return (rnd_mode == 0) ? fmaWords(x, y, z, pfpsf) : fmaGeneral(x, y, z, rnd_mode, pfpsf);
+    return (rnd_mode == 0) ? fmaWords(x, y, z, pfpsf) : d128bid_fmaGeneral(x, y, z, rnd_mode, pfpsf);
 }

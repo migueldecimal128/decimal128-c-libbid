@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Correctly rounded, where libbid's are not always. Zeros, infinities and NaNs give
 // what libbid gives.
-#include "bid128_internal.h"
+#include "bid_kernel.h"
 
 #include "D128ArithCompare.h"
-#include "D128ArithFma.h"
 #include "D128Exp.h"
 #include "D128Log.h"
 #include "D128LogP1ExpM1.h"
@@ -18,9 +17,9 @@
     BID_UINT128 name(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {            \
         Flags flags = flags_make();                                                        \
         Context ctx = context_make(shim_round(rnd_mode), &flags);                          \
-        D128 r = op(shim_decode(x), &ctx);                                                 \
+        D128 r = op(bid_toEngine(x), &ctx);                                                 \
         *pfpsf |= shim_flags(flags);                                                       \
-        return shim_encode(r);                                                             \
+        return bid_ofEngine(r);                                                             \
     }
 
 static D128 exp10Special(D128 x, Context *ctx) {
@@ -39,7 +38,9 @@ static D128 cbrtSpecial(D128 x, Context *ctx) {
 
 static D128 log1pSpecial(D128 x, Context *ctx) {
     if (d128_isZER(x)) {
-        return d128_fma_ctx(x, d128_negate(x), x, ctx); // as libbid; -0 when rounding down
+        // As libbid, which computes x * -x + x: -0 when rounding down.
+        int32_t q = (d128_qExp(x) < 0) ? 2 * d128_qExp(x) : d128_qExp(x);
+        return d128_zero(d128_signFlag(x) || (ctx->round == ROUND_TOWARD_NEGATIVE), q);
     }
     return d128_lnp1_ctx(x, ctx);
 }
@@ -69,7 +70,7 @@ BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
 BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     Flags flags = flags_make();
     Context ctx = context_make(shim_round(rnd_mode), &flags);
-    D128 r = powSpecial(shim_decode(x), shim_decode(y), &ctx);
+    D128 r = powSpecial(bid_toEngine(x), bid_toEngine(y), &ctx);
     *pfpsf |= shim_flags(flags);
-    return shim_encode(r);
+    return bid_ofEngine(r);
 }

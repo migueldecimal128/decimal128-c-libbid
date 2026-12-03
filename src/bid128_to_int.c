@@ -30,37 +30,9 @@ PRIM_ALWAYS_INLINE bool magnitude(BID_UINT128 x, Round round, uint64_t *mag, boo
         return hi == 0;
     }
     bool negative = (x.w[1] >> 63) != 0;
-    uint64_t q0 = 0, q1 = 0;
-    int half = -1; // the discarded part against one half: -1 below, 0 equal, 1 above
-    *inexact = true;
-    if (expon >= -34) {
-        uint64_t r0, r1;
-        divRemPow10_recip128(c0, c1, -expon, &q0, &q1, &r0, &r1);
-        uint64_t d0 = p10lo(-expon), d1 = p10hi(-expon);
-        uint64_t h0 = (d0 >> 1) | (d1 << 63), h1 = d1 >> 1;
-        *inexact = (r0 | r1) != 0;
-        half = ((r0 == h0) && (r1 == h1)) ? 0 : ((r1 > h1) || ((r1 == h1) && (r0 > h0))) ? 1 : -1;
-    }
-    bool up;
-    switch (round) {
-    case ROUND_TIES_TO_EVEN:
-        up = (half > 0) || ((half == 0) && ((q0 & 1) != 0));
-        break;
-    case ROUND_TIES_TO_AWAY:
-        up = half >= 0;
-        break;
-    case ROUND_TOWARD_POSITIVE:
-        up = *inexact && !negative;
-        break;
-    case ROUND_TOWARD_NEGATIVE:
-        up = *inexact && negative;
-        break;
-    default:
-        up = false;
-        break;
-    }
-    *mag = q0 + up;
-    return (q1 == 0) && (*mag >= q0);
+    bid_u128 q = bid_dropDigits(bid_coeff(x), -expon, negative, round, inexact);
+    *mag = (uint64_t)q;
+    return (q >> 64) == 0;
 }
 
 static int64_t toSigned(BID_UINT128 x, Round round, bool exact, int64_t min, int64_t max, _IDEC_flags *pfpsf) {

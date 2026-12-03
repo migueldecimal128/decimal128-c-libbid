@@ -4,17 +4,6 @@
 
 #include <math.h>
 
-#include "D128Sqrt.h"
-
-// A NaN made quiet, and invalid if it was signaling.
-static BID_UINT128 quiet(BID_UINT128 x, _IDEC_flags *pfpsf) {
-    Flags flags = flags_make();
-    Context ctx = context_make(ROUND_TIES_TO_EVEN, &flags);
-    D128 r = d128_sqrt_ctx(shim_decode(x), &ctx);
-    *pfpsf |= shim_flags(flags);
-    return shim_encode(r);
-}
-
 // At least one operand is not finite, canonical and nonzero. As libbid.
 static PRIM_NOINLINE BID_UINT128 hypotSpecial(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
     const uint64_t nan = UINT64_C(0x7c00000000000000), snan = UINT64_C(0x7e00000000000000), inf = UINT64_C(0x7800000000000000);
@@ -24,9 +13,9 @@ static PRIM_NOINLINE BID_UINT128 hypotSpecial(BID_UINT128 x, BID_UINT128 y, _IDE
     BID_UINT128 r = {{0, inf}};
     if (xnan && (xsnan || !yinf)) {
         if (ysnan) *pfpsf |= 1;
-        return quiet(x, pfpsf);
+        return bid_quiet(x, pfpsf);
     }
-    if (ynan && (ysnan || !xinf)) return quiet(y, pfpsf);
+    if (ynan && (ysnan || !xinf)) return bid_quiet(y, pfpsf);
     if (xinf || yinf) return r;
     // A zero: the other operand's magnitude, or 0E-6176.
     BID_UINT128 zero = {{0, 0}};

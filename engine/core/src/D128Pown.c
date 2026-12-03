@@ -4,8 +4,7 @@
 #include <stddef.h> // NULL
 
 #include "D128ArithCompare.h" // cmpMagFnzFnz
-#include "D128ArithDiv.h"     // d128_divide_rnd_ctxnull
-#include "D128ArithMul.h"     // d128_square_rnd_ctxnull
+#include "D128Arith.h"
 #include "D128LogD48.h"       // d48_fromD128
 #include "D48.h"              // d48_square, d48_multiply, d48_fromInt32, accessors
 #include "D48Decide.h"        // finalizeD48_ctxnull, d48_forceInexact, d48_exactWithPreferred
@@ -21,9 +20,9 @@
 #include "Verify.h"
 #include "Round05Up.h"
 
-static const D128 D128_TEN = {.ubdLo64 = 10, .ubdHi64 = 0};
+static const D128 D128_TEN = {.bidLo64 = 10, .bidHi64 = INT64_C(0x3040000000000000)};
 
-static const D128 D128_ONE = {.ubdLo64 = 1, .ubdHi64 = 0};
+static const D128 D128_ONE = {.bidLo64 = 1, .bidHi64 = INT64_C(0x3040000000000000)};
 
 // IEEE 754-2019 §9.2 pown -- ported from the Swift reference (D128Pown.swift):
 // left-to-right binary exponentiation in the 48-digit D48 domain with a single

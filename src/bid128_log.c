@@ -8,9 +8,9 @@
 static PRIM_NOINLINE BID_UINT128 logGeneral(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     Flags flags = flags_make();
     Context ctx = context_make(shim_round(rnd_mode), &flags);
-    D128 r = d128_ln_ctx(shim_decode(x), &ctx);
+    D128 r = d128_ln_ctx(bid_toEngine(x), &ctx);
     *pfpsf |= shim_flags(flags);
-    return shim_encode(r);
+    return bid_ofEngine(r);
 }
 
 // s = s / ln 2, half as large: 1 / ln 2 < 2, taken with 255 fraction bits

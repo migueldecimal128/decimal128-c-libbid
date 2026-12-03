@@ -3,11 +3,8 @@
 
 #include <stdint.h>
 
-#include "bid_kernel.h"
+#include "bid_arith.h"
 
-#include "D128ArithMul.h"
-
-BID_GENERAL2(mulGeneral, d128_multiply_ctx)
 
 // The engine's kernel (d128_multiply_slow_tte, D128ArithMul.c): the exact product, biased
 // by half of 10^j, and one reciprocal division. It is inexact unless the remainder is
@@ -15,7 +12,7 @@ BID_GENERAL2(mulGeneral, d128_multiply_ctx)
 static PRIM_NOINLINE BID_UINT128 mulRest(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
     int prodQExp = bid_qExp(x) + bid_qExp(y);
     if ((!bid_admit(x) || !bid_admit(y))) {
-        return mulGeneral(x, y, 0, pfpsf);
+        return d128bid_mulGeneral(x, y, 0, pfpsf);
     }
     int64_t signBit = ((int64_t)x.w[1] ^ (int64_t)y.w[1]) & BID_SIGN; // the product's sign, at bit 49
     int qExp = prodQExp;                                             // the product's exponent
@@ -40,13 +37,13 @@ static PRIM_NOINLINE BID_UINT128 mulRest(BID_UINT128 x, BID_UINT128 y, _IDEC_fla
     if (j <= 0) {
         // Fewer than 35 digits: exact.
         if ((qExp < -6176) || (qExp > 6111)) {
-            return mulGeneral(x, y, 0, pfpsf);
+            return d128bid_mulGeneral(x, y, 0, pfpsf);
         }
         return bid_make((int64_t)p0, (int64_t)((uint64_t)(qExp + 6176) << 49) | signBit | (int64_t)p1);
     }
     if (qExp + j < -6176) {
         // The subnormal range removes more digits than the precision does.
-        return mulGeneral(x, y, 0, pfpsf);
+        return d128bid_mulGeneral(x, y, 0, pfpsf);
     }
 
     // Biased by half of d = 10^j.
@@ -109,7 +106,7 @@ static PRIM_NOINLINE BID_UINT128 mulRest(BID_UINT128 x, BID_UINT128 y, _IDEC_fla
         exp = exp + 1;
     }
     if (exp > 6111) {
-        return mulGeneral(x, y, 0, pfpsf);
+        return d128bid_mulGeneral(x, y, 0, pfpsf);
     }
     if (((rl != ((d0 >> 1) | (d1 << 63))) || (rh != (d1 >> 1)))) { *pfpsf |= BID_INEXACT; }
     return bid_make((int64_t)q0, (int64_t)((uint64_t)(exp + 6176) << 49) | signBit | (int64_t)q1);
@@ -127,5 +124,5 @@ BID_UINT128 d128bid_mul(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
          | (uint64_t)((unsigned)e > 12287u)) == 0) {
         return bid_make((int64_t)lo, (int64_t)(((uint64_t)e << 49) | ((x.w[1] ^ y.w[1]) & (uint64_t)BID_SIGN) | hi));
     }
-    return (rnd_mode == 0) ? mulRest(x, y, pfpsf) : mulGeneral(x, y, rnd_mode, pfpsf);
+    return (rnd_mode == 0) ? mulRest(x, y, pfpsf) : d128bid_mulGeneral(x, y, rnd_mode, pfpsf);
 }

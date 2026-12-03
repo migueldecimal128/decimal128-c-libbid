@@ -11,16 +11,16 @@
 #include "D128.h"
 
 static inline D128 d128_negate(D128 x) {
-    return d128_make(x.ubdLo64, x.ubdHi64 ^ (INT64_C(1) << 49));
+    return d128_make(x.bidLo64, x.bidHi64 ^ (INT64_MIN));
 }
 
 // The two-arg Swift `d128_negate(_:_:)` overload; conditional negation.
 static inline D128 d128_negateIf(D128 x, bool performNegation) {
-    return d128_make(x.ubdLo64, x.ubdHi64 ^ ((int64_t)((performNegation) ? 1 : 0) << 49));
+    return d128_make(x.bidLo64, x.bidHi64 ^ (((performNegation) ? INT64_MIN : 0)));
 }
 
 static inline D128 d128_abs(D128 x) {
-    return d128_make(x.ubdLo64, x.ubdHi64 & ~(INT64_C(1) << 49));
+    return d128_make(x.bidLo64, x.bidHi64 & ~(INT64_MIN));
 }
 
 static inline D128 d128_copy(D128 x) {
@@ -28,9 +28,9 @@ static inline D128 d128_copy(D128 x) {
 }
 
 static inline D128 d128_copySign(D128 x, D128 signDonor) {
-    // Transplant the donor's sign bit (dfd bit 113 = dw1 bit 49).
-    int64_t signBit = INT64_C(1) << 49;
-    return d128_make(x.ubdLo64, (x.ubdHi64 & ~signBit) | (signDonor.ubdHi64 & signBit));
+    // Transplant the donor's sign bit.
+    int64_t signBit = INT64_MIN;
+    return d128_make(x.bidLo64, (x.bidHi64 & ~signBit) | (signDonor.bidHi64 & signBit));
 }
 
 #endif

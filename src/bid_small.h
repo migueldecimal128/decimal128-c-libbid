@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: MIT
+#ifndef DECIMAL128_C_LIBBID_SMALL_H
+#define DECIMAL128_C_LIBBID_SMALL_H
+
+// The functions of a few instructions. entry.c includes them, so that the library's
+// functions contain them rather than call them.
+
+#include <limits.h>
+
+#include "bid_kernel.h"
+
+#define SIGN_BIT 0x8000000000000000u
+
+// Whether x, finite, canonical and nonzero, is below 10^-6143 in magnitude.
+PRIM_ALWAYS_INLINE bool isTiny(BID_UINT128 x) {
+    int biased = (int)((x.w[1] >> 49) & 0x3fff);
+    if (biased > 32) {
+        return false;
+    }
+    // Below 10^33 units of 10^-6176.
+    int k = 33 - biased;
+    uint64_t hi = x.w[1] & BID_HI49;
+    return (hi < p10hi(k)) || ((hi == p10hi(k)) && (x.w[0] < p10lo(k)));
+}
+
+PRIM_ALWAYS_INLINE bool isNonzero(BID_UINT128 x) { return bid_admit(x) && ((x.w[0] | (x.w[1] & BID_HI49)) != 0); }
+
+// As bid_isZero, without a branch or a table.
+PRIM_ALWAYS_INLINE bool isZero(BID_UINT128 x) {
+    const uint64_t maxHi = UINT64_C(0x1ED09BEAD87C0), maxLo = UINT64_C(0x378D8E63FFFFFFFF); // 10^34 - 1
+    uint64_t hi = x.w[1] & BID_HI49;
+    bool none = (hi | x.w[0]) == 0;
+    bool over = (hi > maxHi) | ((hi == maxHi) & (x.w[0] > maxLo));
+    bool large = (x.w[1] & BID_STEERING) == BID_STEERING;
+    return (none | over | large) & ((x.w[1] & BID_INF_HI) != BID_INF_HI);
+}
+
+#define CHECK(name, test) PRIM_ALWAYS_INLINE int name(BID_UINT128 x) { return test; }
+
+CHECK(d128bid_isFinite, bid_isFinite(x))
+CHECK(d128bid_isNormal, isNonzero(x) && !isTiny(x))
+CHECK(d128bid_isSubnormal, isNonzero(x) && isTiny(x))
+CHECK(d128bid_isZero, isZero(x))
+CHECK(d128bid_isInf, bid_isInf(x))
+CHECK(d128bid_isNaN, bid_isNaN(x))
+CHECK(d128bid_isSignaling, bid_isSNaN(x))
+
+
+PRIM_ALWAYS_INLINE int d128bid_sameQuantum(BID_UINT128 x, BID_UINT128 y) {
+    if (bid_isFinite(x) && bid_isFinite(y)) {
+        return bid_biased(x.w[1]) == bid_biased(y.w[1]);
+    }
+    return (bid_isNaN(x) && bid_isNaN(y)) || (bid_isInf(x) && bid_isInf(y));
+}
+
+PRIM_ALWAYS_INLINE int d128bid_isSigned(BID_UINT128 x) { return (int)(x.w[1] >> 63); }
+
+PRIM_ALWAYS_INLINE int d128bid_isCanonical(BID_UINT128 x) {
+    BID_UINT128 y = bid_canonical(x);
+    return x.w[0] == y.w[0] && x.w[1] == y.w[1];
+}
+
+// In the order of libbid's class_types: signaling NaN, quiet NaN, then the negative
+// classes from infinity to zero, then the positive ones from zero to infinity.
+PRIM_ALWAYS_INLINE int d128bid_class(BID_UINT128 x) {
+    if (bid_isNaN(x)) {
+        return (bid_isSNaN(x)) ? 0 : 1;
+    }
+    int size = (bid_isInf(x)) ? 3 : (!isNonzero(x)) ? 0 : (isTiny(x)) ? 1 : 2;
+    return ((x.w[1] >> 63) != 0) ? 5 - size : 6 + size;
+}
+
+PRIM_ALWAYS_INLINE int d128bid_radix(BID_UINT128 x) {
+    (void)x;
+    return 10;
+}
+
+// The sign functions keep every other bit, canonical or not.
+PRIM_ALWAYS_INLINE BID_UINT128 d128bid_copy(BID_UINT128 x) { return x; }
+
+PRIM_ALWAYS_INLINE BID_UINT128 d128bid_negate(BID_UINT128 x) {
+    x.w[1] ^= SIGN_BIT;
+    return x;
+}
+
+PRIM_ALWAYS_INLINE BID_UINT128 d128bid_abs(BID_UINT128 x) {
+    x.w[1] &= ~SIGN_BIT;
+    return x;
+}
+
+PRIM_ALWAYS_INLINE BID_UINT128 d128bid_copySign(BID_UINT128 x, BID_UINT128 y) {
+    x.w[1] = (x.w[1] & ~SIGN_BIT) | (y.w[1] & SIGN_BIT);
+    return x;
+}
+
+PRIM_ALWAYS_INLINE BID_UINT128 d128bid_inf(void) {
+    BID_UINT128 res = {{0, 0x7800000000000000u}};
+    return res;
+}
+
+PRIM_ALWAYS_INLINE BID_UINT128 d128bid_from_int64(long long x) {
+    uint64_t neg = (uint64_t)(x >> 63);
+    BID_UINT128 r = {{((uint64_t)x ^ neg) - neg, (neg << 63) | UINT64_C(0x3040000000000000)}};
+    return r;
+}
+
+PRIM_ALWAYS_INLINE BID_UINT128 d128bid_from_uint64(unsigned long long x) {
+    BID_UINT128 r = {{x, UINT64_C(0x3040000000000000)}};
+    return r;
+}
+
+PRIM_ALWAYS_INLINE BID_UINT128 d128bid_from_int32(int x) { return d128bid_from_int64(x); }
+PRIM_ALWAYS_INLINE BID_UINT128 d128bid_from_uint32(unsigned int x) { return d128bid_from_uint64(x); }
+
+PRIM_ALWAYS_INLINE BID_UINT128 d128bid_quantum(BID_UINT128 x, _IDEC_flags *pfpsf) {
+    (void)pfpsf;
+    uint64_t hi = x.w[1];
+    BID_UINT128 res = {{1, (uint64_t)bid_biased(hi) << 49}};
+    if (!bid_isFinite(x)) {
+        bool isNaN = (hi & 0x7c00000000000000u) == 0x7c00000000000000u;
+        // libbid leaves a NaN's low word unset.
+        res.w[0] = (isNaN) ? x.w[0] : 0;
+        res.w[1] = (isNaN) ? (hi & 0xfdffffffffffffffu) : BID_INF_HI;
+    }
+    return res;
+}
+
+PRIM_ALWAYS_INLINE int d128bid_quantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
+    if (!bid_isFinite(x)) {
+        *pfpsf |= 0x01;
+        return INT_MIN;
+    }
+    return bid_biased(x.w[1]) - 6176;
+}
+
+PRIM_ALWAYS_INLINE long long d128bid_llquantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
+    if (!bid_isFinite(x)) {
+        *pfpsf |= 0x01;
+        return LLONG_MIN;
+    }
+    return bid_biased(x.w[1]) - 6176;
+}
+
+// Unordered: 1 if either is a NaN. A signaling one raises invalid.
+PRIM_ALWAYS_INLINE int d128bid_quiet_unordered(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
+    if (!bid_isNaN(x) && !bid_isNaN(y)) {
+        return 0;
+    }
+    if (bid_isSNaN(x) || bid_isSNaN(y)) {
+        *pfpsf |= BID_INVALID;
+    }
+    return 1;
+}
+
+PRIM_ALWAYS_INLINE int d128bid_quiet_ordered(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
+    return 1 - d128bid_quiet_unordered(x, y, pfpsf);
+}
+
+#undef CHECK
+
+#endif

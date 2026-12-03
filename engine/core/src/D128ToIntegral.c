@@ -196,7 +196,7 @@ int64_t d128ConvertToInt64_ctxnull(D128 x, Round rounding, bool suppressInexact,
         int64_t signMask = (int64_t)d128_signMask(x); // 0 (pos) or -1 (neg)
         bool sign = d128_signFlag(x);
         int qExp = d128_qExp(x);
-        int64_t dw0 = x.ubdLo64;
+        int64_t dw0 = x.bidLo64;
 
         if (d128_isZER(x)) {
             return 0;

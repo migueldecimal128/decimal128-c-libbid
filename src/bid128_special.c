@@ -2,19 +2,9 @@
 // lgamma, tgamma, erf and erfc: special, exact and nearly exact results.
 #include "bid_special_fast.h"
 
-#include "D128Sqrt.h"
-
 #define INF_HI UINT64_C(0x7800000000000000)
 #define NAN_HI UINT64_C(0x7c00000000000000)
 #define SIGN_HI (UINT64_C(1) << 63)
-
-static BID_UINT128 quiet(BID_UINT128 x, _IDEC_flags *pfpsf) {
-    Flags flags = flags_make();
-    Context ctx = context_make(ROUND_TIES_TO_EVEN, &flags);
-    D128 r = d128_sqrt_ctx(shim_decode(x), &ctx);
-    *pfpsf |= shim_flags(flags);
-    return shim_encode(r);
-}
 
 PRIM_ALWAYS_INLINE BID_UINT128 words(uint64_t hi, uint64_t lo) {
     BID_UINT128 r = {{lo, hi}};
@@ -124,7 +114,7 @@ PRIM_ALWAYS_INLINE bool isZero(BID_UINT128 x) { return !bid_admit(x) || ((x.w[0]
 
 BID_UINT128 d128bid_tgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t sign = x.w[1] & SIGN_HI;
-    if (isNan(x)) return quiet(x, pfpsf);
+    if (isNan(x)) return bid_quiet(x, pfpsf);
     if (isInf(x)) {
         if (sign == 0) return words(INF_HI, 0);
         *pfpsf |= 1;
@@ -163,7 +153,7 @@ BID_UINT128 d128bid_tgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfp
 }
 
 BID_UINT128 d128bid_lgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    if (isNan(x)) return quiet(x, pfpsf);
+    if (isNan(x)) return bid_quiet(x, pfpsf);
     if (isInf(x)) return words(INF_HI, 0);
     if (isZero(x)) {
         *pfpsf |= 4;
@@ -185,7 +175,7 @@ BID_UINT128 d128bid_lgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfp
 
 BID_UINT128 d128bid_erf(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t sign = x.w[1] & SIGN_HI;
-    if (isNan(x)) return quiet(x, pfpsf);
+    if (isNan(x)) return bid_quiet(x, pfpsf);
     if (isInf(x)) return whole(sign != 0, 1);
     if (isZero(x)) { // an exponent 33 lower, as libbid; its exponent is elsewhere in the large form
         int e = (bid_special(x.w[1]) != 0) ? (int)((x.w[1] >> 47) & 0x3fff) : (int)((x.w[1] >> 49) & 0x3fff);
@@ -203,7 +193,7 @@ BID_UINT128 d128bid_erf(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf)
 
 BID_UINT128 d128bid_erfc(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t sign = x.w[1] & SIGN_HI;
-    if (isNan(x)) return quiet(x, pfpsf);
+    if (isNan(x)) return bid_quiet(x, pfpsf);
     if (isInf(x)) return whole(false, (sign != 0) ? 2 : 0);
     if (isZero(x)) return whole(false, 1);
     BID_UINT128 res;

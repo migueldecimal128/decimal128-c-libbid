@@ -33,9 +33,7 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // Conversions between decimal128 and decimal32, decimal64 and DPD, and the operations
 // that mix decimal64 and decimal128.
 
-#include "bid128_internal.h"
-
-#include "D128CodecDpd.h"
+#include "bid_kernel.h"
 
 typedef unsigned long long BID_UINT64;
 typedef unsigned int BID_UINT32;
@@ -213,16 +211,15 @@ BID_UINT32 d128bid_to_bid32(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pf
 
 BID_UINT64 d128bid_to_bid64(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     const Format fmt = {16, 398, 767};
-    D128 d = shim_decode(x);
-    x = shim_encode(d);
+    x = bid_canonical(x);
     uint64_t sign = x.w[1] & SIGN_BIT;
-    if (!d128_isFIN(d)) {
+    if (!bid_isFinite(x)) {
         u128 payload = ((u128)(x.w[1] & 0x00003fffffffffffu) << 64) | x.w[0];
-        *pfpsf |= (d128_isSNAN(d)) ? INVALID : 0;
+        *pfpsf |= bid_isSNaN(x) ? INVALID : 0;
         return (x.w[1] & 0xfc00000000000000u) | (uint64_t)(payload / TEN18);
     }
-    int expon = d128_qExp(d) + fmt.bias;
-    if (d128_isZER(d)) {
+    int expon = bid_qExp(x) + fmt.bias;
+    if (bid_coeff(x) == 0) {
         return sign | ((uint64_t)clampExpon(expon, fmt.maxExpon) << 53);
     }
     u128 coeff = ((u128)(x.w[1] & 0x0001ffffffffffffu) << 64) | x.w[0];
@@ -238,16 +235,15 @@ BID_UINT64 d128bid_to_bid64(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pf
 
 BID_UINT32 d128bid_to_bid32(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     const Format fmt = {7, 101, 191};
-    D128 d = shim_decode(x);
-    x = shim_encode(d);
+    x = bid_canonical(x);
     uint32_t sign = (uint32_t)(x.w[1] >> 32) & 0x80000000u;
-    if (!d128_isFIN(d)) {
+    if (!bid_isFinite(x)) {
         u128 payload = ((u128)(x.w[1] & 0x00003fffffffffffu) << 64) | x.w[0];
-        *pfpsf |= (d128_isSNAN(d)) ? INVALID : 0;
+        *pfpsf |= bid_isSNaN(x) ? INVALID : 0;
         return ((uint32_t)(x.w[1] >> 32) & 0xfc000000u) | (uint32_t)(payload / ((u128)TEN18 * TEN9));
     }
-    int expon = d128_qExp(d) + fmt.bias;
-    if (d128_isZER(d)) {
+    int expon = bid_qExp(x) + fmt.bias;
+    if (bid_coeff(x) == 0) {
         return sign | ((uint32_t)clampExpon(expon, fmt.maxExpon) << 23);
     }
     u128 coeff = ((u128)(x.w[1] & 0x0001ffffffffffffu) << 64) | x.w[0];
@@ -266,15 +262,166 @@ BID_UINT32 d128bid_to_bid32(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pf
 BID_UINT128 d128bid_to_dpd(BID_UINT128 x);
 BID_UINT128 d128bid_from_dpd(BID_UINT128 x);
 
+// Decode a 10-bit IEEE-754 DPD declet (bits 9..0) into 0..999.
+// Mapping: bit9..bit0 -> p q r s t u v w x y
+// Equations: Cowlishaw's dpd2bcd (handles canonical and non-canonical forms).
+static int64_t dpdDecodeDeclet(int64_t declet) {
+
+    if (declet == 0) { return 0; }
+
+    int64_t p = (declet >> 9) & 1;
+    int64_t q = (declet >> 8) & 1;
+    int64_t r = (declet >> 7) & 1;
+    int64_t s = (declet >> 6) & 1;
+    int64_t t = (declet >> 5) & 1;
+    int64_t u = (declet >> 4) & 1;
+    int64_t v = (declet >> 3) & 1;
+    int64_t w = (declet >> 2) & 1;
+    int64_t x = (declet >> 1) & 1;
+    int64_t y = declet & 1;
+
+    int64_t ns = s ^ 1;
+    int64_t nx = x ^ 1;
+    int64_t nv = v ^ 1;
+    int64_t nw = w ^ 1;
+    int64_t nt = t ^ 1;
+
+    int64_t a = (v & w) & (ns | t | nx);
+    int64_t b = p & (nv | nw | (s & (t ^ 1) & x));
+    int64_t c = q & (nv | nw | (s & (t ^ 1) & x));
+    int64_t d = r;
+
+    int64_t e = v & ((nw & x) | ((t ^ 1) & x) | (s & x));
+    int64_t f = (s & (nv | nx)) | (p & ns & t & v & w & x);
+    int64_t g = (t & (nv | nx)) | (q & ns & t & w);
+    int64_t h = u;
+
+    int64_t i = v & ((nw & nx) | (w & x & (s | t)));
+    int64_t j =
+        (nv & w)
+        | (s & v & nw & x)
+        | (p & w & (nx | (ns & (t ^ 1))));
+    int64_t k = (nv & x) | (t & nw & x) | (q & v & w & (nx | (ns & nt)));
+    int64_t m = y;
+
+    int64_t d2 = (a << 3) | (b << 2) | (c << 1) | d;
+    int64_t d1 = (e << 3) | (f << 2) | (g << 1) | h;
+    int64_t d0 = (i << 3) | (j << 2) | (k << 1) | m;
+
+
+    return d2 * 100 + d1 * 10 + d0;
+}
+
+// Encode 0..999 into a 10-bit IEEE-754 DPD declet.
+static int64_t dpdEncodeDeclet(int64_t n) {
+
+    if (n == 0) { return 0; }
+
+    int64_t q10 = (n * 205 >> 11);  // n / 10
+    int64_t q100 = (n * 41 >> 12);   // n / 100
+
+    int64_t d2 = q100;
+    int64_t d1 = q10 - (q100 * 10);
+    int64_t d0 = n - (q10 * 10);
+
+    int64_t a = (d2 >> 3) & 1;
+    int64_t b = (d2 >> 2) & 1;
+    int64_t c = (d2 >> 1) & 1;
+    int64_t d = d2 & 1;
+
+    int64_t e = (d1 >> 3) & 1;
+    int64_t f = (d1 >> 2) & 1;
+    int64_t g = (d1 >> 1) & 1;
+    int64_t h = d1 & 1;
+
+    int64_t i = (d0 >> 3) & 1;
+    int64_t j = (d0 >> 2) & 1;
+    int64_t k = (d0 >> 1) & 1;
+    int64_t m = d0 & 1;
+
+    int64_t na = a ^ 1;
+    int64_t ne = e ^ 1;
+    int64_t ni = i ^ 1;
+
+    int64_t p = b | ((a & j) | ((a & f) & i));
+    int64_t q = c | ((a & k) | ((a & g) & i));
+    int64_t r = d;
+    int64_t s = (f & (na | ni)) | ((na & (e & j)) | (e & i));
+    int64_t t = g | ((na & (e & k)) | (a & i));
+    int64_t u = h;
+    int64_t v = a | (e | i);
+    int64_t w = a | ((e & i) | (ne & j));
+    int64_t x = e | ((a & i) | (na & k));
+    int64_t y = m;
+
+    return (p << 9) | (q << 8) | (r << 7) | (s << 6)
+        | (t << 5) | (u << 4) | (v << 3) | (w << 2)
+        | (x << 1) | y;
+}
+
+// Below 10^18, as six groups of three digits.
+static uint64_t declets(uint64_t n) {
+    uint64_t r = 0;
+    for (int shift = 0; n != 0; shift += 10) {
+        uint64_t q = n / 1000;
+        r |= (uint64_t)dpdEncodeDeclet((int64_t)(n - q * 1000)) << shift;
+        n = q;
+    }
+    return r;
+}
+
+// Up to six groups of three digits, and a leading digit above them.
+static uint64_t fromDeclets(uint64_t d) {
+    uint64_t r = 0;
+    for (uint64_t scale = 1; d != 0; d >>= 10) {
+        r += (uint64_t)dpdDecodeDeclet((int64_t)(d & 0x3ff)) * scale;
+        scale *= 1000;
+    }
+    return r;
+}
+
 BID_UINT128 d128bid_to_dpd(BID_UINT128 x) {
-    U128 dpd = d128_to_dpd128(shim_decode(x));
-    BID_UINT128 res = {{(uint64_t)dpd.dw0, (uint64_t)dpd.dw1}};
+    x = bid_canonical(x);
+    uint64_t sign = x.w[1] & SIGN_BIT;
+    if (bid_isInf(x)) {
+        return x;
+    }
+    bool isNaN = bid_isNaN(x);
+    u128 coeff = isNaN ? ((u128)(x.w[1] & 0x00003fffffffffffu) << 64) | x.w[0] : bid_coeff(x);
+    uint64_t high = (uint64_t)(coeff / TEN18), low = (uint64_t)(coeff % TEN18);
+    uint64_t lead = high / 1000000000000000u;
+    uint64_t d = declets(high - lead * 1000000000000000u);
+    BID_UINT128 res = {{(d << 60) | declets(low), sign | (d >> 4)}};
+    if (isNaN) {
+        res.w[1] |= x.w[1] & BID_SNAN_HI;
+        return res;
+    }
+    uint64_t expon = (uint64_t)bid_biased(x.w[1]);
+    // The top two exponent bits and the leading digit share five bits.
+    uint64_t top = (lead < 8) ? ((expon >> 12) << 3) | lead : 0x18 | ((expon >> 12) << 1) | (lead & 1);
+    res.w[1] |= (top << 58) | ((expon & 0xfff) << 46);
     return res;
 }
 
 BID_UINT128 d128bid_from_dpd(BID_UINT128 x) {
-    U128 dpd = {.dw0 = (int64_t)x.w[0], .dw1 = (int64_t)x.w[1]};
-    return shim_encode(d128_from_dpd128(dpd));
+    uint64_t sign = x.w[1] & SIGN_BIT;
+    if (bid_isInf(x)) {
+        return pack(sign | BID_INF_HI, 0, 0);
+    }
+    bool isNaN = bid_isNaN(x);
+    uint64_t top = (x.w[1] >> 58) & 0x1f, lead = top & 7, expon = top >> 3;
+    if (isNaN) {
+        lead = 0;
+    } else if (expon == 3) {
+        lead = 8 | (top & 1);
+        expon = (top >> 1) & 3;
+    }
+    uint64_t high = fromDeclets((lead << 50) | ((x.w[1] & 0x00003fffffffffffu) << 4) | (x.w[0] >> 60));
+    u128 coeff = (u128)high * TEN18 + fromDeclets(x.w[0] & 0x0fffffffffffffffu);
+    if (isNaN) {
+        return pack(sign | (x.w[1] & BID_SNAN_HI), 0, coeff);
+    }
+    return pack(sign, (int)((expon << 12) | ((x.w[1] >> 46) & 0xfff)), coeff);
 }
 
 // Mixed operations: each decimal64 operand (d) is widened first.

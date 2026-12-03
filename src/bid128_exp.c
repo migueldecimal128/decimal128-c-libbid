@@ -9,9 +9,9 @@
 static PRIM_NOINLINE BID_UINT128 expGeneral(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     Flags flags = flags_make();
     Context ctx = context_make(shim_round(rnd_mode), &flags);
-    D128 r = d128_exp_ctx(shim_decode(x), &ctx);
+    D128 r = d128_exp_ctx(bid_toEngine(x), &ctx);
     *pfpsf |= shim_flags(flags);
-    return shim_encode(r);
+    return bid_ofEngine(r);
 }
 
 // The same rounded. False when undecided, or near the ends of the range.
@@ -55,9 +55,9 @@ BID_UINT128 d128bid_exp(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf)
 static PRIM_NOINLINE BID_UINT128 exp2General(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     Flags flags = flags_make();
     Context ctx = context_make(shim_round(rnd_mode), &flags);
-    D128 r = d128_pow_ctx(d128_fromInt64(2), shim_decode(x), &ctx);
+    D128 r = d128_pow_ctx(d128_fromInt64(2), bid_toEngine(x), &ctx);
     *pfpsf |= shim_flags(flags);
-    return shim_encode(r);
+    return bid_ofEngine(r);
 }
 
 // 2^n is exact from -48 to 112, and half way between two results at -49 and -50. For no

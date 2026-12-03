@@ -2,7 +2,7 @@
 #ifndef DECIMAL128_C_LIBBID_INTERNAL_H
 #define DECIMAL128_C_LIBBID_INTERNAL_H
 
-// libbid's types, and the translations between libbid and the decimal128-c engine.
+// libbid's types, and the translations of rounding codes and flags for the engine.
 // The functions here take their arguments by value and are named d128bid_*. entry.c
 // wraps them as the library's __bid128_* functions, in the configuration being built.
 //
@@ -12,25 +12,16 @@
 
 #include "Context.h"
 #include "D128.h"
-#include "D128CodecBid.h"
 
+// entry.c includes libbid's headers, which have the same types.
+#ifndef _BID_FUNCTIONS_H
 typedef struct __attribute__((aligned(16))) {
     unsigned long long w[2];
 } BID_UINT128;
 
 typedef unsigned int _IDEC_round;
 typedef unsigned int _IDEC_flags;
-
-static inline D128 shim_decode(BID_UINT128 x) {
-    U128 bid = {.dw0 = (int64_t)x.w[0], .dw1 = (int64_t)x.w[1]};
-    return d128_from_bid128(bid);
-}
-
-static inline BID_UINT128 shim_encode(D128 x) {
-    U128 bid = d128_to_bid128(x);
-    BID_UINT128 res = {{(uint64_t)bid.dw0, (uint64_t)bid.dw1}};
-    return res;
-}
+#endif
 
 // libbid's rounding codes are 0..4. Anything else is treated as ties-to-even; what
 // libbid does with a bad code has not been checked.
