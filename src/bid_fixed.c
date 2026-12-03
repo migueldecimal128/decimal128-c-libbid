@@ -105,6 +105,15 @@ bool d128bid_fixed_slow(FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd, _I
             b = subtract ? subBorrow64(b, one[i], s[i], &s[i]) : addCarry64(b, one[i], s[i], &s[i]);
         }
     }
+    if (fn == FIXED_EXPM1) {
+        uint64_t b = 0;
+        s[8]--;
+        if (neg) {
+            for (int i = 0; i < 9; i++) b = subBorrow64(b, 0, s[i], &s[i]);
+        }
+        int d = q + digitLen_u128((uint64_t)c, (uint64_t)(c >> 64)) - 1;
+        return d128bid_fixed_round(s, 9, 512, d, neg, 240, rnd, pfpsf, res);
+    }
     if (!log) return d128bid_fixed_round(s, 9, 512, neg ? -1 : 0, false, 240, rnd, pfpsf, res);
     mul512(s, y);
     int sh = 512;

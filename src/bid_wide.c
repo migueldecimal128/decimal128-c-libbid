@@ -11,6 +11,18 @@ BID_UINT128 d128bid_wide_result(bool neg, u128 z, int e, Residue residue, _IDEC_
     return bid_finish128(neg, e, z, residue, rnd_mode, pfpsf);
 }
 
+BID_UINT128 d128bid_nudge(bool neg, u128 c, int q, bool above, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+    int pad = 34 - bid_digits(c);
+    c *= bid_ten(pad);
+    q -= pad;
+    if (above) return d128bid_wide_result(neg, c, q, RESIDUE_LT_HALF, rnd_mode, pfpsf);
+    if (c == ten33()) {
+        c = 10 * ten33();
+        q--;
+    }
+    return d128bid_wide_result(neg, c - 1, q, RESIDUE_GT_HALF, rnd_mode, pfpsf);
+}
+
 #define BN 6
 #include "bid_wide_impl.h"
 #undef BN

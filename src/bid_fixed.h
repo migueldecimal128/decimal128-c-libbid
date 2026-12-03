@@ -138,9 +138,9 @@ bool d128bid_fixed_round(const uint64_t *m, int n, int sh, int d, bool neg, int 
 // z is above a half.
 bool d128bid_fixed_decimal(const uint64_t *m, int n, int sh, int *d, int window, u128 *z, bool *half);
 
-// For |c * 10^q| < 2^-40 and q >= -80, when 192 bits do not decide: e^x, 2^x, 10^x, ln(1 + x),
+// For |c * 10^q| < 2^-40 and q >= -80, when 192 bits do not decide: e^x, 2^x, 10^x, e^x - 1, ln(1 + x),
 // log2(1 + x) or log10(1 + x) with 512 bits.
-typedef enum { FIXED_EXP, FIXED_EXP2, FIXED_EXP10, FIXED_LOG, FIXED_LOG2, FIXED_LOG10 } FixedFn;
+typedef enum { FIXED_EXP, FIXED_EXP2, FIXED_EXP10, FIXED_EXPM1, FIXED_LOG, FIXED_LOG2, FIXED_LOG10 } FixedFn;
 bool d128bid_fixed_slow(FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd, _IDEC_flags *pfpsf, BID_UINT128 *res);
 
 #endif

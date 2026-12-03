@@ -1,32 +1,12 @@
 // SPDX-License-Identifier: MIT
-// Correctly rounded, where libbid's are not always. Zeros, infinities and NaNs give
+// pow. Correctly rounded, where libbid's is not always. Zeros, infinities and NaNs give
 // what libbid gives.
 #include "bid_kernel.h"
 
 #include "D128ArithCompare.h"
-#include "D128LogP1ExpM1.h"
 #include "D128NonComputational.h"
 #include "D128Pow.h"
 #include "D128ToIntegral.h"
-
-#define UNARY(name, op)                                                                    \
-    BID_UINT128 name(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);             \
-    BID_UINT128 name(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {            \
-        Flags flags = flags_make();                                                        \
-        Context ctx = context_make(shim_round(rnd_mode), &flags);                          \
-        D128 r = op(bid_toEngine(x), &ctx);                                                 \
-        *pfpsf |= shim_flags(flags);                                                       \
-        return bid_ofEngine(r);                                                             \
-    }
-
-static D128 log1pSpecial(D128 x, Context *ctx) {
-    if (d128_isZER(x)) {
-        // As libbid, which computes x * -x + x: -0 when rounding down.
-        int32_t q = (d128_qExp(x) < 0) ? 2 * d128_qExp(x) : d128_qExp(x);
-        return d128_zero(d128_signFlag(x) || (ctx->round == ROUND_TOWARD_NEGATIVE), q);
-    }
-    return d128_lnp1_ctx(x, ctx);
-}
 
 static D128 powSpecial(D128 x, D128 y, Context *ctx) {
     if (d128_isZER(x) && d128_isFNZ(y) && !d128_signFlag(y)) {
@@ -41,9 +21,6 @@ static D128 powSpecial(D128 x, D128 y, Context *ctx) {
     }
     return d128_pow_ctx(x, y, ctx);
 }
-
-UNARY(d128bid_expm1, d128_expm1_ctx)
-UNARY(d128bid_log1p, log1pSpecial)
 
 BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 

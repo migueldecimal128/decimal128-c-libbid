@@ -9,6 +9,9 @@
 // (z + the residue) * 10^e, rounded, with every flag.
 BID_UINT128 d128bid_wide_result(bool neg, u128 z, int e, Residue residue, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
+// A result very slightly above (or below) c * 10^q in magnitude, by less than a tenth of a unit in the 34th digit.
+BID_UINT128 d128bid_nudge(bool neg, u128 c, int q, bool above, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+
 // |x| = c * 10^q, nonzero. For gamma: at a negative x, frac = fracC * 10^fracQ is the
 // distance to the nearest integer, not 0, and odd says whether floor |x| is odd.
 BID_UINT128 d128bid_wide_gamma(bool log, bool xneg, u128 c, int q, u128 fracC, int fracQ, bool odd,
