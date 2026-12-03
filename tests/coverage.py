@@ -20,7 +20,7 @@ BINARY = {"binary%s_to_bid128" % n for n in (80, 128)} | {"bid128_to_binary%s" %
 
 groups = [
     ("Provided", "", defined),
-    ("Not yet provided: binary80 and binary128", "", BINARY),
+    ("Not provided: binary80 and binary128", "", BINARY),
     ("Not provided: libbid's internal rounding helpers",
      "Declared in libbid's header, but part of how it works inside.",
      {"bid_round64_2_18", "bid_round128_19_38", "bid_round192_39_57", "bid_round256_58_76"}),

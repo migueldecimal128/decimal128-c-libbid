@@ -71,7 +71,7 @@ decimal64 and binary floating point, and are out of scope.
 `bid_signalException` `bid_strtod128` `bid_testFlags` `bid_testSavedFlags` `bid_to_dpd128`
 `bid_wcstod128` `binary32_to_bid128` `binary64_to_bid128`
 
-## Not yet provided: binary80 and binary128 (4)
+## Not provided: binary80 and binary128 (4)
 
 `bid128_to_binary128` `bid128_to_binary80` `binary128_to_bid128` `binary80_to_bid128`
 

@@ -20,7 +20,7 @@ A drop-in replacement for the decimal128 (`bid128_*`) part of Intel's libbid
 
 Using any of these gives a link error.
 
-- **Binary float conversions, deferred (4):** `binary{80,128}_to_bid128` and
+- **binary80 and binary128 conversions, not provided (4):** `binary{80,128}_to_bid128` and
   `bid128_to_binary{80,128}`
 - The `bid32_*` and `bid64_*` operations, and libgcc's `__bid_*td*` functions.
 
