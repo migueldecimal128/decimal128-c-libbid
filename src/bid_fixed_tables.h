@@ -9,6 +9,9 @@ static const uint64_t FIXED_LN2[4] = {0x8a0d175b8baafa2cu, 0x40f343267298b62du, 
 // ln 2, 512 fraction bits; 1 / ln 2, 511 fraction bits
 static const uint64_t FIXED_LN2_512[8] = {0x27573b291169b825u, 0xed2eae35c1382144u, 0x559552fb4afa1b10u, 0xe7b876206debac98u, 0x8a0d175b8baafa2bu, 0x40f343267298b62du, 0xc9e3b39803f2f6afu, 0xb17217f7d1cf79abu};
 static const uint64_t FIXED_INVLN2_511[8] = {0xc4bfaf0353df39b3u, 0xea90b9e60c4a909fu, 0x24d92f75c16be0b3u, 0xde1c43f755176cd6u, 0x8b25166cd1a13247u, 0xeb577aa8dd695a58u, 0xbe87fed0691d3e88u, 0xb8aa3b295c17f0bbu};
+// ln 10, 512 fraction bits and an integer word; 1 / ln 10, 512 fraction bits
+static const uint64_t FIXED_LN10_512[9] = {0xee3de2100b945b5au, 0xb1889061042f8b6bu, 0x31c32f00b17c35a0u, 0x58bc0b5ec6a04173u, 0x0f187a0807c0b5cau, 0x8a3fb3e76977e43au, 0xa95b58ae0b4c28a3u, 0x4d763776aaa2b05bu, 0x0000000000000002u};
+static const uint64_t FIXED_INVLN10_512[8] = {0x37d15c696466d3dau, 0x8c671decfe9c6e5eu, 0x4911aac96323250au, 0x3aa1277d0a0179f9u, 0x1d1f96a27bc7529eu, 0x1f71a30122e4d101u, 0x9aadd557d699ee19u, 0x6f2dec549b9438cau};
 // 10^-(16 j) is the row / 2^the shift, rounded down
 static const uint64_t FIXED_P10[6][4] = {
     {0x0000000000000000u, 0x0000000000000000u, 0x0000000000000000u, 0x8000000000000000u},

@@ -26,6 +26,9 @@ print("static const uint64_t FIXED_LN2[4] = %s;" % words(fixed(D(2).ln(), 256), 
 print("// ln 2, 512 fraction bits; 1 / ln 2, 511 fraction bits")
 print("static const uint64_t FIXED_LN2_512[8] = %s;" % words(fixed(D(2).ln(), 512), 8))
 print("static const uint64_t FIXED_INVLN2_511[8] = %s;" % words(fixed(1 / D(2).ln(), 511), 8))
+print("// ln 10, 512 fraction bits and an integer word; 1 / ln 10, 512 fraction bits")
+print("static const uint64_t FIXED_LN10_512[9] = %s;" % words(fixed(D(10).ln(), 512), 9))
+print("static const uint64_t FIXED_INVLN10_512[8] = %s;" % words(fixed(1 / D(10).ln(), 512), 8))
 rows, shifts = [], []
 for j in range(0, 81, 16):
     p = 10**j

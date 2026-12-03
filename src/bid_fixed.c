@@ -75,12 +75,17 @@ bool d128bid_fixed_slow(FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd, _I
             r %= d;
         }
     }
-    bool log = (fn == FIXED_LOG) || (fn == FIXED_LOG2);
+    bool log = (fn == FIXED_LOG) || (fn == FIXED_LOG2) || (fn == FIXED_LOG10);
     if (fn == FIXED_EXP2) { // e^(x ln 2)
         uint64_t x9[9];
         for (int i = 0; i < 9; i++) x9[i] = y[i];
         mul512(x9, FIXED_LN2_512);
         for (int i = 0; i < 9; i++) y[i] = x9[i];
+    }
+    if (fn == FIXED_EXP10) { // e^(x ln 10); x has no integer part
+        uint64_t p[17];
+        words_mul(p, y, 8, FIXED_LN10_512, 9);
+        for (int i = 0; i < 9; i++) y[i] = p[i + 8];
     }
     // |x|^13 < 2^-512. Horner, from the last term: s = 1 + s x / n, or 1/n - s x.
     uint64_t s[9] = {0};
@@ -107,6 +112,7 @@ bool d128bid_fixed_slow(FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd, _I
         mul512(s, FIXED_INVLN2_511);
         sh = 511;
     }
+    if (fn == FIXED_LOG10) mul512(s, FIXED_INVLN10_512);
     int d = q + digitLen_u128((uint64_t)c, (uint64_t)(c >> 64)) - 1;
     return d128bid_fixed_round(s, 9, sh, d, neg, 240, rnd, pfpsf, res);
 }

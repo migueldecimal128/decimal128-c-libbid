@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// log and log2: x = c * 10^q and c = 2^e m, so ln x = q ln 10 + e ln 2 + ln m, in fixed
-// point. For log2 that is divided by ln 2.
+// log, log2 and log10: x = c * 10^q and c = 2^e m, so ln x = q ln 10 + e ln 2 + ln m, in fixed
+// point. For log2 that is divided by ln 2, and for log10 by ln 10.
 #include "bid_explog.h"
 
 #include "D128Log.h"
@@ -13,6 +13,8 @@ static PRIM_NOINLINE BID_UINT128 logGeneral(BID_UINT128 x, _IDEC_round rnd_mode,
     return bid_ofEngine(r);
 }
 
+typedef enum { BASE_E, BASE_2, BASE_10 } Base;
+
 // s = s / ln 2, half as large: 1 / ln 2 < 2, taken with 255 fraction bits
 PRIM_ALWAYS_INLINE void divideByLn2(uint64_t s[4]) {
     uint64_t p[8];
@@ -20,10 +22,17 @@ PRIM_ALWAYS_INLINE void divideByLn2(uint64_t s[4]) {
     for (int i = 0; i < 4; i++) s[i] = p[i + 4];
 }
 
+// s = s / ln 10
+PRIM_ALWAYS_INLINE void divideByLn10(uint64_t s[4]) {
+    uint64_t p[8];
+    words_mul(p, s, 4, FIXED_INVLN10_512 + 4, 4);
+    for (int i = 0; i < 4; i++) s[i] = p[i + 4];
+}
+
 // ln(1 + d * 10^q) or, when neg, ln(1 - d * 10^q), both below 2^-16: the series, with 192
-// bits kept after the leading zeros. The error is below 2^-187 of the result. With two,
-// log2 of it.
-static PRIM_NOINLINE bool logNear1(bool two, u128 d, int q, bool neg, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+// bits kept after the leading zeros. The error is below 2^-187 of the result. In
+// another base, its log.
+static PRIM_NOINLINE bool logNear1(Base base, u128 d, int q, bool neg, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
     uint64_t p[7];
     int sh = words_decimal(p, d, q), top = 6;
     while (p[top] == 0) top--;
@@ -44,15 +53,17 @@ static PRIM_NOINLINE bool logNear1(bool two, u128 d, int q, bool neg, _IDEC_roun
     uint64_t m[4] = {y.w[0], y.w[1], y.w[2], carry};
     int guess = q + digitLen_u128((uint64_t)d, (uint64_t)(d >> 64)) - 1;
     int shift = 192 + g;
-    if (two) {
+    if (base == BASE_2) {
         divideByLn2(m);
         shift--;
+    } else if (base == BASE_10) {
+        divideByLn10(m);
     }
     if (d128bid_fixed_round(m, 4, shift, guess, neg, 70, rnd_mode, pfpsf, res)) return true;
-    FixedFn fn = two ? FIXED_LOG2 : FIXED_LOG;
+    FixedFn fn = (base == BASE_2) ? FIXED_LOG2 : (base == BASE_10) ? FIXED_LOG10 : FIXED_LOG;
     if ((guess < -12) && d128bid_fixed_slow(fn, neg, d, q, rnd_mode, pfpsf, res)) return true;
-    // Still undecided, which no input is known to be: log has the engine, log2 takes it as is.
-    return two && d128bid_fixed_round(m, 4, shift, guess, neg, 0, rnd_mode, pfpsf, res);
+    // Still undecided, which no input is known to be: log has the engine, the others take it as is.
+    return (base != BASE_E) && d128bid_fixed_round(m, 4, shift, guess, neg, 0, rnd_mode, pfpsf, res);
 }
 
 // Whether x = 2^n. 2^n fits 34 digits from n = -48 to 112; no other log2 is exact.
@@ -72,20 +83,32 @@ static PRIM_NOINLINE bool powerOfTwo(u128 c, int q, int *n) {
     return true;
 }
 
-PRIM_ALWAYS_INLINE BID_UINT128 logAny(bool two, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+// Whether x = 10^n; no other log10 is exact.
+PRIM_ALWAYS_INLINE bool powerOfTen(u128 c, int q, int *n) {
+    int digits = digitLen_u128((uint64_t)c, (uint64_t)(c >> 64));
+    *n = q + digits - 1;
+    return c == bid_ten(digits - 1);
+}
+
+PRIM_ALWAYS_INLINE BID_UINT128 wholeResult(int n) {
+    return bid_make((n < 0) ? -n : n, (int64_t)(((uint64_t)(n < 0) << 63) | (UINT64_C(6176) << 49)));
+}
+
+PRIM_ALWAYS_INLINE BID_UINT128 logAny(Base base, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
     if (!bid_admit(x) || ((c0 | c1) == 0) || ((x.w[1] >> 63) != 0)) return logGeneral(x, rnd_mode, pfpsf);
     u128 c = u128_of(c1, c0);
-    int q = bid_qExp(x);
+    int q = bid_qExp(x), n;
     BID_UINT128 res;
+    if ((base == BASE_10) && powerOfTen(c, q, &n)) return wholeResult(n);
     if ((q <= 0) && (q >= -34)) {
         u128 one = u128_of(p10hi(-q), p10lo(-q));
         bool below = c < one;
         u128 d = below ? one - c : c - one;
         if (d == 0) return logGeneral(x, rnd_mode, pfpsf);
         if (d < (one >> 16)) {
-            if (logNear1(two, d, q, below, rnd_mode, pfpsf, &res)) return res;
-            return logGeneral(x, rnd_mode, pfpsf); // never, for log2
+            if (logNear1(base, d, q, below, rnd_mode, pfpsf, &res)) return res;
+            return logGeneral(x, rnd_mode, pfpsf); // never, for log2 and log10
         }
     }
     // m = 1 + v
@@ -96,10 +119,12 @@ PRIM_ALWAYS_INLINE BID_UINT128 logAny(bool two, BID_UINT128 x, _IDEC_round rnd_m
     addMultiple(s, FIXED_LN2, 0, e);
     lnCore(v, s);
     // Below 6 last bits of error, and 10 for log2. |ln x| >= 2^-17 here, so that is below
-    // 2^-62 of a unit in the last place.
+    // 2^-62 of a unit in the last place. For log10 both are smaller by ln 10, but for the last
+    // bit lost by the division.
     bool neg = (int64_t)s[3] < 0;
     if (neg) words_negate(s, 4);
-    if (two) {
+    if (base == BASE_10) divideByLn10(s);
+    if (base == BASE_2) {
         divideByLn2(s);
         s[3] = (s[3] << 1) | (s[2] >> 63); // and not half as large
         s[2] = (s[2] << 1) | (s[1] >> 63);
@@ -114,13 +139,9 @@ PRIM_ALWAYS_INLINE BID_UINT128 logAny(bool two, BID_UINT128 x, _IDEC_round rnd_m
         t = (uint64_t)u;
     }
     if (d128bid_fixed_round(s, 4, 192, guess, neg, 58, rnd_mode, pfpsf, &res)) return res;
-    if (!two) return logGeneral(x, rnd_mode, pfpsf);
+    if (base == BASE_E) return logGeneral(x, rnd_mode, pfpsf);
     // An exact log2 is always undecided.
-    int n;
-    if (powerOfTwo(c, q, &n)) {
-        res = bid_make((n < 0) ? -n : n, (int64_t)(((uint64_t)(n < 0) << 63) | (UINT64_C(6176) << 49)));
-        return res;
-    }
+    if ((base == BASE_2) && powerOfTwo(c, q, &n)) return wholeResult(n);
     d128bid_fixed_round(s, 4, 192, guess, neg, 0, rnd_mode, pfpsf, &res); // as for logNear1
     return res;
 }
@@ -129,10 +150,17 @@ BID_UINT128 d128bid_log(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf)
 BID_UINT128 d128bid_log2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 BID_UINT128 d128bid_log(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    return logAny(false, x, rnd_mode, pfpsf);
+    return logAny(BASE_E, x, rnd_mode, pfpsf);
 }
 
 // Zeros, infinities, NaNs, negative numbers and 1 are as for log.
 BID_UINT128 d128bid_log2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    return logAny(true, x, rnd_mode, pfpsf);
+    return logAny(BASE_2, x, rnd_mode, pfpsf);
+}
+
+BID_UINT128 d128bid_log10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+
+// As for log2.
+BID_UINT128 d128bid_log10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+    return logAny(BASE_10, x, rnd_mode, pfpsf);
 }
