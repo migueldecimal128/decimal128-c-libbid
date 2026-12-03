@@ -38,3 +38,10 @@ BID_UINT128 d128bid_wide_erf(bool complement, bool xneg, u128 c, int q, _IDEC_ro
     if (erfs_12(complement, xneg, c, q, rnd_mode, pfpsf, &r)) return r;
     return undecided(pfpsf);
 }
+
+BID_UINT128 d128bid_wide_trig(WideTrig fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+    BID_UINT128 r;
+    if (trig_6(fn, xneg, c, q, rnd_mode, pfpsf, &r)) return r;
+    if (trig_12(fn, xneg, c, q, rnd_mode, pfpsf, &r)) return r;
+    return undecided(pfpsf);
+}

@@ -5,6 +5,7 @@ bid128_cbrt
 bid128_class
 bid128_copy
 bid128_copySign
+bid128_cos
 bid128_div
 bid128_erf
 bid128_erfc
@@ -93,8 +94,10 @@ bid128_signaling_less_equal
 bid128_signaling_less_unordered
 bid128_signaling_not_greater
 bid128_signaling_not_less
+bid128_sin
 bid128_sqrt
 bid128_sub
+bid128_tan
 bid128_tgamma
 bid128_to_bid32
 bid128_to_bid64

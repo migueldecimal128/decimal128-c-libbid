@@ -16,12 +16,12 @@ for line in out.splitlines():
     if len(f) == 3 and f[1] == "T" and f[2].startswith(prefix + "__bid"):
         defined.add(f[2][len(prefix) + 2:])
 
-TRIG = {"bid128_" + n for n in "sin cos tan asin acos atan atan2 sinh cosh tanh asinh acosh atanh".split()}
+TRIG = {"bid128_" + n for n in "asin acos atan atan2 sinh cosh tanh asinh acosh atanh".split()}
 BINARY = {"binary%s_to_bid128" % n for n in (32, 64, 80, 128)} | {"bid128_to_binary%s" % n for n in (32, 64, 80, 128)}
 
 groups = [
     ("Provided", "", defined),
-    ("Never provided: trig", "", TRIG),
+    ("Not yet provided: trig", "", TRIG),
     ("Not yet provided: binary floating point", "", BINARY),
     ("Not provided: libbid's internal rounding helpers",
      "Declared in libbid's header, but part of how it works inside.",

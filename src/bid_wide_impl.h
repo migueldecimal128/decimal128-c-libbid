@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// lgamma, tgamma, erf and erfc in BN-word binary floating point: simple and slow, for what
+// lgamma, tgamma, erf, erfc, sin, cos and tan in BN-word binary floating point: simple and slow, for what
 // the fast paths do not decide. Included by bid_wide.c once for each BN.
 // A number is (-1)^neg * 0.w * 2^e, with the top bit of w set, or zero, with w all 0.
 // Each operation is right to a few last bits; BSAFE leaves 80 bits for all of them.
@@ -320,6 +320,50 @@ static bool X(erfs)(bool complement, bool xneg, u128 c, int q, _IDEC_round rnd_m
         }
     }
     return X(round)(v, safe, rnd_mode, pfpsf, res);
+}
+
+// x / pi, plus 1/2 if asked, is k + f. Returns f's distance to the nearest integer, whether
+// k is odd, whether f is above 1/2, and 1/2 less that distance. |x| = c * 10^q >= 10^-21.
+// The 7 words beyond BN cover 126 bits that a distance can lose, 70 for a small x, and c's 113.
+static bf X(turns)(u128 c, int q, bool plusHalf, bool *odd, bool *above, bf *toHalf) {
+    uint64_t w[WIDE_INV_PI_WORDS + 2], cw[2] = {(uint64_t)c, (uint64_t)(c >> 64)};
+    int n = BN + 7 + ((q > 0) ? q * 10 / 192 + 1 : 0); // log2(10) / 64 is below 10 / 192
+    words_mul(w, WIDE_INV_PI + WIDE_INV_PI_WORDS - n, n, cw, 2);
+    for (; q < 0; q += 19) {
+        uint64_t t = p10lo((q > -19) ? -q : 19);
+        u128 r = 0;
+        for (int i = n + 1; i >= 0; i--) {
+            r = (r << 64) | w[i];
+            w[i] = (uint64_t)(r / t);
+            r %= t;
+        }
+        if (q > -19) break;
+    }
+    for (; q > 0; q -= 19) { // only the lowest word of the integer is kept
+        uint64_t t = p10lo((q < 19) ? q : 19), carry = 0;
+        for (int i = 0; i <= n; i++) {
+            u128 v = (u128)w[i] * t + carry;
+            w[i] = (uint64_t)v;
+            carry = (uint64_t)(v >> 64);
+        }
+    }
+    if (plusHalf) w[n] += addCarry64(0, w[n - 1], UINT64_C(1) << 63, &w[n - 1]);
+    *odd = (w[n] & 1) != 0;
+    *above = (w[n - 1] >> 63) != 0;
+    if (*above) words_negate(w, n);
+    bf d = X(norm)(w, n, 0, false);
+    words_negate(w, n);
+    w[n - 1] ^= UINT64_C(1) << 63;
+    *toHalf = X(norm)(w, n, 0, false);
+    return d;
+}
+
+static bool X(trig)(WideTrig fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+    bool odd, above;
+    bf toHalf, v = X(sinpi)(X(turns)(c, q, fn == WIDE_COS, &odd, &above, &toHalf));
+    if (fn == WIDE_TAN) v = X(div)(v, X(sinpi)(toHalf));
+    v.neg = (fn == WIDE_SIN) ? (xneg != odd) : (fn == WIDE_COS) ? odd : (xneg != above);
+    return X(round)(v, BSAFE, rnd_mode, pfpsf, res);
 }
 
 #undef BSAFE

@@ -15,4 +15,8 @@ BID_UINT128 d128bid_wide_gamma(bool log, bool xneg, u128 c, int q, u128 fracC, i
                                _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_wide_erf(bool complement, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
+// Not for |x| below 10^-21.
+typedef enum { WIDE_SIN, WIDE_COS, WIDE_TAN } WideTrig;
+BID_UINT128 d128bid_wide_trig(WideTrig fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
+
 #endif

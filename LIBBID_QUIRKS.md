@@ -101,11 +101,11 @@ each one is not known beyond these examples. readtest has no line for either.
 ## Math functions (decided 2026-12-02)
 
 - **D4.** `exp`, `exp2`, `exp10`, `expm1`, `log`, `log2`, `log10`, `log1p`, `pow`, `cbrt`,
-  `hypot`, `erf`, `erfc`, `lgamma` and `tgamma` are computed by this library's own methods.
+  `hypot`, `erf`, `erfc`, `lgamma`, `tgamma`, `sin`, `cos` and `tan` are computed by this library's own methods.
   They are meant to be correctly rounded. `exp10`, `expm1`, `log10`, `log1p` and
   `pow` use the engine, and some of their results near a rounding boundary, mostly for tiny
   inputs, can be off by one in the last digit. `cbrt` is always right. The others (2026-12-02) had no wrong result
-  in their tests; the error limits of `erf`, `erfc`, `lgamma` and `tgamma` are estimates,
+  in their tests; the error limits of `erf`, `erfc`, `lgamma`, `tgamma`, `sin`, `cos` and `tan` are estimates,
   not proofs. For inputs that are not
   a zero, infinity or NaN, these can differ from libbid:
   - **the value.** Often by a digit or two in the last place. Sometimes by a lot: libbid's
@@ -116,6 +116,8 @@ each one is not known beyond these examples. readtest has no line for either.
     is 1 written with 34 digits.
   - **`erfc(Infinity)`.** libbid gives 0E-6176 and raises underflow and inexact on macOS
     arm64, but its readtest expects an exact 0. This library gives 0 and no flags.
+  - **`cos(0)`.** libbid on macOS arm64 gives an inexact 1 with 34 digits, or the next number
+    above it when rounding up, but its readtest expects an exact 1. This library gives an exact 1.
 
 ### `pow` with a whole-number power
 
