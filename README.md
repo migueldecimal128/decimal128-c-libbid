@@ -71,6 +71,10 @@ Needs Python 3, and gcc or clang, on a little-endian 64-bit machine. No Windows 
 decimal128-c at commit `e9803e71a208c4b26f2faf7807b39b6ac6a59147`. Fixes made in
 decimal128-c after that commit have to be copied here by hand.
 
+Add, subtract, multiply, divide and fused multiply-add do not need it when rounding
+ties to even, and work on the stored words directly (`src/bid128_addsub.c` and others).
+Everything else converts to the engine's form and back.
+
 The build gives its global names a prefix (`src/engine_names.h`), so they cannot
 clash with a program's own.
 

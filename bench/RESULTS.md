@@ -1,4 +1,4 @@
-# Speed, before the engine change (Phase 9)
+# Speed
 
 `run.py` builds and times Intel's library, this one, and the decimal128-c engine
 alone, each in its own program, on the numbers in decimal128-resources `swept`.
@@ -6,6 +6,47 @@ alone, each in its own program, on the numbers in decimal128-resources `swept`.
 "raw" calls decimal128-c directly, through its functions that report flags. For
 ties-to-even they are slower than the kernels this library now uses, so "ours" can be
 faster than "raw".
+
+## Apple M3 Pro, macOS 26.6.2, Apple clang 21, 2026-12-02, arithmetic without conversion
+
+Add, subtract, multiply, divide and FMA work on the stored BID words (Phase 9).
+Configuration `000`, all three with `-O3 -march=native`, no link-time optimization.
+c-libbid dbbff04 plus that change, decimal128-c e9803e7, resources a8e0e7d. "spread" is
+as below.
+
+```
+Nanoseconds per call, median of 7 runs. raw is decimal128-c alone.
+                 intel      ours       raw  ours/intel    spread
+add_SQ_ss         8.36      3.49      1.38        0.42     14.1%
+sub_SQ_ss         9.68      4.37      1.36        0.45     13.0%
+add_NQ_ss         8.12      6.20      3.74        0.76      8.3%
+sub_NQ_ss         9.37      6.26      4.25        0.67      6.2%
+add_MQ_ss         8.52      5.93      5.07        0.70      5.6%
+sub_MQ_ss         9.79      5.96     14.61        0.61      5.3%
+add_OQ_ss        12.89     13.53     17.72        1.05      7.2%
+sub_OQ_ss        16.45     13.47     26.17        0.82      8.2%
+less              6.31     11.67      5.70        1.85      4.5%
+add_FQ_ss         8.40     10.00     11.87        1.19      7.1%
+sub_FQ_ss        10.46     11.17     17.63        1.07      5.5%
+mul_CP           22.66      3.13      1.40        0.14     14.7%
+mul_WP           32.87     13.99     27.43        0.43      6.1%
+mul_XP           42.78     13.85     30.93        0.32      5.2%
+div_CD           36.27     10.99     36.15        0.30      5.1%
+div_WD           37.71     13.88     42.95        0.37     12.4%
+div_XD           38.49     22.23     46.48        0.58      6.8%
+div_ET           10.87      9.83      8.77        0.90      8.8%
+div_PT           10.73      3.45      4.58        0.32      6.9%
+fma_FN           81.58     25.83     45.18        0.32      6.8%
+fma_FF           57.10     23.11     46.30        0.40      8.1%
+add_money         9.11      2.00      1.68        0.22      7.7%
+sub_money        10.05      3.14      2.04        0.31      9.0%
+to_int64          5.94     10.58      7.47        1.78      9.8%
+to_string        18.70     23.69         -        1.27      7.6%
+from_string      32.69     60.23         -        1.84      6.5%
+sqrt             70.81    162.29    158.41        2.29      2.1%
+log             200.44   1987.06   1996.95        9.91      7.3%
+exp             205.93   1858.64   1884.40        9.03      5.9%
+```
 
 ## Apple M3 Pro, macOS 26.6.2, Apple clang 21, 2026-12-02, after the kernels
 
