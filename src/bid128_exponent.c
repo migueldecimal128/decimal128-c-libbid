@@ -72,9 +72,9 @@ BID_UINT128 d128bid_scalbnRest(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC
     if (coeff == 0) {
         expon = (expon < 0) ? 0 : (expon > maxExpon) ? maxExpon : expon;
     } else if (expon > maxExpon) {
-        // libbid pads with zeros until the coefficient's high word reaches that of
-        // 10^33. Just below 10^33 it stops one digit early and overflows.
-        while ((uint64_t)(coeff >> 64) < 0x314dc6448d93u && expon > maxExpon) {
+        // Pad with zeros while there is room. libbid stops one digit early just below
+        // 10^33, and overflows (LIBBID_QUIRKS.md, D7).
+        while (coeff < bid_ten(33) && expon > maxExpon) {
             coeff *= 10;
             expon--;
         }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Small things readtest does not check, including Q8, Q9 and Q15 to Q20 in LIBBID_QUIRKS.md. Also
-// links against Intel's libbid.a.
+// Small things readtest does not check, including Q9, Q15 to Q20 and D7 in LIBBID_QUIRKS.md. Also
+// links against Intel's libbid.a, where the D7 checks fail.
 #include <stdint.h>
 #include <stdio.h>
 
@@ -45,9 +45,15 @@ static void checkScalb(const char *name, BID_UINT128 x, int n, unsigned int flag
 }
 
 int main(void) {
-    // Q8: 33 digits just below 10^33 at the top exponent, times 10
+    // D7: 33 digits just below 10^33 at the top exponent, times 10
     BID_UINT128 below = {{5, 0x5ffe314dc6448d93u}};
-    checkScalb("Q8", below, 1, 0, 0x7800000000000000u, 0, 0x28);
+    checkScalb("D7", below, 1, 0, 0x5fffed09bead87beu, 0x0000000000000032u, 0);
+    BID_UINT128 nines = {{0x38c15b09ffffffffu, 0x5ffe314dc6448d93u}};
+    checkScalb("D7, 33 nines", nines, 1, 0, 0x5fffed09bead87c0u, 0x378d8e63fffffff6u, 0);
+    checkScalb("33 nines, overflow", nines, 2, 0, 0x7800000000000000u, 0, 0x28);
+    // 10^33 has 34 digits, so there is no room
+    BID_UINT128 full = {{0x38c15b0a00000000u, 0x5ffe314dc6448d93u}};
+    checkScalb("34 digits, overflow", full, 1, 0, 0x7800000000000000u, 0, 0x28);
     // a smaller coefficient is padded as it should be
     BID_UINT128 one = {{1, 0x5ffe000000000000u}};
     checkScalb("padded", one, 1, 0, 0x5ffe000000000000u, 10, 0);

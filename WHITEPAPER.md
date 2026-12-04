@@ -111,9 +111,10 @@ Keeping 34 digits until the end avoids rounding to 16 digits at every step.
    ways to write one value with different exponents, such as 1, 1.0 and 1.00. Where
    libbid's choice differs from the one IEEE 754-2019 prefers, this library gives the
    preferred one. The value is the same (D5).
-3. **Four libbid bugs are not copied:** wrong underflow flags in `fma` and in `div`, a wrong
-   `fma` result on overflow, and `lrint` and `lround` treating `long` as 32 bits on 64-bit
-   ARM (D1 to D3, and D6).
+3. **Five libbid bugs are not copied:** wrong underflow flags in `fma` and in `div`, a wrong
+   `fma` result on overflow, `scalbn` and its relatives giving infinity for some finite
+   results, and `lrint` and `lround` treating `long` as 32 bits on 64-bit ARM (D1 to D3, D6
+   and D7).
 
 The codes in parentheses refer to `LIBBID_QUIRKS.md`.
 

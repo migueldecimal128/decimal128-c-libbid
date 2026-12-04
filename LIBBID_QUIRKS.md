@@ -27,7 +27,6 @@ The tests are in `tests/test_misc.c`.
 
 | | What libbid does | Expected |
 |---|---|---|
-| Q8 | A coefficient just below 10^33, whose high word equals 10^33's, is not padded by its last possible digit, so it overflows one exponent early | a finite result |
 | Q9 | As Q7: an inexact flag already set makes an exact tiny result underflow | no underflow |
 
 ## `bid_strtod128`, `bid_wcstod128` (`bid_strtod.h`)
@@ -128,6 +127,23 @@ x86-64. Seen in `bid128qd_div` and `bid128_div`.
   examples. In both, libbid raises nothing if inexact was off before the call.
   - 500000000000000000000000000E-5906 / 1000000000E+283 = 50000E-6176, rounding up
   - 2504411707476000000000000000E-6158 / 8E+20 = 3130514634345000000000000E-6176, ties-to-even
+
+## `bid128_scalbn`, `ldexp`, `scalbln` (`bid128_scalb.c`)
+
+Fixed here on 2026-12-03. It was Q8 until then, and was copied.
+
+- **D7, infinity instead of a finite number.** To make a large exponent fit, these functions
+  multiply the coefficient by 10 and lower the exponent by 1, as often as needed. That works
+  while the coefficient has fewer than 34 digits, so is below 10^33. libbid checks only the
+  top 64 bits of the coefficient. If they equal those of 10^33, it stops one digit early, and
+  gives infinity with overflow and inexact. This happens
+  when the coefficient, at the start or after some of the multiplying, is from
+  314DC6448D930000000000000000 (hex), which is 10^33 - 4089650035136921600, up to 10^33 - 1,
+  and the exponent is still too large.
+  For example, 999999999999999999999999999999999 scaled by 6112 should give
+  9999999999999999999999999999999990E+6111 with no flags. libbid gives infinity.
+  Bloomberg fixed this in the copy of libbid (2.0 Update 1) that comes with its BDE library, in
+  2017, and added tests for it. 2.0 Update 4 still has the bug, and fails those tests.
 
 ## Exponents of exact results (decided 2026-12-03)
 
