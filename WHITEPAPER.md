@@ -17,6 +17,10 @@ that part can switch by linking to a different file. Its source code does not ch
   and an Intel Core i9. Of 198 isolated operator/function cases,
   this library is faster in 155 and slower in 24 on the M3 Pro. On the Core i9, it is faster
   in 166 and slower in 25.
+- **It works in a large real program.** The MongoDB database passed all its decimal tests
+  with this library in place of Intel's. Queries that do decimal arithmetic ran 1.1 to 3.0
+  times as fast. Sorting and indexing were unchanged, and a query using `sin` took 29 times
+  as long (see `MONGODB_CASE_STUDY.md`).
 - **It gives the right answer more often.** In about 9 million published tests, none was
   failed by this library and passed by Intel's. Intel's fails 16 that this library passes.
   In another 260, both libraries give the same answer, but not the one the test expects
@@ -120,7 +124,7 @@ The codes in parentheses refer to `LIBBID_QUIRKS.md`.
 
 ## 4. How we know it is compatible
 
-We checked it in four ways.
+We checked it in five ways.
 
 ### Intel's own tests
 
@@ -154,6 +158,13 @@ M3 Pro and the Core i9.
 
 These applications use only part of the library. They use no trigonometry, for example,
 and were tested in one configuration.
+
+### MongoDB
+
+We built the MongoDB database with this library in place of its copy of Intel's, and changed
+no MongoDB code. Its 163 decimal tests pass, as do 42 tests of libmongocrypt, its encryption
+library. On a running server, 20 queries over 1 million documents gave the same answers as
+with Intel's library. Details are in `MONGODB_CASE_STUDY.md`.
 
 ### Nine million published tests
 
@@ -227,6 +238,13 @@ turning answers into text. Reading files and starting the program are not counte
 The speedups held steady. From one run to the next, this library's time divided by Intel's
 moved by at most 0.04, over 4 runs on the M3 Pro and 8 on the Core i9. In one of the
 Core i9's 112 timings (Intel's, in telco), two clocks disagreed. It is included in the table.
+
+### MongoDB server
+
+On a running MongoDB server, queries that do decimal arithmetic on every document ran 1.1 to
+3.0 times as fast as with Intel's library, measured as whole-query time. Sorting and indexing
+were unchanged, and a query using `sin` took 29 times as long. Details are in
+`MONGODB_CASE_STUDY.md`.
 
 ### Isolated operations
 
@@ -443,6 +461,7 @@ run these yet.
 | Five applications | `decimal128-app-benchmark` | `python3 runner/libbid_direct.py` |
 | 198 isolated operator/function cases | `decimal128-app-benchmark` | `runner/libbid_ops.sh` |
 | `pow` accuracy | *to be added* | |
+| MongoDB | `MONGODB_CASE_STUDY.md`, section 7 | |
 
 The applications are in a separate repository because most are under the GPL license. This
 library contains none of their code.
