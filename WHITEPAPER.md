@@ -19,6 +19,8 @@ that part can switch by linking to a different file. Its source code does not ch
   in 166 and slower in 25.
 - **It gives the right answer more often.** In about 9 million published tests, none was
   failed by this library and passed by Intel's. Intel's fails 16 that this library passes.
+  In another 260, both libraries give the same answer, but not the one the test expects
+  (section 4).
 - **It is open source,** under the MIT license. A few files come from Intel's library and
   keep Intel's BSD license.
 
@@ -44,7 +46,7 @@ are similar (section 5).
 
 **Accuracy.** Some libbid math functions get the last digit wrong, and `pow` can be much
 further off. To raise a number to a whole power, libbid multiplies repeatedly and rounds
-each time, so the errors build up. For 10 years of daily compound interest, its middle
+each time, so the errors build up. For 10 years of daily compound interest, its median (middle)
 error in our test was 1,370 units in the last (34th) digit. This library's worst was 0.49,
 where 0.50 is the best any library can promise.
 
@@ -72,10 +74,17 @@ operations, and conversions to and from other formats.
 
 It leaves out:
 
-- arithmetic that gives decimal32 or decimal64 results
+- nearly all decimal32 and decimal64 functions: arithmetic, comparisons, math, and
+  conversion to and from text. What is provided is conversion to and from decimal128, and
+  the functions below that take decimal64 inputs
 - conversions to and from 80-bit and 128-bit binary numbers
+- four internal helper functions that Intel's header declares
 
 A program that needs one of those gets a link error. It cannot get a wrong answer by accident.
+
+Adding Intel's library to the link to supply the missing functions can fail, because both
+libraries define some of the same names. Programs that also call `bid32_*` or `bid64_*`
+functions are not supported yet.
 
 ### Programs that use decimal64
 
@@ -88,6 +97,9 @@ Such a program can **store numbers in decimal64 and calculate in decimal128:**
   numbers and give a decimal128 result. For example, `bid128dd_add` adds two decimal64
   numbers. The program does not have to convert them first.
 - **Results:** `bid128_to_bid64` turns a decimal128 result into decimal64, for storing.
+- **Text:** there is no `bid64_from_string` or `bid64_to_string`. To read a number, use
+  `bid128_from_string` and then `bid128_to_bid64`. To print one, use `bid64_to_bid128` and
+  then `bid128_to_string`. Reading a number with more than 34 digits this way rounds twice.
 
 Keeping 34 digits until the end avoids rounding to 16 digits at every step.
 
@@ -107,12 +119,14 @@ The codes in parentheses refer to `LIBBID_QUIRKS.md`.
 
 ## 4. How we know it is compatible
 
-We checked it in three ways.
+We checked it in four ways.
 
 ### Intel's own tests
 
 Intel supplies a test program with its library. We run it unchanged on the 225
-functions listed in `tests/intel_functions.txt`, and every test passes.
+functions listed in `tests/intel_functions.txt`, and every test passes. Intel's program has
+no tests for the other 15. They handle flags and the rounding mode, and two report which
+version of the IEEE 754 standard is followed.
 
 ### Five applications
 
@@ -180,6 +194,15 @@ Four limits:
 
 These tests run on every change, on Linux (x86-64 and ARM), in configuration `000`.
 
+### Random comparison of functions that take decimal64
+
+Intel's tests have few lines for some of the 20 functions that take decimal64 inputs and give
+a decimal128 result. `bid128dd_mul` has one. We compared all 20 with Intel's on random inputs, in
+configuration `000`: 200 million calls on the M3 Pro, and 40 million as x86-64 code emulated
+on it. Every answer was the same. The flags differed in 4 calls, all in `bid128qd_div`. We
+examined two, and in both Intel's library raises a wrong underflow flag (D6). This comparison
+is not in the repository.
+
 ## 5. Speed
 
 ### Whole applications
@@ -214,7 +237,7 @@ We timed 198 isolated operator/function cases, such as "add two prices" or "divi
 | This library is faster | 155 | 166 |
 | About the same (within 3%) | 19 | 7 |
 | Intel's is faster | 24 | 25 |
-| This library's time in the middle case, with Intel's as 1.00 | 0.65 | 0.61 |
+| This library's time in the median (middle) case, with Intel's as 1.00 | 0.65 | 0.61 |
 
 #### Where this library is much faster
 
@@ -281,10 +304,12 @@ Nearly all of the difference is tables of numbers: about 1,850 KB against 48 KB.
 
 ### How it was measured
 
+- **Machines:** Apple M3 Pro, and Intel Core i9-9880H (a 2.3 GHz laptop processor), both with
+  macOS 26. The isolated cases were compiled with Apple clang 21.
 - **The same build settings for both libraries:** optimization `-O3`, with no link-time
   optimization. The isolated-operation tests also used `-march=native`.
 - **Taking turns:** the libraries took turns, so that heat or background work affected both.
-- **Repeats:** the isolated cases ran in 4 sessions of 25 runs. Results moved by less than 1%
+- **Repeats:** the isolated cases ran in 4 sessions of 25 runs. Results moved by at most about 1%
   between sessions on the Core i9. On the M3 Pro they typically moved by 2.5%, and at most by 12%.
 - **Versions:** Intel's IntelRDFPMathLib20U4. For this library, commit 41df5e9 in the
   applications and de645be for isolated operations. The code is the same in both.
@@ -308,7 +333,7 @@ To raise a number to a whole power, libbid multiplies repeatedly and rounds each
 its error grows with the power. We raised 200 random numbers to each power, and compared
 the results with a 160-digit calculation (M3 Pro, 2026-12-03). Errors are in units of the last (34th) digit:
 
-| Power | libbid, middle error | libbid, worst error | this library, worst error |
+| Power | libbid, median error | libbid, worst error | this library, worst error |
 |---|--:|--:|--:|
 | 3 | 0.34 | 0.94 | 0.50 |
 | 10 | 1.8 | 5.6 | 0.50 |
@@ -399,7 +424,7 @@ would need more code and tables, for functions that financial programs rarely ca
 
 | Limit | What it means |
 |---|---|
-| decimal128 only | Arithmetic with decimal32 or decimal64 results is left out. Numbers stored in decimal64 can be calculated in decimal128 (section 3) |
+| decimal128 only | Nearly all decimal32 and decimal64 functions are left out, and adding Intel's library to supply them can fail to link. Numbers stored in decimal64 can be calculated in decimal128 (section 3) |
 | No Windows support | It needs gcc or clang, and a little-endian 64-bit machine |
 | Slow trigonometric and hyperbolic functions | 10 to 147 times as long as Intel's. Ordinary financial programs do not use them |
 | Accuracy is tested, not proved | For most math functions, we found no wrong result, but that is not a proof |
@@ -407,6 +432,9 @@ would need more code and tables, for functions that financial programs rarely ca
 | Two machines for the timings | Other processors may give different speedups |
 
 ## 9. How to repeat our tests
+
+This repository and `decimal128-app-benchmark` are private for now, so outside readers cannot
+run these yet.
 
 | Result | Where | Command |
 |---|---|---|
