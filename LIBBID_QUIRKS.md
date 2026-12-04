@@ -117,6 +117,18 @@ each one is not known beyond these examples. readtest has no line for either.
   of `long` everywhere. readtest's 64-bit lines pass here on ARM; on macOS arm64,
   2,075 of them fail in libbid. A libbid built with `-DBID_SIZE_LONG=8` should agree.
 
+## `bid128_div` (`bid128_div.c`)
+
+Found on 2026-12-03 by comparing with libbid on random inputs, on macOS arm64 and emulated
+x86-64. Seen in `bid128qd_div` and `bid128_div`.
+
+- **D6, wrong underflow flag.** libbid can raise underflow for an exact answer that is nonzero
+  and smaller than 1E-6143, if the inexact flag was already on before the call. This library
+  does not. The results are the same. Exactly which inputs trigger it is not known beyond two
+  examples. In both, libbid raises nothing if inexact was off before the call.
+  - 500000000000000000000000000E-5906 / 1000000000E+283 = 50000E-6176, rounding up
+  - 2504411707476000000000000000E-6158 / 8E+20 = 3130514634345000000000000E-6176, ties-to-even
+
 ## Exponents of exact results (decided 2026-12-03)
 
 - **D5.** Where libbid's exponent for an exact result differs from IEEE 754-2019 (5.2 and 9.2.2),
