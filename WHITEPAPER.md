@@ -77,6 +77,20 @@ It leaves out:
 
 A program that needs one of those gets a link error. It cannot get a wrong answer by accident.
 
+### Programs that use decimal64
+
+decimal64 is the half-size format. It holds 16 digits, against 34 for decimal128. Because
+it takes half the memory, a program may want to use it for large tables of numbers.
+
+Such a program can **store numbers in decimal64 and calculate in decimal128:**
+
+- **Inputs:** `add`, `sub`, `mul`, `div`, `fma` and `sqrt` have versions that take decimal64
+  numbers and give a decimal128 result. For example, `bid128dd_add` adds two decimal64
+  numbers. The program does not have to convert them first.
+- **Results:** `bid128_to_bid64` turns a decimal128 result into decimal64, for storing.
+
+Keeping 34 digits until the end avoids rounding to 16 digits at every step.
+
 ### What is different on purpose
 
 1. **Math functions** use new methods meant to give the correctly rounded result. Their
@@ -385,7 +399,7 @@ would need more code and tables, for functions that financial programs rarely ca
 
 | Limit | What it means |
 |---|---|
-| decimal128 only | Arithmetic with decimal32 or decimal64 results is left out |
+| decimal128 only | Arithmetic with decimal32 or decimal64 results is left out. Numbers stored in decimal64 can be calculated in decimal128 (section 3) |
 | No Windows support | It needs gcc or clang, and a little-endian 64-bit machine |
 | Slow trigonometric and hyperbolic functions | 10 to 147 times as long as Intel's. Ordinary financial programs do not use them |
 | Accuracy is tested, not proved | For most math functions, we found no wrong result, but that is not a proof |
