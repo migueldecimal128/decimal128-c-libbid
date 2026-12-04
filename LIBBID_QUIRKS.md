@@ -27,7 +27,7 @@ The tests are in `tests/test_misc.c`.
 
 | | What libbid does | Expected |
 |---|---|---|
-| Q9 | As Q7: an inexact flag already set makes an exact tiny result underflow | no underflow |
+| Q9 | As Q6: an inexact flag already set makes an exact tiny result underflow | no underflow |
 
 ## `bid_strtod128`, `bid_wcstod128` (`bid_strtod.h`)
 
@@ -68,7 +68,7 @@ The tests are in `tests/test_misc.c`.
 | | What libbid does | Expected |
 |---|---|---|
 | Q19 | Widening a NaN from decimal32 or decimal64 multiplies its payload by a power of ten, and narrowing one divides it, so a small payload is lost | the same payload |
-| Q20 | As Q7, when converting to decimal32 or decimal64: an inexact flag already set makes an exact tiny result underflow | no underflow |
+| Q20 | As Q6, when converting to decimal32 or decimal64: an inexact flag already set makes an exact tiny result underflow | no underflow |
 
 ## Binary floating point (`bid_binarydecimal.c`)
 
@@ -142,8 +142,16 @@ Fixed here on 2026-12-03. It was Q8 until then, and was copied.
   and the exponent is still too large.
   For example, 999999999999999999999999999999999 scaled by 6112 should give
   9999999999999999999999999999999990E+6111 with no flags. libbid gives infinity.
-  Bloomberg fixed this in the copy of libbid (2.0 Update 1) that comes with its BDE library, in
-  2017, and added tests for it. 2.0 Update 4 still has the bug, and fails those tests.
+
+  The bug is in Intel's 2.0 Update 4, the newest update (December 2026). Checked on 2026-12-03 by
+  building Intel's original file, `IntelRDFPMathLib20U4.tar.gz` (SHA-256
+  `1df86132e7a31fd74d784fee1c679b21a088f73a8ec979cfaf784c200392e125`), on macOS arm64: the example
+  above gives infinity. The test that stops too early is on lines 73 and 85 of `bid128_scalb.c`.
+
+  It is also in 2.0 Update 1 (2011) and in GCC's libgcc. Bloomberg fixed the copy of Update 1 that
+  comes with its BDE library on 2017-09-15 (commit 32946d67), by also comparing the low 64 bits,
+  and added tests. Update 4 fails one of those test cases. Whether Bloomberg reported it to
+  Intel is not known.
 
 ## Exponents of exact results (decided 2026-12-03)
 
