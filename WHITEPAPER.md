@@ -6,8 +6,8 @@
 
 Computers usually store numbers in binary, which cannot hold 0.10 exactly. Programs that
 handle money should use decimal instead. The standard format for decimal numbers is
-**decimal128**, which holds 34 digits. A widely known C library for it is Intel's
-**libbid**.
+**decimal128**, which holds 34 decimal digits of precision. A widely known C library 
+for it is Intel's **libbid**.
 
 **decimal128-c-libbid** replaces the decimal128 part of libbid. A program that uses only
 that part can switch by linking to a different file. Its source code does not change.
@@ -18,9 +18,9 @@ that part can switch by linking to a different file. Its source code does not ch
   this library is faster in 155 and slower in 24 on the M3 Pro. On the Core i9, it is faster
   in 166 and slower in 25.
 - **It works in a large real program.** The MongoDB database passed all its decimal tests
-  with this library in place of Intel's. Queries that do decimal arithmetic ran 1.1 to 3.0
-  times as fast. Sorting and indexing were unchanged, and a query using `sin` took 29 times
-  as long (see `MONGODB_CASE_STUDY.md`).
+  with this library in place of Intel's, on macOS and on Linux. Queries that do decimal
+  arithmetic ran 1.1 to 3.0 times as fast. Sorting and indexing were unchanged or slightly
+  faster, and a query using `sin` took 28 to 29 times as long (see `MONGODB_CASE_STUDY.md`).
 - **It gives the right answer more often.** In about 9 million published tests, none was
   failed by this library and passed by Intel's. Intel's fails 16 that this library passes.
   In another 260, both libraries give the same answer, but not the one the test expects
@@ -162,9 +162,10 @@ and were tested in one configuration.
 ### MongoDB
 
 We built the MongoDB database with this library in place of its copy of Intel's, and changed
-no MongoDB code. Its 163 decimal tests pass, as do 42 tests of libmongocrypt, its encryption
-library. On a running server, 20 queries over 1 million documents gave the same answers as
-with Intel's library. Details are in `MONGODB_CASE_STUDY.md`.
+no MongoDB code. Its 163 decimal tests pass on the M3 Pro under macOS and on an Intel Core
+i7 laptop under Linux, as do 42 tests of libmongocrypt, its encryption library (run on the
+M3 Pro). On running servers on both machines, 20 queries over 1 million documents gave the
+same answers as with Intel's library. Details are in `MONGODB_CASE_STUDY.md`.
 
 ### Nine million published tests
 
@@ -242,8 +243,10 @@ Core i9's 112 timings (Intel's, in telco), two clocks disagreed. It is included 
 ### MongoDB server
 
 On a running MongoDB server, queries that do decimal arithmetic on every document ran 1.1 to
-3.0 times as fast as with Intel's library, measured as whole-query time. Sorting and indexing
-were unchanged, and a query using `sin` took 29 times as long. Details are in
+3.0 times as fast as with Intel's library on the M3 Pro, and 1.1 to 2.8 times as fast on an
+Intel Core i7-8650U laptop under Ubuntu Linux, measured as whole-query time. Sorting and
+indexing were unchanged on the M3 Pro and 5% to 8% faster on the Core i7. A query using `sin`
+took 29 times as long on the M3 Pro and 28 times on the Core i7. Details are in
 `MONGODB_CASE_STUDY.md`.
 
 ### Isolated operations
@@ -448,7 +451,7 @@ would need more code and tables, for functions that financial programs rarely ca
 | Slow trigonometric and hyperbolic functions | 10 to 147 times as long as Intel's. Ordinary financial programs do not use them |
 | Accuracy is tested, not proved | For most math functions, we found no wrong result, but that is not a proof |
 | Not identical to Intel's | Section 3 lists the differences |
-| Two machines for the timings | Other processors may give different speedups |
+| Two machines for most timings | MongoDB was also timed on a third, under Linux. Other processors may give different speedups |
 
 ## 9. How to repeat our tests
 
