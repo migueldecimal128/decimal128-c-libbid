@@ -169,8 +169,8 @@ same answers as with Intel's library. Details are in `MONGODB_CASE_STUDY.md`.
 
 ### Nine million published tests
 
-Three groups have published tests for decimal arithmetic. None of them is connected with
-this project.
+In addition to Intel, three other groups have published tests for decimal arithmetic. None
+of them is connected with this project.
 
 | Tests | Made by | Run | Expected answer differs from libbid's | Failed, this library | Failed, Intel's |
 |---|---|--:|--:|--:|--:|
