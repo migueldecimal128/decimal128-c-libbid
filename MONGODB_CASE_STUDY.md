@@ -10,16 +10,19 @@ with **decimal128-c-libbid** in place of Intel's library, and compared the two. 
 was changed. Both were compiled by MongoDB's own build, with the same compiler and settings.
 
 - **The same results.** MongoDB's 163 decimal tests pass with both libraries. So do 42
-  tests of libmongocrypt, MongoDB's encryption library, with identical output. On a running
-  server, 20 queries over 1 million documents and 2,000 index range counts gave the same
-  answers every time.
+  tests of libmongocrypt, MongoDB's encryption library, with identical output. On running
+  servers, on both machines tested, 20 queries over 1 million documents and 2,000 index
+  range counts gave the same answers every time.
 - **Faster decimal queries.** Queries that do decimal arithmetic on every document ran 1.1
-  to 3.0 times as fast. Whole-query times dropped by 7% to 67%.
-- **No change elsewhere.** Sorting, building an index and indexed lookups took the same
-  time. Queries on binary numbers also took the same time.
-- **One loss.** A query using `sin` took 29 times as long.
+  to 3.0 times as fast. Whole-query times dropped by 7% to 67% on the Mac and by 6% to 64%
+  on Linux.
+- **Little change elsewhere.** Sorting, building an index and indexed lookups took the same
+  time on the Mac and 5% to 8% less on Linux. Queries on binary numbers took the same time
+  on the Mac and up to 3% more on Linux, which is within that machine's noise.
+- **One loss.** A query using `sin` took 28 to 29 times as long.
 
-This was done on one machine, an Apple M3 Pro.
+This was done on two machines: an Apple M3 Pro laptop under macOS, and an Intel Core
+i7 laptop under Linux.
 
 ## 2. How MongoDB uses libbid
 
@@ -46,7 +49,7 @@ This library provides all of these functions.
 | This library | commit `f737973` |
 | Compiler | clang 19, as downloaded by MongoDB's build (Bazel) |
 | Settings | MongoDB's optimized build (`--config=opt`, which is `-O2`) |
-| Machine | Apple M3 Pro, macOS 26 |
+| Machines | Apple M3 Pro, macOS 26; Intel Core i7-8650U (x86-64), Ubuntu 26.04 Linux |
 
 This library's source was added to MongoDB's build as a package, and MongoDB's dependency on
 its Intel copy was pointed at it. So both libraries were compiled by the same compiler with
@@ -54,9 +57,12 @@ the same settings. We also tried a copy of this library built separately with Ap
 at `-O3`. It ran at the same speed.
 
 libmongocrypt was built separately with its own CMake build, once with its Intel copy and
-once with this library.
+once with this library, on the Mac only.
 
-Building MongoDB on this Mac needed three changes to the build setup, none to MongoDB's code:
+The Linux builds used the same MongoDB source, the same copy of this library and the same
+compiler, and needed no changes to the build setup.
+
+Building MongoDB on the Mac needed three changes to the build setup, none to MongoDB's code:
 an empty placeholder for a missing release folder; definitions of `INFINITY` and `NAN`,
 which clang 19 did not get from the newer Xcode headers; and Apple's linker in place of the
 one MongoDB's build provides.
@@ -65,15 +71,16 @@ one MongoDB's build provides.
 
 | Test | Intel's | This library |
 |---|---|---|
-| MongoDB's decimal tests (`Decimal128Test` and `Decimal128BSONTest`) | 163 of 163 pass | 163 of 163 pass |
-| libmongocrypt's decimal and range tests | 42 of 42 pass | 42 of 42 pass, output identical byte for byte |
-| 20 queries on 1 million documents, and 2,000 index range counts, on a running server (section 5) | | same answers as Intel's, on every run |
+| MongoDB's decimal tests (`Decimal128Test` and `Decimal128BSONTest`), on both machines | 163 of 163 pass | 163 of 163 pass |
+| libmongocrypt's decimal and range tests, on the Mac | 42 of 42 pass | 42 of 42 pass, output identical byte for byte |
+| 20 queries on 1 million documents, and 2,000 index range counts, on a running server (section 5), on both machines | | same answers as Intel's, on every run, and on both machines |
 
 ## 5. Speed
 
 ### MongoDB's index-key benchmark
 
-MongoDB has its own benchmark for the code that turns values into index keys and back.
+MongoDB has its own benchmark for the code that turns values into index keys and back. It
+was run on the Mac only.
 Times are microseconds for 500 keys, the average of two runs. Lower is better. "Speedup" is
 Intel's time divided by this library's.
 
@@ -87,7 +94,7 @@ Intel's time divided by this library's.
 
 The same benchmarks on binary numbers, which use no decimal code, showed no pattern.
 
-### A running server
+### A running server, Apple M3 Pro
 
 **Data.** 1 million documents, each with a price (2 decimal places), a quantity (3 places)
 and a rate (6 places), all decimal128, plus a price and quantity in binary for the controls.
@@ -142,10 +149,51 @@ For example, the sum of prices is this query:
 db.t.aggregate([ { $group: { _id: null, v: { $sum: "$a" } } } ])
 ```
 
+### A running server, Linux on x86-64
+
+The same test on a Dell laptop: Intel Core i7-8650U (4 cores, 1.9 GHz, up to 4.2 GHz), 16 GB,
+Ubuntu 26.04 Linux, on mains power with the default power settings. Same MongoDB source,
+same copy of this library, same compiler and settings, same data, same queries, same method.
+Every query gave the same answer on all four runs, and the same answers as on the Mac.
+
+This machine is about 2 to 3 times slower than the Mac, and its times vary more from run to
+run. The two turns agreed within 3%, except up to 10% for `ln`, `log10`, sort and text
+conversion with Intel's library, and for the indexed range counts with this one.
+
+| Query (every document) | Intel | this | speedup |
+|---|--:|--:|--:|
+| `pow(1 + rate, 12)` | 1,730 | 626 | 2.8× |
+| Compound interest, `price × (1 + rate/12)^360` | 2,225 | 937 | 2.4× |
+| `exp(100 × rate)` | 925 | 572 | 1.6× |
+| `ln` of price | 869 | 632 | 1.4× |
+| `log10` of price | 907 | 611 | 1.5× |
+| price / quantity | 585 | 461 | 1.3× |
+| `sqrt` of price | 673 | 492 | 1.4× |
+| Invoice line, `(price × quantity + price × rate) × (1 − rate)` | 1,011 | 773 | 1.3× |
+| price × quantity + price | 597 | 499 | 1.2× |
+| `trunc(price / quantity) + mod(price, quantity)` | 1,194 | 924 | 1.3× |
+| Convert price / quantity to binary (`toDouble`) | 1,148 | 1,014 | 1.1× |
+| Keep documents where price × quantity > 50,000 | 453 | 422 | 1.1× |
+| `round(price × rate, 2)` | 745 | 576 | 1.3× |
+| Sum of prices | 287 | 269 | 1.1× |
+| Average price, in 1,000 groups | 375 | 351 | 1.1× |
+| Convert price × rate to text | 1,509 | 1,362 | 1.1× |
+| Sort by price, top 10 | 532 | 491 | 1.1× |
+| Build an index on price | 1,827 | 1,717 | 1.1× |
+| 2,000 range counts using that index | 1,150 | 1,093 | 1.1× |
+| `sin` of rate | 762 | 21,479 | 28 times as long |
+| *Control: sum of binary prices* | *254* | *259* | *1.0×* |
+| *Control: x × y + x, in binary* | *429* | *443* | *1.0×* |
+
+The gains are close to the Mac's: `pow` 2.8 times as fast, compound interest 2.4, the other
+math functions 1.4 to 1.6, and the arithmetic queries 1.1 to 1.3. Sorting and indexes gain a
+little more here than on the Mac. The two controls, which use no decimal code, were 2% and 3%
+slower with this library, so differences of that size are noise on this machine.
+
 ### Reading the results
 
 The times are for whole queries, so MongoDB's own work is included on both sides. The sum
-of prices shows how much. Per document, it took 113 nanoseconds with Intel's library and
+of prices on the Mac shows how much. Per document, it took 113 nanoseconds with Intel's library and
 104 with this one. The same sum on binary numbers took 91, with no decimal code at all. So
 the decimal part was about 22 nanoseconds with Intel's library and 13 with this one, and the
 rest was MongoDB reading the document and running the query.
@@ -161,8 +209,10 @@ normally use binary floating point.
 
 ## 6. What this does not show
 
-- **One machine.** Everything ran on an Apple M3 Pro under macOS. MongoDB mostly runs on
-  Linux, often on x86-64 processors, and those were not tested.
+- **Two laptops.** The tests ran on an Apple M3 Pro under macOS and on an Intel Core i7
+  laptop under Linux. MongoDB mostly runs on Linux servers, with server processors such as
+  Intel Xeon, AMD EPYC and ARM chips; those were not tested. On Linux, MongoDB's index-key
+  benchmark and the libmongocrypt tests were not run.
 - **Data in memory.** Reading from disk would add the same time to both servers, so the
   percentages would be smaller.
 - **A chosen set of queries.** They were written for this test, to cover decimal arithmetic,
