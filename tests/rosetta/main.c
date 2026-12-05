@@ -3,7 +3,8 @@
 //   rosetta <dectest|fptest|cairo> [<failures file>]
 // Prints the counts for each operation. "Differs" means that libbid_rules.h gives libbid's
 // answer, that it is not the test's, and that the library gave exactly it. Where a rule
-// applies, any other answer fails. Returns 1 if a case failed or the number of cases is wrong.
+// applies, any other answer fails. Returns 1 if a case failed or the number of cases is wrong,
+// 2 if the shared data has a load error, the source has no files, or a file cannot be opened.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,7 +25,13 @@ int main(int argc, char **argv) {
     const char *source = argc > 1 ? argv[1] : "";
     FILE *out = argc > 2 ? fopen(argv[2], "w") : stdout;
     int files = rshared_fileCount(source), bad = 0;
-    if (files == 0 || !out) return 2;
+    if (rshared_errorCount() > 0) {
+        for (int i = 0; i < rshared_errorCount(); i++) fprintf(stderr, "shared data: %s\n", rshared_error(i));
+        return 2;
+    }
+    if (!out) { perror(argv[2]); return 2; }
+    if (!*source) { fprintf(stderr, "usage: rosetta <dectest|fptest|cairo> [<failures file>]\n"); return 2; }
+    if (files == 0) { fprintf(stderr, "%s: no files in files.index\n", source); return 2; }
     static RosettaCase tc;
     for (int i = 0; i < files; i++) {
         const char *file = rshared_file(source, i);

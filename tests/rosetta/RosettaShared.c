@@ -19,13 +19,13 @@
 #define PORT "c"
 
 #define MAX_ERRORS 32
-#define MAX_FILES 256
+#define MAX_FILES 1024
 #define MAX_MAP 1024
 #define MAX_SKIP_DEFS 64
 #define MAX_SKIP_LINES 1024
 #define MAX_SKIP_ATTRS 16
 #define MAX_RUNNER_EXCL 128
-#define MAX_EXPECTED 1024
+#define MAX_EXPECTED 4096
 #define MAX_FIELDS 6
 
 typedef struct {
