@@ -11,6 +11,14 @@
 
 #define SIGN_BIT 0x8000000000000000u
 
+// The d128bid_* functions of entry.c's table. In configuration 000 they are the library's
+// own functions (direct_names.h); otherwise entry.c's wrappers contain them.
+#ifdef D128BID_DIRECT_NAMES
+#define SMALL_ENTRY
+#else
+#define SMALL_ENTRY PRIM_ALWAYS_INLINE
+#endif
+
 // Whether x, finite, canonical and nonzero, is below 10^-6143 in magnitude.
 PRIM_ALWAYS_INLINE bool isTiny(BID_UINT128 x) {
     int biased = (int)((x.w[1] >> 49) & 0x3fff);
@@ -35,7 +43,7 @@ PRIM_ALWAYS_INLINE bool isZero(BID_UINT128 x) {
     return (none | over | large) & ((x.w[1] & BID_INF_HI) != BID_INF_HI);
 }
 
-#define CHECK(name, test) PRIM_ALWAYS_INLINE int name(BID_UINT128 x) { return test; }
+#define CHECK(name, test) SMALL_ENTRY int name(BID_UINT128 x) { return test; }
 
 CHECK(d128bid_isFinite, bid_isFinite(x))
 CHECK(d128bid_isNormal, isNonzero(x) && !isTiny(x))
@@ -46,16 +54,16 @@ CHECK(d128bid_isNaN, bid_isNaN(x))
 CHECK(d128bid_isSignaling, bid_isSNaN(x))
 
 
-PRIM_ALWAYS_INLINE int d128bid_sameQuantum(BID_UINT128 x, BID_UINT128 y) {
+SMALL_ENTRY int d128bid_sameQuantum(BID_UINT128 x, BID_UINT128 y) {
     if (bid_isFinite(x) && bid_isFinite(y)) {
         return bid_biased(x.w[1]) == bid_biased(y.w[1]);
     }
     return (bid_isNaN(x) && bid_isNaN(y)) || (bid_isInf(x) && bid_isInf(y));
 }
 
-PRIM_ALWAYS_INLINE int d128bid_isSigned(BID_UINT128 x) { return (int)(x.w[1] >> 63); }
+SMALL_ENTRY int d128bid_isSigned(BID_UINT128 x) { return (int)(x.w[1] >> 63); }
 
-PRIM_ALWAYS_INLINE int d128bid_isCanonical(BID_UINT128 x) {
+SMALL_ENTRY int d128bid_isCanonical(BID_UINT128 x) {
     BID_UINT128 y = bid_canonical(x);
     return x.w[0] == y.w[0] && x.w[1] == y.w[1];
 }
@@ -70,25 +78,25 @@ PRIM_ALWAYS_INLINE int d128bid_class(BID_UINT128 x) {
     return ((x.w[1] >> 63) != 0) ? 5 - size : 6 + size;
 }
 
-PRIM_ALWAYS_INLINE int d128bid_radix(BID_UINT128 x) {
+SMALL_ENTRY int d128bid_radix(BID_UINT128 x) {
     (void)x;
     return 10;
 }
 
 // The sign functions keep every other bit, canonical or not.
-PRIM_ALWAYS_INLINE BID_UINT128 d128bid_copy(BID_UINT128 x) { return x; }
+SMALL_ENTRY BID_UINT128 d128bid_copy(BID_UINT128 x) { return x; }
 
-PRIM_ALWAYS_INLINE BID_UINT128 d128bid_negate(BID_UINT128 x) {
+SMALL_ENTRY BID_UINT128 d128bid_negate(BID_UINT128 x) {
     x.w[1] ^= SIGN_BIT;
     return x;
 }
 
-PRIM_ALWAYS_INLINE BID_UINT128 d128bid_abs(BID_UINT128 x) {
+SMALL_ENTRY BID_UINT128 d128bid_abs(BID_UINT128 x) {
     x.w[1] &= ~SIGN_BIT;
     return x;
 }
 
-PRIM_ALWAYS_INLINE BID_UINT128 d128bid_copySign(BID_UINT128 x, BID_UINT128 y) {
+SMALL_ENTRY BID_UINT128 d128bid_copySign(BID_UINT128 x, BID_UINT128 y) {
     x.w[1] = (x.w[1] & ~SIGN_BIT) | (y.w[1] & SIGN_BIT);
     return x;
 }
@@ -98,21 +106,21 @@ PRIM_ALWAYS_INLINE BID_UINT128 d128bid_inf(void) {
     return res;
 }
 
-PRIM_ALWAYS_INLINE BID_UINT128 d128bid_from_int64(long long x) {
+SMALL_ENTRY BID_UINT128 d128bid_from_int64(long long x) {
     uint64_t neg = (uint64_t)(x >> 63);
     BID_UINT128 r = {{((uint64_t)x ^ neg) - neg, (neg << 63) | UINT64_C(0x3040000000000000)}};
     return r;
 }
 
-PRIM_ALWAYS_INLINE BID_UINT128 d128bid_from_uint64(unsigned long long x) {
+SMALL_ENTRY BID_UINT128 d128bid_from_uint64(unsigned long long x) {
     BID_UINT128 r = {{x, UINT64_C(0x3040000000000000)}};
     return r;
 }
 
-PRIM_ALWAYS_INLINE BID_UINT128 d128bid_from_int32(int x) { return d128bid_from_int64(x); }
-PRIM_ALWAYS_INLINE BID_UINT128 d128bid_from_uint32(unsigned int x) { return d128bid_from_uint64(x); }
+SMALL_ENTRY BID_UINT128 d128bid_from_int32(int x) { return d128bid_from_int64(x); }
+SMALL_ENTRY BID_UINT128 d128bid_from_uint32(unsigned int x) { return d128bid_from_uint64(x); }
 
-PRIM_ALWAYS_INLINE BID_UINT128 d128bid_quantum(BID_UINT128 x, _IDEC_flags *pfpsf) {
+SMALL_ENTRY BID_UINT128 d128bid_quantum(BID_UINT128 x, _IDEC_flags *pfpsf) {
     (void)pfpsf;
     uint64_t hi = x.w[1];
     BID_UINT128 res = {{1, (uint64_t)bid_biased(hi) << 49}};
@@ -125,7 +133,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 d128bid_quantum(BID_UINT128 x, _IDEC_flags *pfpsf
     return res;
 }
 
-PRIM_ALWAYS_INLINE int d128bid_quantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
+SMALL_ENTRY int d128bid_quantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
     if (!bid_isFinite(x)) {
         *pfpsf |= 0x01;
         return INT_MIN;
@@ -133,7 +141,7 @@ PRIM_ALWAYS_INLINE int d128bid_quantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
     return bid_biased(x.w[1]) - 6176;
 }
 
-PRIM_ALWAYS_INLINE long long d128bid_llquantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
+SMALL_ENTRY long long d128bid_llquantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
     if (!bid_isFinite(x)) {
         *pfpsf |= 0x01;
         return LLONG_MIN;
@@ -142,7 +150,7 @@ PRIM_ALWAYS_INLINE long long d128bid_llquantexp(BID_UINT128 x, _IDEC_flags *pfps
 }
 
 // Unordered: 1 if either is a NaN. A signaling one raises invalid.
-PRIM_ALWAYS_INLINE int d128bid_quiet_unordered(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
+SMALL_ENTRY int d128bid_quiet_unordered(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
     if (!bid_isNaN(x) && !bid_isNaN(y)) {
         return 0;
     }
@@ -152,14 +160,14 @@ PRIM_ALWAYS_INLINE int d128bid_quiet_unordered(BID_UINT128 x, BID_UINT128 y, _ID
     return 1;
 }
 
-PRIM_ALWAYS_INLINE int d128bid_quiet_ordered(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
+SMALL_ENTRY int d128bid_quiet_ordered(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
     return 1 - d128bid_quiet_unordered(x, y, pfpsf);
 }
 
 BID_UINT128 d128bid_scalbnRest(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 // Usually only the exponent changes.
-PRIM_ALWAYS_INLINE BID_UINT128 d128bid_scalbn(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+SMALL_ENTRY BID_UINT128 d128bid_scalbn(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t e = ((x.w[1] >> 49) & 0x3fff) + (uint64_t)(int64_t)n;
     if (bid_plain(x) && (e <= 12287)) {
         x.w[1] += (uint64_t)(int64_t)n << 49;
@@ -168,7 +176,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 d128bid_scalbn(BID_UINT128 x, int n, _IDEC_round 
     return d128bid_scalbnRest(x, n, rnd_mode, pfpsf);
 }
 
-PRIM_ALWAYS_INLINE BID_UINT128 d128bid_ldexp(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+SMALL_ENTRY BID_UINT128 d128bid_ldexp(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     return d128bid_scalbn(x, n, rnd_mode, pfpsf);
 }
 

@@ -4,7 +4,8 @@
 
 // libbid's types, and the translations of rounding codes and flags for the engine.
 // The functions here take their arguments by value and are named d128bid_*. entry.c
-// wraps them as the library's __bid128_* functions, in the configuration being built.
+// wraps them as the library's __bid128_* functions, in the configuration being built;
+// in configuration 000 they are those functions (direct_names.h).
 //
 // Little-endian only: w[0] is the low 64 bits.
 

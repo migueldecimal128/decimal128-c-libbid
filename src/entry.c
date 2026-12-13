@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // The library's functions, in the configuration being built. Each line of the table
 // below becomes one function: its arguments follow libbid's rules for the
-// configuration, and it calls the d128bid_* function of the same name.
+// configuration, and it calls the d128bid_* function of the same name. In configuration
+// 000 the d128bid_* function is itself the library's (DIRECT, below).
 //
 // The public headers are included, so a signature that differs from libbid's does not
 // compile.
@@ -33,6 +34,15 @@ BID_THREAD _IDEC_flags _IDEC_glbflags = BID_EXACT_STATUS;
 #define FLAGS pfpsf
 #endif
 
+// In configuration 000 each function of the table below already has libbid's signature:
+// direct_names.h, made by make_direct_names.py, gives it libbid's name, and there is no
+// wrapper. Its declaration here is then one of libbid's, so the compiler checks the two
+// signatures against each other.
+#define DIRECT (!DECIMAL_CALL_BY_REFERENCE && !DECIMAL_GLOBAL_ROUNDING && !DECIMAL_GLOBAL_EXCEPTION_FLAGS)
+#if DIRECT != defined(D128BID_DIRECT_NAMES)
+#error "direct_names.h is for configuration 000, and only for it"
+#endif
+
 // Parts of a declaration, of a d128bid_* declaration, and of a call to it, for a
 // function with rounding and flags (RF), flags only (F), or neither (N).
 #define PARAM_RF _RND_MODE_PARAM _EXC_FLAGS_PARAM
@@ -59,6 +69,13 @@ BID_THREAD _IDEC_flags _IDEC_glbflags = BID_EXACT_STATUS;
 #define VAL(x) x
 #endif
 
+#if DIRECT
+#define ONE(kind, T, name, X) T d128bid_##name(X CORE_##kind);
+#define TWO(kind, T, name, X, Y) T d128bid_##name(X, Y CORE_##kind);
+#define ONE_NAMED(kind, T, name, core, X) T d128bid_##core(X CORE_##kind);
+#define TWO_NAMED(kind, T, name, core, X, Y) T d128bid_##core(X, Y CORE_##kind);
+#define THREE_NAMED(kind, T, name, core, X, Y, Z) T d128bid_##core(X, Y, Z CORE_##kind);
+#else
 #define ONE(kind, T, name, X)                                                              \
     T d128bid_##name(X CORE_##kind);                                                       \
     RESULT(T) bid128_##name(OUT(T) ARG(X, x) PARAM_##kind) {                               \
@@ -89,6 +106,7 @@ BID_THREAD _IDEC_flags _IDEC_glbflags = BID_EXACT_STATUS;
     RESULT(T) name(OUT(T) ARG(X, x), ARG(Y, y), ARG(Z, z) PARAM_##kind) {                  \
         RETURN(T) d128bid_##core(VAL(x), VAL(y), VAL(z) CALL_##kind);                      \
     }
+#endif
 
 #define TO_INT(T, type)                                                                    \
     ONE(F, T, to_##type##_rnint, BID_UINT128)                                              \
@@ -259,9 +277,11 @@ void d128bid_to_string(char *, BID_UINT128, _IDEC_flags *);
 BID_UINT128 d128bid_nan(const char *, _IDEC_round, _IDEC_flags *);
 BID_UINT128 d128bid_inf(void);
 
+#if !DIRECT
 RESULT(BID_UINT128) bid128_fma(OUT(BID_UINT128) ARG(BID_UINT128, x), ARG(BID_UINT128, y), ARG(BID_UINT128, z) PARAM_RF) {
     RETURN(BID_UINT128) d128bid_fma(VAL(x), VAL(y), VAL(z) CALL_RF);
 }
+#endif
 
 RESULT(BID_UINT128) bid128_frexp(OUT(BID_UINT128) ARG(BID_UINT128, x), int *exp) {
     RETURN(BID_UINT128) d128bid_frexp(VAL(x), exp);

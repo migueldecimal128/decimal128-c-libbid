@@ -38,13 +38,23 @@ foreach(t engine bid)
     target_compile_options(${t} PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/src/engine_names.h)
     target_compile_definitions(${t} PRIVATE VERIFY_ENABLED=$<CONFIG:Debug>)
 endforeach()
+# In configuration 000 the library's functions have libbid's signatures, so they take
+# libbid's names (direct_names.h, made from entry.c's table) and entry.c adds no wrappers.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+if(CONFIG STREQUAL "000")
+    set(DIRECT_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/src/make_direct_names.py)
+    set(DIRECT_INPUTS ${CMAKE_CURRENT_SOURCE_DIR}/src/entry.c ${CMAKE_CURRENT_SOURCE_DIR}/include/bid_conf.h.in)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${DIRECT_SCRIPT} ${DIRECT_INPUTS})
+    execute_process(COMMAND ${Python3_EXECUTABLE} ${DIRECT_SCRIPT} ${DIRECT_INPUTS} ${CMAKE_CURRENT_BINARY_DIR}/direct_names.h
+        COMMAND_ERROR_IS_FATAL ANY)
+    target_compile_options(bid PRIVATE "SHELL:-include ${CMAKE_CURRENT_BINARY_DIR}/direct_names.h")
+endif()
 target_link_libraries(bid PUBLIC m)
 
 install(TARGETS bid ARCHIVE DESTINATION lib)
 install(FILES ${INCLUDE}/bid_conf.h ${INCLUDE}/bid_functions.h DESTINATION include)
 
 enable_testing()
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(SYMBOL_PREFIX "")
 if(APPLE)
     set(SYMBOL_PREFIX "_")

@@ -398,10 +398,6 @@ PRIM_ALWAYS_INLINE BID_UINT128 divWordsBody(BID_UINT128 x, BID_UINT128 y, _IDEC_
     return bid_make((int64_t)q0, (int64_t)((uint64_t)(e + 6176) << 49) | signBit | (int64_t)q1);
 }
 
-static PRIM_NOINLINE BID_UINT128 divWords(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
-    return divWordsBody(x, y, 0, pfpsf);
-}
-
 static PRIM_NOINLINE BID_UINT128 divWordsModes(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd, _IDEC_flags *pfpsf) {
     return divWordsBody(x, y, rnd, pfpsf);
 }
@@ -409,6 +405,9 @@ static PRIM_NOINLINE BID_UINT128 divWordsModes(BID_UINT128 x, BID_UINT128 y, _ID
 BID_UINT128 d128bid_div(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 BID_UINT128 d128bid_div(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    return (rnd_mode == 0) ? divWords(x, y, pfpsf)
-        : (rnd_mode <= 4) ? divWordsModes(x, y, rnd_mode, pfpsf) : d128bid_divGeneral(x, y, rnd_mode, pfpsf);
+    // Ties to even is the kernel itself, with no second call.
+    if (rnd_mode == 0) {
+        return divWordsBody(x, y, 0, pfpsf);
+    }
+    return (rnd_mode <= 4) ? divWordsModes(x, y, rnd_mode, pfpsf) : d128bid_divGeneral(x, y, rnd_mode, pfpsf);
 }
