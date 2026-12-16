@@ -41,7 +41,7 @@ static Value parse(char *s) {
 #define SQRT(x) d128_sqrt_ctx(x, &ctx)
 #define LESS(x, y) d128_isLess_ctx(x, y, &ctx)
 #define EXP(x) d128_exp_ctx(x, &ctx)
-#define LOG(x) d128_ln_ctx(x, &ctx)
+#define LOG(x) d128_log_ctx(x, &ctx)
 #define TO_INT64(x) d128_toInt64TiesToEven_ctxnull(x, &ctx)
 #else
 #include "bid_conf.h"

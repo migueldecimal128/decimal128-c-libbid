@@ -4,7 +4,7 @@
 # Prints the tables of RESULTS.md. With a file, also saves every time there, as JSON.
 # Build Intel's library with the same flags as here:
 #   make CC=cc CALL_BY_REF=0 GLOBAL_RND=0 GLOBAL_FLAGS=0 CFLAGS_OPT="-O3 -march=native"
-# decimal128-c should be at the commit named in README.md.
+# decimal128-c should be at a85f127 or later (it names log d128_log_ctx, IEEE 754-2019's name).
 import glob, json, os, statistics, subprocess, sys, tempfile, time
 
 intel, raw, resources = map(os.path.abspath, sys.argv[1:4])
