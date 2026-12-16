@@ -26,7 +26,7 @@ static const int provided[] = {
     OP_d128_fms_ctx, OP_d128_sqrt_ctx, OP_d128_quantize, OP_d128_remainderTrunc_ctx,
     OP_d128_remainderNear_ctx, OP_d128_minimumNumber_ctx, OP_d128_maximumNumber_ctx,
     OP_d128_minimumMagnitudeNumber_ctx, OP_d128_maximumMagnitudeNumber_ctx, OP_d128_exp_ctx,
-    OP_d128_ln_ctx, OP_d128_log10_ctx, OP_d128_roundToIntegralSignalInexact, OP_d128_logB,
+    OP_d128_log_ctx, OP_d128_log10_ctx, OP_d128_roundToIntegralSignalInexact, OP_d128_logB,
     OP_d128_nextUp, OP_d128_nextDown, OP_d128_scaleB, OP_d128_abs, OP_d128_copy, OP_d128_negate,
     OP_d128_copySign, OP_d128_sameQuantum, OP_d128_ieeeClass, OP_d128_compareTotal,
     OP_d128_compareTotalMag, OP_d128_compare_ctx, OP_d128_compareSignaling_ctx,
@@ -95,7 +95,7 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     case OP_d128_minimumMagnitudeNumber_ctx: r = bid128_minnum_mag(x, y, &f); break;
     case OP_d128_maximumMagnitudeNumber_ctx: r = bid128_maxnum_mag(x, y, &f); break;
     case OP_d128_exp_ctx: r = bid128_exp(x, m, &f); break;
-    case OP_d128_ln_ctx: r = bid128_log(x, m, &f); break;
+    case OP_d128_log_ctx: r = bid128_log(x, m, &f); break;
     case OP_d128_log10_ctx: r = bid128_log10(x, m, &f); break;
     case OP_d128_roundToIntegralSignalInexact: r = bid128_round_integral_exact(x, m, &f); break;
     case OP_d128_logB: r = bid128_logb(x, &f); break;
