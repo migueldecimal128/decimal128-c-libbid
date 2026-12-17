@@ -29,7 +29,8 @@ static const int provided[] = {
     OP_d128_log_ctx, OP_d128_log10_ctx, OP_d128_roundToIntegralSignalInexact, OP_d128_logB,
     OP_d128_nextUp, OP_d128_nextDown, OP_d128_scaleB, OP_d128_abs, OP_d128_copy, OP_d128_negate,
     OP_d128_copySign, OP_d128_sameQuantum, OP_d128_ieeeClass, OP_d128_compareTotal,
-    OP_d128_compareTotalMag, OP_d128_compare_ctx, OP_d128_compareSignaling_ctx,
+    OP_d128_compareTotalMag, OP_d128_compare_ctx, OP_d128_compareSignaling_ctx, OP_d128_exp2_ctx,
+    OP_d128_log2_ctx, OP_d128_hypot_ctx,
 };
 
 const char *rdisp_absent(const RosettaCase *tc) {
@@ -97,6 +98,9 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     case OP_d128_exp_ctx: r = bid128_exp(x, m, &f); break;
     case OP_d128_log_ctx: r = bid128_log(x, m, &f); break;
     case OP_d128_log10_ctx: r = bid128_log10(x, m, &f); break;
+    case OP_d128_exp2_ctx: r = bid128_exp2(x, m, &f); break;
+    case OP_d128_log2_ctx: r = bid128_log2(x, m, &f); break;
+    case OP_d128_hypot_ctx: r = bid128_hypot(x, y, m, &f); break;
     case OP_d128_roundToIntegralSignalInexact: r = bid128_round_integral_exact(x, m, &f); break;
     case OP_d128_logB: r = bid128_logb(x, &f); break;
     case OP_d128_nextUp: r = bid128_nextup(x, &f); break;
