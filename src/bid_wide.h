@@ -9,6 +9,13 @@
 // (z + the residue) * 10^e, rounded, with every flag.
 BID_UINT128 d128bid_wide_result(bool neg, u128 z, int e, Residue residue, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
+// z * 10^e10 and a fraction after it that is neither 0 nor a half, rounded, with every flag (decimal128-c's
+// roundFixed): for the fixed-point paths, whose results can be subnormal.
+PRIM_ALWAYS_INLINE BID_UINT128 d128bid_fixed_rounded(bool neg, u128 z, bool aboveHalf, int e10, _IDEC_round rnd_mode,
+                                                     _IDEC_flags *pfpsf) {
+    return d128bid_wide_result(neg, z, e10, aboveHalf ? RESIDUE_GT_HALF : RESIDUE_LT_HALF, rnd_mode, pfpsf);
+}
+
 // A result very slightly above (or below) c * 10^q in magnitude, by less than a tenth of a unit in the 34th digit.
 BID_UINT128 d128bid_nudge(bool neg, u128 c, int q, bool above, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 

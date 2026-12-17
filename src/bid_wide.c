@@ -39,51 +39,51 @@ static BID_UINT128 undecided(_IDEC_flags *pfpsf) {
 BID_UINT128 d128bid_wide_gamma(bool log, bool xneg, u128 c, int q, u128 fracC, int fracQ, bool odd,
                                _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     BID_UINT128 r;
-    if (gamma_6(log, xneg, c, q, fracC, fracQ, odd, rnd_mode, pfpsf, &r)) return r;
-    if (gamma_12(log, xneg, c, q, fracC, fracQ, odd, rnd_mode, pfpsf, &r)) return r;
+    if (gamma_w6(log, xneg, c, q, fracC, fracQ, odd, rnd_mode, pfpsf, &r)) return r;
+    if (gamma_w12(log, xneg, c, q, fracC, fracQ, odd, rnd_mode, pfpsf, &r)) return r;
     return undecided(pfpsf);
 }
 
 BID_UINT128 d128bid_wide_erf(bool complement, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     BID_UINT128 r;
-    if (erfs_6(complement, xneg, c, q, rnd_mode, pfpsf, &r)) return r;
-    if (erfs_12(complement, xneg, c, q, rnd_mode, pfpsf, &r)) return r;
+    if (erfs_w6(complement, xneg, c, q, rnd_mode, pfpsf, &r)) return r;
+    if (erfs_w12(complement, xneg, c, q, rnd_mode, pfpsf, &r)) return r;
     return undecided(pfpsf);
 }
 
 BID_UINT128 d128bid_wide_trig(WideTrig fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     BID_UINT128 r;
-    if (trig_6(fn, xneg, c, q, rnd_mode, pfpsf, &r)) return r;
-    if (trig_12(fn, xneg, c, q, rnd_mode, pfpsf, &r)) return r;
+    if (trig_w6(fn, xneg, c, q, rnd_mode, pfpsf, &r)) return r;
+    if (trig_w12(fn, xneg, c, q, rnd_mode, pfpsf, &r)) return r;
     return undecided(pfpsf);
 }
 
 BID_UINT128 d128bid_wide_angle(WideArc fn, bool neg, bool left, u128 yc, int yq, u128 xc, int xq, _IDEC_round rnd_mode,
                                _IDEC_flags *pfpsf) {
     BID_UINT128 r;
-    if (angle_6(fn, neg, left, yc, yq, xc, xq, rnd_mode, pfpsf, &r)) return r;
-    if (angle_12(fn, neg, left, yc, yq, xc, xq, rnd_mode, pfpsf, &r)) return r;
+    if (angle_w6(fn, neg, left, yc, yq, xc, xq, rnd_mode, pfpsf, &r)) return r;
+    if (angle_w12(fn, neg, left, yc, yq, xc, xq, rnd_mode, pfpsf, &r)) return r;
     return undecided(pfpsf);
 }
 
 BID_UINT128 d128bid_wide_hyper(WideHyper fn, bool neg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     BID_UINT128 r;
-    if (hyper_6(fn, neg, c, q, rnd_mode, pfpsf, &r)) return r;
-    if (hyper_12(fn, neg, c, q, rnd_mode, pfpsf, &r)) return r;
+    if (hyper_w6(fn, neg, c, q, rnd_mode, pfpsf, &r)) return r;
+    if (hyper_w12(fn, neg, c, q, rnd_mode, pfpsf, &r)) return r;
     return undecided(pfpsf);
 }
 
 BID_UINT128 d128bid_wide_pow(bool resultNeg, u128 c, int q, bool yneg, u128 yc, int yq, _IDEC_round rnd_mode,
                              _IDEC_flags *pfpsf) {
     BID_UINT128 r;
-    if (pow_6(resultNeg, c, q, yneg, yc, yq, rnd_mode, pfpsf, &r)) return r;
-    if (pow_12(resultNeg, c, q, yneg, yc, yq, rnd_mode, pfpsf, &r)) return r;
+    if (pow_w6(resultNeg, c, q, yneg, yc, yq, rnd_mode, pfpsf, &r)) return r;
+    if (pow_w12(resultNeg, c, q, yneg, yc, yq, rnd_mode, pfpsf, &r)) return r;
     return undecided(pfpsf);
 }
 
 BID_UINT128 d128bid_wide_exp(FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     BID_UINT128 r;
-    if (power_6(fn, neg, c, q, rnd_mode, pfpsf, &r)) return r;
-    if (power_12(fn, neg, c, q, rnd_mode, pfpsf, &r)) return r;
+    if (power_w6(fn, neg, c, q, rnd_mode, pfpsf, &r)) return r;
+    if (power_w12(fn, neg, c, q, rnd_mode, pfpsf, &r)) return r;
     return undecided(pfpsf);
 }

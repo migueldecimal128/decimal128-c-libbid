@@ -27,7 +27,7 @@ configure_file(include/bid_functions.h ${INCLUDE}/bid_functions.h COPYONLY)
 set(ENGINE ${CMAKE_CURRENT_SOURCE_DIR}/engine)
 file(GLOB ENGINE_SOURCES CONFIGURE_DEPENDS ${ENGINE}/primitive/src/*.c ${ENGINE}/core/src/*.c)
 add_library(engine OBJECT ${ENGINE_SOURCES})
-add_library(bid STATIC src/bid_arith.c src/bid128_addsub.c src/bid128_binary.c src/bid128_div.c src/bid128_fma.c src/bid128_hypot.c src/bid128_log.c src/bid128_mul.c src/bid128_special.c src/bid128_sqrt.c src/bid128_cbrt.c src/bid128_compare.c src/bid128_composite.c src/bid128_exp.c src/bid128_exponent.c src/bid128_formats.c src/bid128_noncomp.c src/bid128_round_integral.c src/bid128_to_int.c src/bid128_from_string.c src/bid128_strtod.c src/bid128_to_string.c src/bid128_transcendental.c src/bid128_trig.c src/bid_fixed.c src/bid_wide.c
+add_library(bid STATIC src/bid_arith.c src/bid128_addsub.c src/bid128_binary.c src/bid128_div.c src/bid128_fma.c src/bid128_hypot.c src/bid128_log.c src/bid128_mul.c src/bid128_special.c src/bid128_sqrt.c src/bid128_cbrt.c src/bid128_compare.c src/bid128_composite.c src/bid128_exp.c src/bid128_exponent.c src/bid128_formats.c src/bid128_noncomp.c src/bid128_round_integral.c src/bid128_to_int.c src/bid128_from_string.c src/bid128_strtod.c src/bid128_to_string.c src/bid128_transcendental.c src/bid128_trig.c src/bid_fixed.c src/bid_fixed_hyperbolic.c src/bid_wide.c
     src/entry.c $<TARGET_OBJECTS:engine>)
 target_compile_options(bid PRIVATE -Wall -Wextra)
 target_include_directories(bid PUBLIC $<BUILD_INTERFACE:${INCLUDE}>)

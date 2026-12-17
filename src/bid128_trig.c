@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
-// Trig functions: special and tiny values. The rest is in bid_wide_impl.h.
+// Trig and hyperbolic functions: special and tiny values. The rest is in fixed point
+// (bid_fixed_hyperbolic.c) or, when its error bound does not decide the rounding, in bid_wide_impl.h.
+#include "bid_fixed_hyperbolic.h"
 #include "bid_wide.h"
 
 BID_UINT128 d128bid_sin(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
@@ -159,6 +161,8 @@ static BID_UINT128 hyper(WideHyper fn, BID_UINT128 x, _IDEC_round rnd_mode, _IDE
     if (((fn == WIDE_SINH) || (fn == WIDE_COSH)) && (q + n > 5)) { // overflow
         return d128bid_wide_result(neg, ten33(), 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
     }
+    BID_UINT128 r;
+    if (d128bid_fixed_hyper(fn, neg, c, q, rnd_mode, pfpsf, &r)) return r;
     return d128bid_wide_hyper(fn, neg, c, q, rnd_mode, pfpsf);
 }
 
