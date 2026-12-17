@@ -58,6 +58,13 @@ static inline bf X(mul)(bf a, bf b) {
     return X(norm)(p, 2 * BN, a.e + b.e, a.neg != b.neg);
 }
 
+// a^2, the same as X(mul)(a, a): the exact square, normalized.
+static inline bf X(sqr)(bf a) {
+    uint64_t p[2 * BN];
+    words_sqr(p, a.w, BN);
+    return X(norm)(p, 2 * BN, 2 * a.e, false);
+}
+
 static inline bf X(mulw)(bf a, uint64_t m) {
     uint64_t p[BN + 1];
     words_mul(p, &m, 1, a.w, BN);
@@ -147,7 +154,7 @@ static inline bf X(pow10)(bf a, int j) {
     bf r = X(of)(1), p = X(of)(10);
     for (; n > 0; n >>= 1) {
         if ((n & 1) != 0) r = X(mul)(r, p);
-        p = X(mul)(p, p);
+        p = X(sqr)(p);
     }
     return (j < 0) ? X(div)(a, r) : X(mul)(a, r);
 }
@@ -158,7 +165,7 @@ static inline bf X(sqrt)(bf a) { // a >= 0
     a.e &= 1;
     bf r = X(ofd)(1 / sqrt(X(dbl)(a)));
     for (int bits = 50; bits < 64 * BN; bits *= 2) {
-        bf t = X(sub)(X(of)(1), X(mul)(a, X(mul)(r, r)));
+        bf t = X(sub)(X(of)(1), X(mul)(a, X(sqr)(r)));
         r = X(add)(r, X(scale)(X(mul)(r, t), -1));
     }
     return X(scale)(X(mul)(a, r), half);

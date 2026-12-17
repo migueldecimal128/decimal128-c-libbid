@@ -64,7 +64,7 @@ PRIM_ALWAYS_INLINE bool expCore(uint64_t o[5], bool neg, F3 *yOut, int *kOut) {
     F3 p = f3_of(h);
     uint64_t none;
     for (int n = 8; n >= 2; n--) p = f3_add(f3_load(FIXED_FACT[n]), f3_mul(p, s), &none);
-    F3 e = f3_add(s, f3_mul(f3_mul(s, s), p), &none);
+    F3 e = f3_add(s, f3_mul(f3_sqr(s), p), &none);
     // Last bits of error, all told: e below 2.7, m below 4.5 (2^-192); a below 1.9, and y
     // below 6 (2^-188). Times 10^33, that is below 2^-75 of a unit in the last place.
     F3 m = f3_load(EXP_T3[i3]);
@@ -149,7 +149,7 @@ PRIM_ALWAYS_INLINE void lnCore(uint64_t v[3], uint64_t s[4]) {
     for (int n = 24; n >= 9; n--) h = f3_top(FIXED_INV[n]) - mulhi128(h, z2);
     F3 p = f3_of(h);
     for (int n = 8; n >= 2; n--) p = f3_sub(f3_load(FIXED_INV[n]), f3_mul(p, z));
-    F3 l = f3_sub(z, f3_mul(f3_mul(z, z), p));
+    F3 l = f3_sub(z, f3_mul(f3_sqr(z), p));
     addFraction(s, l.w);
 }
 

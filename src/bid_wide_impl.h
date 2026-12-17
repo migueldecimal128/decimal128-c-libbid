@@ -16,7 +16,7 @@ static bf X(exp)(bf a) { // |a| below 2^20
     bf s = X(of)(1);
     int n = 64 * BN / 12;
     for (; n >= 1; n--) s = X(add)(X(of)(1), X(divw)(X(mul)(s, r), (uint64_t)n));
-    for (int i = 0; i < 12; i++) s = X(mul)(s, s);
+    for (int i = 0; i < 12; i++) s = X(sqr)(s);
     return X(scale)(s, k);
 }
 
@@ -43,7 +43,7 @@ static bf X(ln)(bf a) { // a > 0
 
 // 0 <= a <= pi/2
 static bf X(sin)(bf a) {
-    bf q = X(mul)(a, a), s = X(of)(1);
+    bf q = X(sqr)(a), s = X(of)(1);
     int n = 12 * BN + 12;
     for (; n >= 1; n--) s = X(sub)(X(of)(1), X(divw)(X(mul)(q, s), (uint64_t)(2 * n * (2 * n + 1))));
     return X(mul)(a, s);
@@ -72,7 +72,7 @@ static bf X(stirling)(bf x, bf *product) {
             t[j] = (j == k) ? u : X(add)(X(mulw)(t[j - 1], (uint64_t)(j - k)), u);
         }
     }
-    bf ix = X(inv)(x), ix2 = X(mul)(ix, ix), s = X(of)(0);
+    bf ix = X(inv)(x), ix2 = X(sqr)(ix), s = X(of)(0);
     for (int k = TERMS; k >= 1; k--) {
         // B(2k) / (2k (2k - 1)) = +- T / ((2k - 1) 4^k (4^k - 1))
         bf d = X(sub)(X(scale)(X(of)(1), 2 * k), X(of)(1));
@@ -152,7 +152,7 @@ static bool X(gamma)(bool log, bool xneg, u128 c, int q, u128 fracC, int fracQ, 
 // |x| < 120
 static bool X(erfs)(bool complement, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
                     BID_UINT128 *res) {
-    bf x = X(pow10)(X(of128)(c), q), x2 = X(mul)(x, x), one = X(of)(1), v;
+    bf x = X(pow10)(X(of128)(c), q), x2 = X(sqr)(x), one = X(of)(1), v;
     bf ex = (x2.e < -64 * BN) ? one : X(exp)(X(neg)(x2));
     bf g = X(mul)(ex, X(load)(WIDE_INV_SQRT_PI, 0)); // e^-x^2 / sqrt(pi)
     int safe = BSAFE;
@@ -235,7 +235,7 @@ static bf X(atan)(bf t) {
         t = X(div)(X(sub)(X(mul)(t, cs), sn), X(add)(cs, X(mul)(t, sn)));
     }
     if (X(zero)(&t)) return y;
-    bf q = X(mul)(t, t), s = X(of)(0); // t is below 2^-45
+    bf q = X(sqr)(t), s = X(of)(0); // t is below 2^-45
     for (int n = 64 * BN / (-2 * t.e) + 2; n >= 0; n--) {
         s = X(sub)(X(divw)(X(of)(1), (uint64_t)(2 * n + 1)), X(mul)(q, s));
     }
@@ -283,7 +283,7 @@ static bool X(hyper)(WideHyper fn, bool neg, u128 c, int q, _IDEC_round rnd_mode
         if (fn == WIDE_ATANH) {
             v = X(scale)(X(ln)(X(div)(X(add)(one, x), less)), -1);
         } else {
-            bf sq = (fn == WIDE_ACOSH) ? X(mul)(less, X(add)(x, one)) : X(add)(X(mul)(x, x), one);
+            bf sq = (fn == WIDE_ACOSH) ? X(mul)(less, X(add)(x, one)) : X(add)(X(sqr)(x), one);
             v = X(ln)(X(add)(x, X(sqrt)(sq)));
         }
         if (v.e < 0) safe += v.e - 1; // the logarithm of a value near 1

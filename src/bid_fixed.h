@@ -104,6 +104,32 @@ PRIM_ALWAYS_INLINE void words_mul(uint64_t *r, const uint64_t *a, int na, const 
     }
 }
 
+// r[0 .. 2n) = a * a, as words_mul(r, a, n, a, n) gives it: the products of two different words
+// once, doubled, then the squares of the words.
+PRIM_ALWAYS_INLINE void words_sqr(uint64_t *r, const uint64_t *a, int n) {
+    for (int i = 0; i < 2 * n; i++) r[i] = 0;
+    for (int i = 0; i < n; i++) {
+        uint64_t c = 0;
+        for (int j = i + 1; j < n; j++) {
+            u128 t = (u128)a[i] * a[j] + r[i + j] + c;
+            r[i + j] = (uint64_t)t;
+            c = (uint64_t)(t >> 64);
+        }
+        r[i + n] = c;
+    }
+    uint64_t top = 0, c = 0;
+    for (int i = 0; i < 2 * n; i++) {
+        uint64_t w = r[i];
+        r[i] = (w << 1) | top;
+        top = w >> 63;
+    }
+    for (int i = 0; i < n; i++) {
+        u128 s = (u128)a[i] * a[i];
+        c = addCarry64(c, r[2 * i], (uint64_t)s, &r[2 * i]);
+        c = addCarry64(c, r[2 * i + 1], (uint64_t)(s >> 64), &r[2 * i + 1]);
+    }
+}
+
 // r[0 .. n) = a[0 .. na) >> s
 PRIM_ALWAYS_INLINE void words_shr(uint64_t *r, int n, const uint64_t *a, int na, int s) {
     int ws = s >> 6, bs = s & 63;

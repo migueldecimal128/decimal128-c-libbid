@@ -279,7 +279,7 @@ bool d128bid_fixed_trig_near_zero(WideTrig fn, bool xneg, u128 c, int q, _IDEC_r
     // The series in x itself, each 4-word step within 2^-252 of it: R above 244, so the window
     // can be 130, as for the hyperbolic functions near 0. It must be that wide for a short x,
     // whose first terms can be exact in 34 digits: cos 1E-15 = 1 - 5E-31 + 4.2E-62.
-    bf x = X(pow10)(X(of128)(c), q), x2 = X(mul)(x, x), v;
+    bf x = X(pow10)(X(of128)(c), q), x2 = X(sqr)(x), v;
     switch (fn) {
     case WIDE_SIN: v = X(mul)(x, sinOverT(x2)); break;
     case WIDE_COS: v = cosSeries(x2); break;
@@ -481,7 +481,7 @@ bool d128bid_fixed_arc_near_zero(bool asin, bool neg, u128 yc, u128 xc, int q, _
     // be exact in 34 digits (asin 6E-16 = 6E-16 + 3.6E-47 + ...). t below 10^-3: 13 terms leave out
     // below t^28 < 2^-279 of it; each 4-word step is within 2^-252, so R is above 244 and the window
     // 130.
-    bf t = X(div)(X(pow10)(X(of128)(yc), q), X(of128)(xc)), t2 = X(mul)(t, t), one = X(of)(1), s;
+    bf t = X(div)(X(pow10)(X(of128)(yc), q), X(of128)(xc)), t2 = X(sqr)(t), one = X(of)(1), s;
     if (asin) { // asin t = t (1 + t^2/6 (1 + 9 t^2/20 (1 + ...))), the ratios (2k - 1)^2 / (2k (2k + 1))
         s = one;
         for (uint64_t k = 13; k >= 1; k--) s = X(add)(one, X(divw)(X(mulw)(X(mul)(t2, s), (2 * k - 1) * (2 * k - 1)), (2 * k) * (2 * k + 1)));

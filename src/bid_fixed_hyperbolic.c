@@ -116,7 +116,7 @@ static bf atanhOverX(bf x2) {
 // leave out less than 2^-224: R is above 244, so the window can be 130. It must be that wide for
 // a short x, whose first terms can be exact in 34 digits: cosh 4E-16 = 1 + 8E-32 + 6.7E-64.
 static bool nearZero(WideHyper fn, bool neg, bf x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
-    bf x2 = X(mul)(x, x), v;
+    bf x2 = X(sqr)(x), v;
     switch (fn) {
     case WIDE_SINH: v = X(mul)(x, sinhOverX(x2)); break;
     case WIDE_COSH: v = coshSeries(x2); break;
@@ -182,7 +182,7 @@ static bool lnBased(WideHyper fn, bool neg, u128 c, int q, _IDEC_round rnd_mode,
     bf x = decimalValue(c, q), one = X(of)(1);
     if ((fn != WIDE_ACOSH) && (x.e <= -16)) return nearZero(fn, neg, x, rnd_mode, pfpsf, res); // below 2^-16
     if (fn == WIDE_ASINH) {
-        lnOfValue(X(add)(x, X(sqrt)(X(add)(X(mul)(x, x), one))), s); // ln(|x| + sqrt(x^2 + 1))
+        lnOfValue(X(add)(x, X(sqrt)(X(add)(X(sqr)(x), one))), s); // ln(|x| + sqrt(x^2 + 1))
         return roundLog(s, false, neg, rnd_mode, pfpsf, res);
     }
     // |x - 1|, exactly when q is from -34 to 0

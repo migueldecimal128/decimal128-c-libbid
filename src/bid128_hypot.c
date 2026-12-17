@@ -53,7 +53,7 @@ static bool rootExact(uint64_t r[3], const uint64_t n[6]) {
     F3 q = {{0, 0, (d >= 0.99999999999999) ? ~UINT64_C(0) : (uint64_t)(d * 0x1p64)}}, quarter = {{0, 0, UINT64_C(1) << 62}};
     uint64_t none;
     for (int i = 0; i < 2; i++) {
-        F3 u = f3_mul(f3_mul(q, q), a); // near 1/4
+        F3 u = f3_mul(f3_sqr(q), a); // near 1/4
         bool low = u.w[2] < quarter.w[2];
         F3 t = low ? f3_sub(quarter, u) : f3_sub(u, quarter);
         t = f3_mul(t, q);
@@ -64,7 +64,7 @@ static bool rootExact(uint64_t r[3], const uint64_t n[6]) {
     words_shr(r, 3, s.w, 3, sh / 2 - 1);
     uint64_t p[6];
     for (;;) { // r is right, or off by one
-        words_mul(p, r, 3, r, 3);
+        words_sqr(p, r, 3);
         uint64_t b = 0, e[6], any = 0;
         for (int i = 0; i < 6; i++) {
             b = subBorrow64(b, n[i], p[i], &e[i]);
@@ -120,8 +120,8 @@ BID_UINT128 d128bid_hypot(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _I
     uint64_t u[4], v[4], p[6], s[6], r[3], c = 0;
     timesPow10(u, a, qa - e);
     timesPow10(v, b, qb - e);
-    words_mul(p, u, 3, u, 3);
-    words_mul(s, v, 3, v, 3);
+    words_sqr(p, u, 3);
+    words_sqr(s, v, 3);
     for (int i = 0; i < 6; i++) c = addCarry64(c, p[i], s[i], &s[i]);
     bool exact = rootExact(r, s);
     int drop = sa - e - 36; // the root has sa - e or sa - e + 1 digits; keep 36 or 37
