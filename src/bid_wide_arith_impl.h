@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Binary floating point of BN 64-bit words: add, multiply, divide, square root and times a power of
 // ten, each right to a few last bits. Included, with BN defined, by bid_wide_impl.h (6 and 12) and by
-// the fixed-point paths' 4-word series (bid_fixed_hyperbolic.c); X(name) is name_wBN, and bf the
-// number type. The including file #undefs CAT2, CAT, X and bf.
+// the fixed-point paths' 4-word series (bid_fixed_hyperbolic.c, bid_fixed_trig.c); X(name) is
+// name_wBN, and bf the number type. The including file #undefs CAT2, CAT, X and bf.
 // A number is (-1)^neg * 0.w * 2^e, with the top bit of w set, or zero, with w all 0.
 
 #define CAT2(a, b) a##_w##b

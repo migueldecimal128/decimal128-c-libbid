@@ -224,8 +224,11 @@ static bool X(trig)(WideTrig fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode,
     return X(round)(v, BSAFE, rnd_mode, pfpsf, res);
 }
 
-// atan t, for 0 <= t <= 1: y + atan((t cos y - sin y) / (cos y + t sin y))
+// atan t, for 0 <= t <= 1: y + atan((t cos y - sin y) / (cos y + t sin y)), y = atan t in double.
+// A t below 2^-64 BN is its own arctangent to more than BN words (atan t = t - t^3/3 + ...), as in
+// decimal128-c 853412f.
 static bf X(atan)(bf t) {
+    if (X(zero)(&t) || (t.e < -64 * BN)) return t;
     bf y = X(ofd)(atan(X(dbl)(t)));
     if (!X(zero)(&y)) {
         bf sn = X(sin)(y), cs = X(sin)(X(sub)(X(load)(WIDE_PI, 1), y));
