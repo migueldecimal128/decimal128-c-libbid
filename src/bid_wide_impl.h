@@ -188,13 +188,9 @@ static bf X(turns)(u128 c, int q, bool plusHalf, bool *odd, bool *above, bf *toH
     int n = BN + 7 + ((q > 0) ? q * 10 / 192 + 1 : 0); // log2(10) / 64 is below 10 / 192
     words_mul(w, WIDE_INV_PI + WIDE_INV_PI_WORDS - n, n, cw, 2);
     for (; q < 0; q += 19) {
-        uint64_t t = p10lo((q > -19) ? -q : 19);
-        u128 r = 0;
-        for (int i = n + 1; i >= 0; i--) {
-            r = (r << 64) | w[i];
-            w[i] = (uint64_t)(r / t);
-            r %= t;
-        }
+        int t = (q > -19) ? -q : 19;
+        uint64_t r = 0;
+        for (int i = n + 1; i >= 0; i--) w[i] = udiv128_pow10(r, w[i], t, &r);
         if (q > -19) break;
     }
     for (; q > 0; q -= 19) { // only the lowest word of the integer is kept

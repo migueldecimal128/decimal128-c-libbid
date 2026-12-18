@@ -71,6 +71,13 @@ static inline bf X(mulw)(bf a, uint64_t m) {
     return X(norm)(p, BN + 1, a.e + 64, a.neg);
 }
 
+// a / 10^k, k from 0 to 19: X(divw) by 10^k with reciprocal multiplies, no divide
+static inline bf X(divPow10w)(bf a, int k) {
+    uint64_t q[BN + 2], r = 0;
+    for (int i = BN + 1; i >= 0; i--) q[i] = udiv128_pow10(r, (i >= 2) ? a.w[i - 2] : 0, k, &r);
+    return X(norm)(q, BN + 2, a.e, a.neg);
+}
+
 static inline bf X(divw)(bf a, uint64_t d) {
     uint64_t q[BN + 2];
     u128 r = 0;
@@ -146,8 +153,8 @@ static inline bf X(pow10)(bf a, int j) {
     int n = (j < 0) ? -j : j;
     if (n <= 76) {
         for (; n > 0; n -= 19) {
-            uint64_t t = p10lo((n < 19) ? n : 19);
-            a = (j < 0) ? X(divw)(a, t) : X(mulw)(a, t);
+            int t = (n < 19) ? n : 19;
+            a = (j < 0) ? X(divPow10w)(a, t) : X(mulw)(a, p10lo(t));
         }
         return a;
     }

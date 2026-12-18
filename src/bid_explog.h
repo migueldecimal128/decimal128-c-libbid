@@ -91,7 +91,11 @@ PRIM_ALWAYS_INLINE bool expFixed(uint64_t o[5], bool neg, int n, bool less1, boo
         if (k == 33) {
             z--;
         } else if (k - 33 <= 38) {
-            one = ~(u128)0 / bid_ten(k - 33);
+            one = ~(u128)0; // over 10^(k - 33), 19 digits at a time
+            for (int m = k - 33; m > 0; m -= 19) {
+                uint64_t r, hi = udiv128_pow10(0, (uint64_t)(one >> 64), (m < 19) ? m : 19, &r);
+                one = ((u128)hi << 64) | udiv128_pow10(r, (uint64_t)one, (m < 19) ? m : 19, &r);
+            }
         }
         z -= fr < one;
         fr -= one;

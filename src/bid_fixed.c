@@ -67,13 +67,9 @@ bool d128bid_fixed_slow(FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd, _I
     y[8] = (uint64_t)c;
     y[9] = (uint64_t)(c >> 64);
     for (int k = -q; k > 0; k -= 19) {
-        uint64_t d = p10lo((k < 19) ? k : 19);
-        u128 r = 0;
-        for (int i = 9; i >= 0; i--) {
-            r = (r << 64) | y[i];
-            y[i] = (uint64_t)(r / d);
-            r %= d;
-        }
+        int d = (k < 19) ? k : 19;
+        uint64_t r = 0;
+        for (int i = 9; i >= 0; i--) y[i] = udiv128_pow10(r, y[i], d, &r);
     }
     bool log = (fn == FIXED_LOG) || (fn == FIXED_LOG2) || (fn == FIXED_LOG10);
     if (fn == FIXED_EXP2) { // e^(x ln 2)

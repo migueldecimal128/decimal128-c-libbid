@@ -128,20 +128,20 @@ BID_UINT128 d128bid_hypot(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _I
     if (exact && (drop == 0)) {
         // Back to the exponent 10^low, or as near as 34 digits allow
         u128 z = u128_of(r[1], r[0]);
-        while ((e < low) && (z % 10 == 0)) {
-            z /= 10;
+        for (uint64_t r; e < low;) {
+            u128 t = bid_divPow10(z, 1, &r);
+            if (r != 0) break;
+            z = t;
             e++;
         }
         return d128bid_wide_result(false, z, e, RESIDUE_EXACT, rnd_mode, pfpsf);
     }
     uint64_t sticky = !exact;
     for (; drop > 0; drop -= 18) {
-        uint64_t t = p10lo((drop < 18) ? drop : 18);
-        u128 rem = 0;
+        int t = (drop < 18) ? drop : 18;
+        uint64_t rem = 0;
         for (int i = 2; i >= 0; i--) {
-            rem = (rem << 64) | r[i];
-            r[i] = (uint64_t)(rem / t);
-            rem %= t;
+            r[i] = udiv128_pow10(rem, r[i], t, &rem);
         }
         sticky |= (uint64_t)rem;
         e += (drop < 18) ? drop : 18;

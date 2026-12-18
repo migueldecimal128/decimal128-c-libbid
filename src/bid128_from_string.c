@@ -36,6 +36,7 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <stddef.h>
 
 #include "bid128_internal.h"
+#include "bid_kernel.h" // divRemPow10_recip128, udiv128_pow10
 
 BID_UINT128 d128bid_from_string(char *ps, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
@@ -94,8 +95,10 @@ static BID_UINT128 underflow(uint64_t sign, int expon, u128 coeff, _IDEC_round r
         return pack(sign, up);
     }
     u128 ten = pow10_128(-expon);
-    u128 rem = coeff % ten;
-    u128 q = coeff / ten;
+    uint64_t q0, q1, r0, r1; // -expon from 1 to 34, coeff below 10^35: the quotient is below 2^120
+    divRemPow10_recip128((uint64_t)coeff, (uint64_t)(coeff >> 64), -expon, &q0, &q1, &r0, &r1);
+    u128 rem = ((u128)r1 << 64) | r0;
+    u128 q = ((u128)q1 << 64) | q0;
     if (up) {
         q += (rem != 0);
     } else if (rnd == TO_NEAREST) {
@@ -305,7 +308,7 @@ BID_UINT128 d128bid_from_string(char *ps, _IDEC_round rnd_mode, _IDEC_flags *pfp
     }
     if (expon < 0) {
         // One more digit is kept, so that the carry only marks the result inexact.
-        uint64_t high = (uint64_t)(coeff / TEN17);
+        uint64_t rem17, high = udiv128_pow10((uint64_t)(coeff >> 64), (uint64_t)coeff, 17, &rem17);
         if (expon > -DIGITS) {
             coeff *= 10;
             expon--;

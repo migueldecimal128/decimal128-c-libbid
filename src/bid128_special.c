@@ -39,8 +39,10 @@ static Arg split(BID_UINT128 x) {
             a.isInt = false;
         } else {
             u128 one = ten((-a.q > 34) ? 34 : -a.q); // q is at least -34 here
-            u128 f = a.c % one;
-            a.whole = a.c / one;
+            uint64_t q0, q1, r0, r1; // c is below 10^34, so the quotient is below 2^120
+            divRemPow10_recip128((uint64_t)a.c, (uint64_t)(a.c >> 64), (-a.q > 34) ? 34 : -a.q, &q0, &q1, &r0, &r1);
+            u128 f = ((u128)r1 << 64) | r0;
+            a.whole = ((u128)q1 << 64) | q0;
             a.odd = ((uint64_t)a.whole & 1) != 0;
             a.isInt = f == 0;
             a.up = f > one - f;
@@ -61,8 +63,10 @@ PRIM_ALWAYS_INLINE bool atLeast(const Arg *a, unsigned n) {
 static bool tinyGamma(const Arg *a, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
     u128 c = a->c, m = 1;
     int e = -a->q;
-    while (c % 10 == 0) {
-        c /= 10;
+    for (uint64_t r;;) { // the zeros off c
+        u128 t = bid_divPow10(c, 1, &r);
+        if (r != 0) break;
+        c = t;
         e--;
     }
     while ((c & 1) == 0) {
@@ -71,8 +75,8 @@ static bool tinyGamma(const Arg *a, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BI
         if (m >= ten(34)) return false;
         m *= 5;
     }
-    while (c % 5 == 0) {
-        c /= 5;
+    for (u128 t; bid_divExact5(c, &t);) {
+        c = t;
         e--;
         m *= 2;
     }
@@ -82,8 +86,9 @@ static bool tinyGamma(const Arg *a, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BI
         m *= 10;
         e--;
     }
-    u128 z = m / 10;
-    unsigned last = (unsigned)(m % 10);
+    uint64_t lastDigit;
+    u128 z = bid_divPow10(m, 1, &lastDigit);
+    unsigned last = (unsigned)lastDigit;
     if ((last != 0) && (last != 5)) return false;
     e++;
     Residue r;
@@ -132,14 +137,17 @@ BID_UINT128 d128bid_tgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfp
     }
     if (a.sci > 3) return d128bid_wide_result(a.neg && !a.odd, ten33(), a.neg ? -9000 : 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
     if (a.isInt) {
-        unsigned n = (a.q < 0) ? (unsigned)(a.c / ten(-a.q)) : (unsigned)a.c * (unsigned)p10lo(a.q);
+        unsigned n = (a.q < 0) ? (unsigned)bid_divPow10Wide(a.c, (-a.q > 38) ? 38 : -a.q, &(bool){false})
+                               : (unsigned)a.c * (unsigned)p10lo(a.q);
         if (n <= 37) { // (n - 1)! is exact
             u128 m = 1;
             int e = 0;
             for (unsigned i = 2; i < n; i++) {
                 m *= i;
-                while (m % 10 == 0) {
-                    m /= 10;
+                for (uint64_t r;;) {
+                    u128 t = bid_divPow10(m, 1, &r);
+                    if (r != 0) break;
+                    m = t;
                     e++;
                 }
             }

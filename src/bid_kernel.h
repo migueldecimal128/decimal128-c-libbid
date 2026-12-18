@@ -10,6 +10,7 @@
 
 #include "Compiler.h"
 #include "D128ArithCompare.h"
+#include "DivPow10WordReciprocal.h" // udiv128_pow10: divides by 10^k with reciprocal multiplies
 #include "FinalizeTte.h"
 
 #define BID_SIGN INT64_MIN
@@ -114,6 +115,33 @@ typedef unsigned __int128 bid_u128;
 
 PRIM_ALWAYS_INLINE bid_u128 bid_coeff(BID_UINT128 x) { return ((bid_u128)(x.w[1] & BID_HI49) << 64) | x.w[0]; }
 PRIM_ALWAYS_INLINE bid_u128 bid_ten(int k) { return ((bid_u128)p10hi(k) << 64) | p10lo(k); } // k is 0 to 38
+// c / 10^k, k from 0 to 19, with c mod 10^k in *rem: reciprocal multiplies, no divide.
+PRIM_ALWAYS_INLINE bid_u128 bid_divPow10(bid_u128 c, int k, uint64_t *rem) {
+    uint64_t hi, lo;
+    udiv128by64_pow10((uint64_t)(c >> 64), (uint64_t)c, k, &hi, &lo, rem);
+    return ((bid_u128)hi << 64) | lo;
+}
+
+// c / 10^k, k from 0 to 38, 19 digits at a time; *exact says whether nothing was left over.
+PRIM_ALWAYS_INLINE bid_u128 bid_divPow10Wide(bid_u128 c, int k, bool *exact) {
+    uint64_t rem, left = 0;
+    for (; k > 19; k -= 19) {
+        c = bid_divPow10(c, 19, &rem);
+        left |= rem;
+    }
+    c = bid_divPow10(c, k, &rem);
+    *exact = (left | rem) == 0;
+    return c;
+}
+
+// Whether 5 divides c, and then c / 5 in *q: the inverse of 5 modulo 2^128 and one compare.
+PRIM_ALWAYS_INLINE bool bid_divExact5(bid_u128 c, bid_u128 *q) {
+    bid_u128 t = c * (((bid_u128)inv5pow_128(3) << 64) | inv5pow_128(2));
+    if (t > ~(bid_u128)0 / 5) return false;
+    *q = t;
+    return true;
+}
+
 PRIM_ALWAYS_INLINE int bid_digits(bid_u128 c) { return digitLen_u128((uint64_t)c, (uint64_t)(c >> 64)); }
 
 // sign is 0 or the sign bit, and the exponent is biased.

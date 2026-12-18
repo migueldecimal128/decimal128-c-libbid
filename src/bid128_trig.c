@@ -93,8 +93,9 @@ static bool quotient(u128 yc, int yq, u128 xc, int xq, u128 *zOut, int *eOut) {
     unsigned digits[34];
     int ny = 0;
     for (u128 t = yc; t != 0; ny++) {
-        digits[ny] = (unsigned)(t % 10);
-        t /= 10;
+        uint64_t r;
+        t = bid_divPow10(t, 1, &r);
+        digits[ny] = (unsigned)r;
     }
     u128 z = 0, r = 0, limit = bid_ten(35);
     int e = yq - xq;

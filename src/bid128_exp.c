@@ -49,7 +49,8 @@ static PRIM_NOINLINE BID_UINT128 exp2Whole(int n, _IDEC_round rnd_mode, _IDEC_fl
     }
     int e = (n < 0) ? n : 0;
     if (n < -48) { // 35 digits, the last one a 5
-        z /= 10;
+        uint64_t r;
+        z = bid_divPow10(z, 1, &r);
         e++;
         z += (rnd_mode == 2) || (rnd_mode == 4) || ((rnd_mode == 0) && ((z & 1) != 0));
         *pfpsf |= BID_INEXACT;
@@ -70,7 +71,12 @@ BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
     }
     if ((sci >= 0) && (sci <= 2) && (q >= -33)) {
         u128 unit = u128_of(p10hi((q < 0) ? -q : 0), p10lo((q < 0) ? -q : 0));
-        u128 whole = (q < 0) ? c / unit : c * p10lo(q);
+        u128 whole = c * p10lo((q < 0) ? 0 : q);
+        if (q < 0) {
+            uint64_t q0, q1, r0, r1; // c is below 10^34, so the quotient is below 2^120
+            divRemPow10_recip128((uint64_t)c, (uint64_t)(c >> 64), -q, &q0, &q1, &r0, &r1);
+            whole = ((u128)q1 << 64) | q0;
+        }
         if (((q >= 0) || (whole * unit == c)) && (whole <= (neg ? 50u : 112u))) {
             return exp2Whole(neg ? -(int)whole : (int)whole, rnd_mode, pfpsf);
         }
@@ -108,7 +114,8 @@ BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
             w = c0 * p10lo(q);
         } else if (((unsigned)c0 & ((1u << ((-q < 31) ? -q : 31)) - 1)) == 0) { // 2^-q divides c
             u128 unit = u128_of(p10hi(-q), p10lo(-q));
-            w = (uint64_t)(c / unit);
+            uint64_t q1, r0, r1; // c is below 10^34, so the quotient is below 2^120
+            divRemPow10_recip128((uint64_t)c, (uint64_t)(c >> 64), -q, &w, &q1, &r0, &r1);
             whole = w * unit == c;
         }
         if (whole) {

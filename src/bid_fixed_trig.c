@@ -175,16 +175,10 @@ static bool trigPiOfWords(WideTrigPi fn, bool neg, const uint64_t *o, int no, in
 
 // c mod 10^k, and whether c / 10^k, rounded down, is odd: k from 1 to 34, c below 10^34.
 static u128 fractionOfTen(u128 c, int k, bool *odd) {
-    uint64_t t = p10lo((k < 19) ? k : 19);
-    u128 q = c / t;
-    uint64_t r = (uint64_t)c - (uint64_t)q * t; // below t, so its low word is all of it
-    if (k <= 19) {
-        *odd = ((uint64_t)q & 1) != 0;
-        return r;
-    }
-    uint64_t u = p10lo(k - 19), q2 = (uint64_t)q / u; // q is below 10^15
-    *odd = (q2 & 1) != 0;
-    return (u128)((uint64_t)q - q2 * u) * t + r;
+    uint64_t q0, q1, r0, r1; // c is below 10^34, so the quotient is below 2^120
+    divRemPow10_recip128((uint64_t)c, (uint64_t)(c >> 64), k, &q0, &q1, &r0, &r1);
+    *odd = (q0 & 1) != 0;
+    return ((u128)r1 << 64) | r0;
 }
 
 // Ten-word numbers, least significant word first.

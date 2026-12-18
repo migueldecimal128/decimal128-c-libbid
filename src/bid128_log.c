@@ -56,15 +56,16 @@ static PRIM_NOINLINE BID_UINT128 logNear1(Base base, u128 d, int q, bool neg, _I
 
 // Whether x = 2^n. 2^n fits 34 digits from n = -48 to 112; no other log2 is exact.
 static PRIM_NOINLINE bool powerOfTwo(u128 c, int q, int *n) {
-    while (((uint64_t)c & 1) == 0 && (q < 0) && (c % 10 == 0)) {
-        c /= 10;
+    for (uint64_t r; ((uint64_t)c & 1) == 0 && (q < 0);) {
+        u128 t = bid_divPow10(c, 1, &r);
+        if (r != 0) break;
+        c = t;
         q++;
     }
     if ((q > 0) || (q < -48)) return false;
     *n = q;
     for (int i = q; i < 0; i++) {
-        if (c % 5 != 0) return false;
-        c /= 5;
+        if (!bid_divExact5(c, &c)) return false;
     }
     if ((c & (c - 1)) != 0) return false;
     for (; c != 1; c >>= 1) ++*n;

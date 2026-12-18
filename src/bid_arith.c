@@ -134,12 +134,9 @@ static PRIM_NOINLINE BID_UINT128 sumWide(bool hiNeg, int he, U256 hi, bool subtr
     int e = he - gap;
     uint64_t sticky = 0;
     while ((w[4] | w[5] | w[6]) != 0) {
-        uint64_t t = p10lo(19);
-        bid_u128 rem = 0;
+        uint64_t rem = 0;
         for (int i = 6; i >= 0; i--) {
-            rem = (rem << 64) | w[i];
-            w[i] = (uint64_t)(rem / t);
-            rem %= t;
+            w[i] = udiv128_pow10(rem, w[i], 19, &rem);
         }
         sticky |= (uint64_t)rem;
         e += 19;
