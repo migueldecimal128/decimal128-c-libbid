@@ -9,6 +9,7 @@
 #define INV5POW_128 d128bid_engine_INV5POW_128
 #define POW10 d128bid_engine_POW10
 #define POW5_64 d128bid_engine_POW5_64
+#define QUAD_TAB d128bid_engine_QUAD_TAB
 #define RECIP10_128_M d128bid_engine_RECIP10_128_M
 #define RECIP10_128_S d128bid_engine_RECIP10_128_S
 #define RECIP5_64_M d128bid_engine_RECIP5_64_M
