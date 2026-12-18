@@ -123,6 +123,12 @@ static inline uint64_t recip10_128_m(int i) { return (uint64_t)RECIP10_128_M[i &
 // The shift s of recip10_128_m's entry j.
 static inline int recip10_128_s(int j) { return RECIP10_128_S[j & 127]; }
 
+// c / 10^k = ((c >> k) * recip5_64_m(k)) >> 64 >> recip5_64_s(k) (D128LogBScaleB.h).
+extern const int64_t RECIP5_64_M[32];
+extern const uint8_t RECIP5_64_S[32];
+static inline uint64_t recip5_64_m(int k) { return (uint64_t)RECIP5_64_M[k & 31]; }
+static inline int recip5_64_s(int k) { return RECIP5_64_S[k & 31]; }
+
 extern const int64_t INV5POW_128[128];
 extern const uint16_t RECIP_V0[256];
 

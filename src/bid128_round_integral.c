@@ -2,7 +2,8 @@
 // Rounding to an integer.
 #include "bid_kernel.h"
 
-PRIM_ALWAYS_INLINE BID_UINT128 integral(BID_UINT128 x, Round round, bool signalInexact, _IDEC_flags *pfpsf) {
+// The general body: the specials, and coefficients of two words.
+PRIM_NOINLINE static BID_UINT128 integralGeneral(BID_UINT128 x, Round round, bool signalInexact, _IDEC_flags *pfpsf) {
     if (!bid_admit(x)) {
         if (bid_isNaN(x)) {
             return bid_quiet(x, pfpsf);
@@ -18,6 +19,42 @@ PRIM_ALWAYS_INLINE BID_UINT128 integral(BID_UINT128 x, Round round, bool signalI
     bid_u128 q = bid_dropDigits(bid_coeff(x), -expon, sign != 0, round, &inexact);
     *pfpsf |= (signalInexact && inexact) ? BID_INEXACT : 0;
     return bid_pack(sign, 6176, q);
+}
+
+// The one-word entry (decimal128-c's roundToIntegralDirect): x finite with a coefficient
+// below 2^64. With k fraction digits, k <= 19 divides by 10^k with one reciprocal
+// multiply; past 19 the coefficient is below half of 10^k, so the quotient is 0 and only
+// the directed roundings can make it 1. An integral x is returned unchanged.
+PRIM_ALWAYS_INLINE BID_UINT128 integral(BID_UINT128 x, Round round, bool signalInexact, _IDEC_flags *pfpsf) {
+    uint64_t xh = x.w[1];
+    if (((xh & BID_HI49) != 0) || (bid_special(xh) != 0)) {
+        return integralGeneral(x, round, signalInexact, pfpsf);
+    }
+    int expon = (int)((xh >> 49) & 0x3fff) - 6176;
+    if (expon >= 0) {
+        return x;
+    }
+    int k = -expon;
+    uint64_t sign = xh & (uint64_t)BID_SIGN, c = x.w[0], q = 0, r = c;
+    bool above = false, tie = false;
+    if (k <= 19) {
+        uint64_t d = p10lo(k), lo;
+        q = mul64(c >> k, recip5_64_m(k), &lo) >> recip5_64_s(k);
+        r = c - q * d;
+        above = r > (d >> 1);
+        tie = r == (d >> 1);
+    }
+    bool up;
+    switch (round) {
+    case ROUND_TIES_TO_EVEN:    up = above || (tie && ((q & 1) != 0)); break;
+    case ROUND_TIES_TO_AWAY:    up = above || tie; break;
+    case ROUND_TOWARD_POSITIVE: up = (r != 0) && (sign == 0); break;
+    case ROUND_TOWARD_NEGATIVE: up = (r != 0) && (sign != 0); break;
+    case ROUND_TOWARD_ZERO:     up = false; break;
+    default:                    return integralGeneral(x, round, signalInexact, pfpsf);
+    }
+    *pfpsf |= (signalInexact && (r != 0)) ? BID_INEXACT : 0;
+    return bid_pack(sign, 6176, (bid_u128)(q + up));
 }
 
 #define ROUND_MODE(name, signalInexact)                                                    \

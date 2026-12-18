@@ -193,7 +193,14 @@ PRIM_ALWAYS_INLINE bid_u128 bid_dropDigits(bid_u128 c, int k, bool negative, Rou
     uint64_t q0 = 0, q1 = 0;
     int half = -1; // the discarded part against one half: -1 below, 0 equal, 1 above
     *inexact = c != 0;
-    if (k <= 34) {
+    if (((uint64_t)(c >> 64) == 0) && (k <= 19)) {
+        // One word: one reciprocal multiply, as decimal128-c's inline quantize divides.
+        uint64_t c0 = (uint64_t)c, d = p10lo(k), lo;
+        q0 = mul64(c0 >> k, recip5_64_m(k), &lo) >> recip5_64_s(k);
+        uint64_t r = c0 - q0 * d;
+        *inexact = r != 0;
+        half = (r == (d >> 1)) ? 0 : (r > (d >> 1)) ? 1 : -1;
+    } else if (k <= 34) {
         uint64_t r0, r1;
         divRemPow10_recip128((uint64_t)c, (uint64_t)(c >> 64), k, &q0, &q1, &r0, &r1);
         uint64_t d0 = p10lo(k), d1 = p10hi(k);

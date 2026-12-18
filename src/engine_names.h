@@ -11,6 +11,8 @@
 #define POW5_64 d128bid_engine_POW5_64
 #define RECIP10_128_M d128bid_engine_RECIP10_128_M
 #define RECIP10_128_S d128bid_engine_RECIP10_128_S
+#define RECIP5_64_M d128bid_engine_RECIP5_64_M
+#define RECIP5_64_S d128bid_engine_RECIP5_64_S
 #define RECIP_V0 d128bid_engine_RECIP_V0
 #define bitLen_int_128 d128bid_engine_bitLen_int_128
 #define bitLen_int_256 d128bid_engine_bitLen_int_256

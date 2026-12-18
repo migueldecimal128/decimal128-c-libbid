@@ -29,7 +29,9 @@ BID_UINT128 d128bid_nextdown(BID_UINT128 x, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_nextafter(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_nexttoward(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
 
-BID_UINT128 d128bid_quantize(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+// The general body: the specials, coefficients of two words, and changes of quantum
+// past 19 digits.
+PRIM_NOINLINE static BID_UINT128 quantizeGeneral(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     if (!bid_admit(x) || !bid_admit(y)) {
         if (bid_isNaN(x) || bid_isNaN(y)) {
             return bid_quiet2(x, y, pfpsf);
@@ -55,6 +57,44 @@ BID_UINT128 d128bid_quantize(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode,
         c *= bid_ten(gap);
     }
     return bid_pack(sign, target, c);
+}
+
+// The one-word entry (decimal128-c's inline quantize): x and y finite, x's coefficient
+// below 2^64, and a change of quantum of at most 19 digits. To a coarser quantum the
+// coefficient is divided by 10^k with one reciprocal multiply and rounded; to a finer one
+// it is multiplied by 10^k when the product stays below 2^112, so below 10^34. A finite y
+// whose coefficient is not canonical has its exponent in the same place, and only its
+// exponent is read. Everything else goes to quantizeGeneral.
+BID_UINT128 d128bid_quantize(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+    uint64_t xh = x.w[1], yh = y.w[1];
+    if (((xh & BID_HI49) == 0) && ((bid_special(xh) | bid_special(yh)) == 0)) {
+        int target = (int)((yh >> 49) & 0x3fff);
+        int gap = (int)((xh >> 49) & 0x3fff) - target;
+        uint64_t sign = xh & SIGN_BIT, c = x.w[0];
+        if ((gap < 0) && (gap >= -19)) {
+            int k = -gap;
+            uint64_t d = p10lo(k), lo;
+            uint64_t q = mul64(c >> k, recip5_64_m(k), &lo) >> recip5_64_s(k);
+            uint64_t r = c - q * d, half = d >> 1;
+            bool up;
+            switch (shim_round(rnd_mode)) {
+            case ROUND_TIES_TO_EVEN:    up = (r > half) || ((r == half) && ((q & 1) != 0)); break;
+            case ROUND_TIES_TO_AWAY:    up = r >= half; break;
+            case ROUND_TOWARD_POSITIVE: up = (r != 0) && (sign == 0); break;
+            case ROUND_TOWARD_NEGATIVE: up = (r != 0) && (sign != 0); break;
+            default:                    up = false; break;
+            }
+            *pfpsf |= (r != 0) ? BID_INEXACT : 0;
+            return bid_pack(sign, target, (bid_u128)(q + up)); // q + up <= (2^64 - 1) / 10 + 1
+        }
+        if ((gap >= 0) && (gap <= 19)) {
+            bid_u128 p = (bid_u128)c * p10lo(gap);
+            if ((uint64_t)(p >> 112) == 0) {
+                return bid_pack(sign, target, p);
+            }
+        }
+    }
+    return quantizeGeneral(x, y, rnd_mode, pfpsf);
 }
 
 BID_UINT128 d128bid_scalbnRest(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
