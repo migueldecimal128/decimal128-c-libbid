@@ -33,10 +33,15 @@ PRIM_ALWAYS_INLINE bool isTiny(BID_UINT128 x) {
 
 PRIM_ALWAYS_INLINE bool isNonzero(BID_UINT128 x) { return bid_admit(x) && ((x.w[0] | (x.w[1] & BID_HI49)) != 0); }
 
-// As bid_isZero, without a branch or a table.
+// As bid_isZero. First the usual case: not in the large-coefficient form (so not special)
+// and a high word below 10^34's, so canonical: zero when the coefficient is. The rest,
+// without a branch or a table.
 PRIM_ALWAYS_INLINE bool isZero(BID_UINT128 x) {
     const uint64_t maxHi = UINT64_C(0x1ED09BEAD87C0), maxLo = UINT64_C(0x378D8E63FFFFFFFF); // 10^34 - 1
     uint64_t hi = x.w[1] & BID_HI49;
+    if (((x.w[1] & BID_STEERING) != BID_STEERING) && (hi < maxHi)) {
+        return (hi | x.w[0]) == 0;
+    }
     bool none = (hi | x.w[0]) == 0;
     bool over = (hi > maxHi) | ((hi == maxHi) & (x.w[0] > maxLo));
     bool large = (x.w[1] & BID_STEERING) == BID_STEERING;
