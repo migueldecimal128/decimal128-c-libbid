@@ -88,6 +88,23 @@ PRIM_ALWAYS_INLINE int bid_compareMag(BID_UINT128 x, BID_UINT128 y) {
         return ((x0 == y0) && (x1 == y1)) ? CMP754_EQ
             : ((x1 > y1) || ((x1 == y1) && (x0 > y0))) ? CMP754_GT : CMP754_LT;
     }
+    // Both coefficients of one word, as decimal128-c ecd96a5: inline, by one 64-by-64-bit
+    // multiply of the coefficient with the larger exponent by 10^gap, gap capped at 19 (a
+    // larger gap with a nonzero coefficient decides by itself). Out of line, these pairs
+    // cost POWER9 one-word speed.
+    if ((x1 | y1) == 0) {
+        int xe = bid_qExp(x), ye = bid_qExp(y);
+        bool swap = xe < ye;
+        int gap = (swap) ? ye - xe : xe - ye;
+        uint64_t a = (swap) ? y0 : x0, b = (swap) ? x0 : y0;
+        int above = (swap) ? CMP754_LT : CMP754_GT, below = (swap) ? CMP754_GT : CMP754_LT;
+        if ((gap > 19) && (a != 0)) {
+            return above;
+        }
+        uint64_t lo;
+        uint64_t hi = mul64(a, p10lo((gap < 19) ? gap : 19), &lo);
+        return ((hi != 0) || (lo > b)) ? above : (lo < b) ? below : CMP754_EQ;
+    }
     return d128bid_compareScaled(x0, x1, bid_qExp(x), y0, y1, bid_qExp(y));
 }
 
