@@ -106,19 +106,24 @@ PRIM_ALWAYS_INLINE BID_UINT128 d128bid_inf(void) {
     return res;
 }
 
-SMALL_ENTRY BID_UINT128 d128bid_from_int64(long long x) {
+// The bodies of the integer conversions. The 32-bit entries do not call the 64-bit ones:
+// in a position-independent build an exported function may be replaced at link time, so
+// the compiler calls it, with a stack frame, rather than inline it.
+PRIM_ALWAYS_INLINE BID_UINT128 fromInt64(long long x) {
     uint64_t neg = (uint64_t)(x >> 63);
     BID_UINT128 r = {{((uint64_t)x ^ neg) - neg, (neg << 63) | UINT64_C(0x3040000000000000)}};
     return r;
 }
 
-SMALL_ENTRY BID_UINT128 d128bid_from_uint64(unsigned long long x) {
+PRIM_ALWAYS_INLINE BID_UINT128 fromUInt64(unsigned long long x) {
     BID_UINT128 r = {{x, UINT64_C(0x3040000000000000)}};
     return r;
 }
 
-SMALL_ENTRY BID_UINT128 d128bid_from_int32(int x) { return d128bid_from_int64(x); }
-SMALL_ENTRY BID_UINT128 d128bid_from_uint32(unsigned int x) { return d128bid_from_uint64(x); }
+SMALL_ENTRY BID_UINT128 d128bid_from_int64(long long x) { return fromInt64(x); }
+SMALL_ENTRY BID_UINT128 d128bid_from_uint64(unsigned long long x) { return fromUInt64(x); }
+SMALL_ENTRY BID_UINT128 d128bid_from_int32(int x) { return fromInt64(x); }
+SMALL_ENTRY BID_UINT128 d128bid_from_uint32(unsigned int x) { return fromUInt64(x); }
 
 SMALL_ENTRY BID_UINT128 d128bid_quantum(BID_UINT128 x, _IDEC_flags *pfpsf) {
     (void)pfpsf;
