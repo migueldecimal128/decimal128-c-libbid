@@ -31,7 +31,23 @@ jobs:
       - name: Build
         run: cmake --build build -j
       - name: Test
-        run: ctest --test-dir build --output-on-failure
+        env:
+          ROSETTA_REPORT_DIR: ${{ github.workspace }}/rosetta-report/ctest
+        shell: bash
+        run: |
+          mkdir -p "$ROSETTA_REPORT_DIR"
+          ctest --test-dir build --output-on-failure
+      - name: Rosetta totals
+        if: always()
+        shell: bash
+        run: bash .github/rosetta-totals.sh
+      - name: Upload Rosetta reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rosetta-report-${{ matrix.os }}-${{ matrix.cc }}-${{ matrix.build }}
+          path: rosetta-report/
+          if-no-files-found: ignore
 
   # The other seven configurations (000 is covered above), on x86-64 and arm64.
   configurations:
