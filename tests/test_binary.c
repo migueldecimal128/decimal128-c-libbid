@@ -8,6 +8,7 @@
 typedef struct __attribute__((aligned(16))) {
     uint64_t w[2];
 } BID_UINT128;
+#include "bid_word_order.h"
 
 BID_UINT128 __binary32_to_bid128(float, unsigned int, unsigned int *);
 BID_UINT128 __binary64_to_bid128(double, unsigned int, unsigned int *);
@@ -696,7 +697,7 @@ int main(void) {
         float x;
         unsigned int f = 0;
         memcpy(&x, &FROM32[i].x, sizeof x);
-        BID_UINT128 r = __binary32_to_bid128(x, FROM32[i].rnd, &f);
+        BID_UINT128 r = bidWordOrder(__binary32_to_bid128(x, FROM32[i].rnd, &f));
         if ((r.w[0] != FROM32[i].r[0]) || (r.w[1] != FROM32[i].r[1]) || (f != FROM32[i].flags)) {
             printf("from binary32, row %d: wrong\n", i);
             bad++;
@@ -706,14 +707,14 @@ int main(void) {
         double x;
         unsigned int f = 0;
         memcpy(&x, &FROM64[i].x, sizeof x);
-        BID_UINT128 r = __binary64_to_bid128(x, FROM64[i].rnd, &f);
+        BID_UINT128 r = bidWordOrder(__binary64_to_bid128(x, FROM64[i].rnd, &f));
         if ((r.w[0] != FROM64[i].r[0]) || (r.w[1] != FROM64[i].r[1]) || (f != FROM64[i].flags)) {
             printf("from binary64, row %d: wrong\n", i);
             bad++;
         }
     }
     for (int i = 0; i < COUNT(TO); i++) {
-        BID_UINT128 x = {{TO[i].x[0], TO[i].x[1]}};
+        BID_UINT128 x = bidWordOrder((BID_UINT128){{TO[i].x[0], TO[i].x[1]}});
         unsigned int f32 = 0, f64 = 0;
         float a = __bid128_to_binary32(x, TO[i].rnd, &f32);
         double b = __bid128_to_binary64(x, TO[i].rnd, &f64);

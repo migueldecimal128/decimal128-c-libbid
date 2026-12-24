@@ -91,12 +91,12 @@ PRIM_ALWAYS_INLINE int divKind(_IDEC_round rnd, int64_t signBit) {
 }
 
 PRIM_ALWAYS_INLINE BID_UINT128 divRestBody(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd, _IDEC_flags *pfpsf) {
-    uint64_t a = x.w[0], xhi = (x.w[1] & BID_HI49);
-    uint64_t b = y.w[0], yhi = (y.w[1] & BID_HI49);
+    uint64_t a = x.w[BID_LOW_128W], xhi = (x.w[BID_HIGH_128W] & BID_HI49);
+    uint64_t b = y.w[BID_LOW_128W], yhi = (y.w[BID_HIGH_128W] & BID_HI49);
     if ((!bid_admit(x) || !bid_admit(y)) || (yhi == 0) || ((a | xhi) == 0)) {
         return d128bid_divGeneral(x, y, rnd, pfpsf);
     }
-    int64_t signBit = ((int64_t)x.w[1] ^ (int64_t)y.w[1]) & BID_SIGN;
+    int64_t signBit = ((int64_t)x.w[BID_HIGH_128W] ^ (int64_t)y.w[BID_HIGH_128W]) & BID_SIGN;
     int exp = bid_qExp(x) - bid_qExp(y);
     int dx = digitLen_u128(a, xhi), dy = digitLen_u128(b, yhi);
     // lt is 1 when x's leading digits are below y's once aligned: the shorter
@@ -232,11 +232,11 @@ static PRIM_NOINLINE BID_UINT128 divRestModes(BID_UINT128 x, BID_UINT128 y, _IDE
 //     (vReciprocal_64_64_mgNewton, no divide): a 128/64 divide is a software
 //     routine on arm64.
 PRIM_ALWAYS_INLINE BID_UINT128 divWordsBody(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd, _IDEC_flags *pfpsf) {
-    uint64_t a = x.w[0], xhi = (x.w[1] & BID_HI49), b = y.w[0];
-    if ((!bid_admit(x) || !bid_admit(y)) || ((y.w[1] & BID_HI49) != 0) || (b == 0) || ((a | xhi) == 0)) {
+    uint64_t a = x.w[BID_LOW_128W], xhi = (x.w[BID_HIGH_128W] & BID_HI49), b = y.w[BID_LOW_128W];
+    if ((!bid_admit(x) || !bid_admit(y)) || ((y.w[BID_HIGH_128W] & BID_HI49) != 0) || (b == 0) || ((a | xhi) == 0)) {
         return (rnd == 0) ? divRest(x, y, pfpsf) : divRestModes(x, y, rnd, pfpsf);
     }
-    int64_t signBit = ((int64_t)x.w[1] ^ (int64_t)y.w[1]) & BID_SIGN; // the quotient's sign, at bit 49
+    int64_t signBit = ((int64_t)x.w[BID_HIGH_128W] ^ (int64_t)y.w[BID_HIGH_128W]) & BID_SIGN; // the quotient's sign, at bit 49
     int exp = bid_qExp(x) - bid_qExp(y);                           // the preferred exponent
     int db = digitLen_word(b);
 

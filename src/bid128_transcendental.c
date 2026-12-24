@@ -62,7 +62,7 @@ static PRIM_NOINLINE BID_UINT128 powSpecial(BID_UINT128 x, BID_UINT128 y, _IDEC_
     const BID_UINT128 one = bid_pack(0, 6176, 1);
     x = bid_canonical(x);
     y = bid_canonical(y);
-    bool xneg = (x.w[1] >> 63) != 0, yneg = (y.w[1] >> 63) != 0;
+    bool xneg = (x.w[BID_HIGH_128W] >> 63) != 0, yneg = (y.w[BID_HIGH_128W] >> 63) != 0;
     if (bid_isZero(y) && !bid_isSNaN(x)) return one;
     if (isOne(x) && !xneg && bid_isNaN(y)) { // a signaling NaN raises invalid, as libbid
         *pfpsf |= bid_isSNaN(y) ? BID_INVALID : 0;
@@ -247,7 +247,7 @@ BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
     u128 c = bid_coeff(x), yc = bid_coeff(y);
     if ((c == 0) || (yc == 0)) return powSpecial(x, y, pfpsf);
     int q = bid_qExp(x), yq = bid_qExp(y);
-    bool xneg = (x.w[1] >> 63) != 0, yneg = (y.w[1] >> 63) != 0, small = false;
+    bool xneg = (x.w[BID_HIGH_128W] >> 63) != 0, yneg = (y.w[BID_HIGH_128W] >> 63) != 0, small = false;
     uint64_t n = 0; // y, if it is whole and small
     int whole = wholeness(yc, yq, &n, &small);
     if (xneg && (whole == 0)) return bid_invalid(pfpsf);

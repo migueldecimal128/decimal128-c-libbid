@@ -17,9 +17,9 @@
 BID_UINT128 d128bid_add(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 static PRIM_NOINLINE BID_UINT128 fmaWords(BID_UINT128 x, BID_UINT128 y, BID_UINT128 a, _IDEC_flags *pfpsf) {
-    uint64_t xl = x.w[0], xh = (x.w[1] & BID_HI49);
-    uint64_t yl = y.w[0], yh = (y.w[1] & BID_HI49);
-    uint64_t al = a.w[0], ah = (a.w[1] & BID_HI49);
+    uint64_t xl = x.w[BID_LOW_128W], xh = (x.w[BID_HIGH_128W] & BID_HI49);
+    uint64_t yl = y.w[BID_LOW_128W], yh = (y.w[BID_HIGH_128W] & BID_HI49);
+    uint64_t al = a.w[BID_LOW_128W], ah = (a.w[BID_HIGH_128W] & BID_HI49);
     if ((!bid_admit(x) || !bid_admit(y)) || !bid_admit(a) || ((xl | xh) == 0) || ((yl | yh) == 0) || ((al | ah) == 0)) {
         return d128bid_fmaGeneral(x, y, a, 0, pfpsf);
     }
@@ -38,8 +38,8 @@ static PRIM_NOINLINE BID_UINT128 fmaWords(BID_UINT128 x, BID_UINT128 y, BID_UINT
     p3 = g11 + k1 + k2;
     int ep = bid_qExp(x) + bid_qExp(y);
     int ea = bid_qExp(a);
-    int64_t pSign = ((int64_t)x.w[1] ^ (int64_t)y.w[1]) & BID_SIGN;
-    int64_t aSign = (int64_t)a.w[1] & BID_SIGN;
+    int64_t pSign = ((int64_t)x.w[BID_HIGH_128W] ^ (int64_t)y.w[BID_HIGH_128W]) & BID_SIGN;
+    int64_t aSign = (int64_t)a.w[BID_HIGH_128W] & BID_SIGN;
     if (((p3 | p2) == 0) && ((p1 >> 48) == 0) && (ep >= -6176) && (ep <= 6111)) {
         return d128bid_add(bid_make((int64_t)p0, (int64_t)((uint64_t)(ep + 6176) << 49) | pSign | (int64_t)p1), a, 0, pfpsf);
     }

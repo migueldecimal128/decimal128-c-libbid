@@ -9,6 +9,7 @@
 typedef struct __attribute__((aligned(16))) {
     uint64_t w[2];
 } BID_UINT128;
+#include "bid_word_order.h"
 
 BID_UINT128 __bid_strtod128(const char *, char **);
 BID_UINT128 __bid_wcstod128(const wchar_t *, wchar_t **);
@@ -47,8 +48,8 @@ int main(void) {
         }
         char *end;
         wchar_t *wideEnd;
-        BID_UINT128 a = __bid_strtod128(T[i].text, &end);
-        BID_UINT128 b = __bid_wcstod128(wide, &wideEnd);
+        BID_UINT128 a = bidWordOrder(__bid_strtod128(T[i].text, &end));
+        BID_UINT128 b = bidWordOrder(__bid_wcstod128(wide, &wideEnd));
         if (a.w[0] != T[i].lo || a.w[1] != T[i].hi || end - T[i].text != T[i].end) {
             printf("FAIL strtod '%s': %016llx%016llx end %d\n", T[i].text, (unsigned long long)a.w[1],
                    (unsigned long long)a.w[0], (int)(end - T[i].text));
@@ -60,8 +61,8 @@ int main(void) {
         }
     }
     char *end = (char *)"";
-    BID_UINT128 n = __bid_strtod128(NULL, &end);
-    BID_UINT128 m = __bid_strtod128("7", NULL);
+    BID_UINT128 n = bidWordOrder(__bid_strtod128(NULL, &end));
+    BID_UINT128 m = bidWordOrder(__bid_strtod128("7", NULL));
     if (end != NULL || n.w[0] != 0 || n.w[1] != 0x3040000000000000u || m.w[0] != 7) {
         printf("FAIL NULL\n");
         fails++;

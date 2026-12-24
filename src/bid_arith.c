@@ -23,7 +23,7 @@ PRIM_ALWAYS_INLINE int digits256(U256 c) {
 
 static PRIM_NOINLINE BID_UINT128 overflow(bool neg, Round round, _IDEC_flags *pfpsf) {
     *pfpsf |= 0x28;
-    BID_UINT128 inf = {{0, ((uint64_t)neg << 63) | BID_INF_HI}};
+    BID_UINT128 inf = BID128_INIT_LOW_HIGH(0, ((uint64_t)neg << 63) | BID_INF_HI);
     return roundingOverflowsToInfinity(round, neg) ? inf : bid_pack((uint64_t)neg << 63, 12287, bid_ten(34) - 1);
 }
 
@@ -199,8 +199,8 @@ BID_UINT128 d128bid_addGeneral(BID_UINT128 x, BID_UINT128 y, bool isSub, _IDEC_r
     }
     x = bid_canonical(x);
     y = bid_canonical(y);
-    y.w[1] ^= (isSub) ? SIGN_BIT : 0;
-    bool xNeg = (x.w[1] >> 63) != 0, yNeg = (y.w[1] >> 63) != 0;
+    y.w[BID_HIGH_128W] ^= (isSub) ? SIGN_BIT : 0;
+    bool xNeg = (x.w[BID_HIGH_128W] >> 63) != 0, yNeg = (y.w[BID_HIGH_128W] >> 63) != 0;
     if (bid_isInf(x)) {
         return (bid_isInf(y) && (xNeg != yNeg)) ? bid_invalid(pfpsf) : x;
     }
@@ -224,14 +224,14 @@ BID_UINT128 d128bid_mulGeneral(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mod
     if (bid_isNaN(x) || bid_isNaN(y)) {
         return bid_quiet2(x, y, pfpsf);
     }
-    bool neg = ((x.w[1] ^ y.w[1]) >> 63) != 0;
+    bool neg = ((x.w[BID_HIGH_128W] ^ y.w[BID_HIGH_128W]) >> 63) != 0;
     if (bid_isInf(x) || bid_isInf(y)) {
-        BID_UINT128 inf = {{0, ((uint64_t)neg << 63) | BID_INF_HI}};
+        BID_UINT128 inf = BID128_INIT_LOW_HIGH(0, ((uint64_t)neg << 63) | BID_INF_HI);
         return (bid_isZero(x) || bid_isZero(y)) ? bid_invalid(pfpsf) : inf;
     }
     x = bid_canonical(x);
     y = bid_canonical(y);
-    U256 p = mul_256_128x128((int64_t)x.w[0], (int64_t)(x.w[1] & BID_HI49), (int64_t)y.w[0], (int64_t)(y.w[1] & BID_HI49));
+    U256 p = mul_256_128x128((int64_t)x.w[BID_LOW_128W], (int64_t)(x.w[BID_HIGH_128W] & BID_HI49), (int64_t)y.w[BID_LOW_128W], (int64_t)(y.w[BID_HIGH_128W] & BID_HI49));
     return d128bid_finish(neg, bid_qExp(x) + bid_qExp(y), p, RESIDUE_EXACT, rnd_mode, pfpsf);
 }
 
@@ -239,8 +239,8 @@ BID_UINT128 d128bid_divGeneral(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mod
     if (bid_isNaN(x) || bid_isNaN(y)) {
         return bid_quiet2(x, y, pfpsf);
     }
-    bool neg = ((x.w[1] ^ y.w[1]) >> 63) != 0;
-    BID_UINT128 inf = {{0, ((uint64_t)neg << 63) | BID_INF_HI}};
+    bool neg = ((x.w[BID_HIGH_128W] ^ y.w[BID_HIGH_128W]) >> 63) != 0;
+    BID_UINT128 inf = BID128_INIT_LOW_HIGH(0, ((uint64_t)neg << 63) | BID_INF_HI);
     if (bid_isInf(x)) {
         return bid_isInf(y) ? bid_invalid(pfpsf) : inf;
     }
@@ -283,12 +283,12 @@ BID_UINT128 d128bid_fmaGeneral(BID_UINT128 x, BID_UINT128 y, BID_UINT128 a, _IDE
         }
         return bid_quiet(bid_isNaN(y) ? y : bid_isNaN(a) ? a : x, pfpsf);
     }
-    bool pNeg = ((x.w[1] ^ y.w[1]) >> 63) != 0, aNeg = (a.w[1] >> 63) != 0;
+    bool pNeg = ((x.w[BID_HIGH_128W] ^ y.w[BID_HIGH_128W]) >> 63) != 0, aNeg = (a.w[BID_HIGH_128W] >> 63) != 0;
     if (bid_isInf(x) || bid_isInf(y)) {
         if (bid_isZero(x) || bid_isZero(y) || (bid_isInf(a) && (aNeg != pNeg))) {
             return bid_invalid(pfpsf);
         }
-        BID_UINT128 inf = {{0, ((uint64_t)pNeg << 63) | BID_INF_HI}};
+        BID_UINT128 inf = BID128_INIT_LOW_HIGH(0, ((uint64_t)pNeg << 63) | BID_INF_HI);
         return inf;
     }
     a = bid_canonical(a);
@@ -300,7 +300,7 @@ BID_UINT128 d128bid_fmaGeneral(BID_UINT128 x, BID_UINT128 y, BID_UINT128 a, _IDE
     int pe = bid_qExp(x) + bid_qExp(y), ae = bid_qExp(a);
     int low = (pe < ae) ? pe : ae;
     bid_u128 c = bid_coeff(a);
-    U256 p = mul_256_128x128((int64_t)x.w[0], (int64_t)(x.w[1] & BID_HI49), (int64_t)y.w[0], (int64_t)(y.w[1] & BID_HI49));
+    U256 p = mul_256_128x128((int64_t)x.w[BID_LOW_128W], (int64_t)(x.w[BID_HIGH_128W] & BID_HI49), (int64_t)y.w[BID_LOW_128W], (int64_t)(y.w[BID_HIGH_128W] & BID_HI49));
     if ((p.dw0 | p.dw1 | p.dw2 | p.dw3) == 0) {
         if (c == 0) {
             bool neg = (pNeg == aNeg) ? pNeg : rnd_mode == 1;

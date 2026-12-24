@@ -10,11 +10,11 @@ PRIM_NOINLINE static BID_UINT128 integralGeneral(BID_UINT128 x, Round round, boo
         }
         x = bid_canonical(x);
     }
-    int expon = (int)((x.w[1] >> 49) & 0x3fff) - 6176;
+    int expon = (int)((x.w[BID_HIGH_128W] >> 49) & 0x3fff) - 6176;
     if (bid_isInf(x) || (expon >= 0)) {
         return x;
     }
-    uint64_t sign = x.w[1] & (uint64_t)BID_SIGN;
+    uint64_t sign = x.w[BID_HIGH_128W] & (uint64_t)BID_SIGN;
     bool inexact;
     bid_u128 q = bid_dropDigits(bid_coeff(x), -expon, sign != 0, round, &inexact);
     *pfpsf |= (signalInexact && inexact) ? BID_INEXACT : 0;
@@ -26,7 +26,7 @@ PRIM_NOINLINE static BID_UINT128 integralGeneral(BID_UINT128 x, Round round, boo
 // multiply; past 19 the coefficient is below half of 10^k, so the quotient is 0 and only
 // the directed roundings can make it 1. An integral x is returned unchanged.
 PRIM_ALWAYS_INLINE BID_UINT128 integral(BID_UINT128 x, Round round, bool signalInexact, _IDEC_flags *pfpsf) {
-    uint64_t xh = x.w[1];
+    uint64_t xh = x.w[BID_HIGH_128W];
     if (((xh & BID_HI49) != 0) || (bid_special(xh) != 0)) {
         return integralGeneral(x, round, signalInexact, pfpsf);
     }
@@ -35,7 +35,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 integral(BID_UINT128 x, Round round, bool signalI
         return x;
     }
     int k = -expon;
-    uint64_t sign = xh & (uint64_t)BID_SIGN, c = x.w[0], q = 0, r = c;
+    uint64_t sign = xh & (uint64_t)BID_SIGN, c = x.w[BID_LOW_128W], q = 0, r = c;
     bool above = false, tie = false;
     if (k <= 19) {
         uint64_t d = p10lo(k), lo;

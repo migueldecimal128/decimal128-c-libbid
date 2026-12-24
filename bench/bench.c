@@ -187,7 +187,7 @@ static uint64_t zero;
         uint64_t z = zero;                                                                 \
         __asm__ volatile("" : "+r"(z));                                                    \
         Value last = a[0];                                                                 \
-        TIME_STATEMENT(group, name, Value x = a[i]; x.w[0] ^= last.w[0] & z; last = (expr)); \
+        TIME_STATEMENT(group, name, Value x = a[i]; x.w[BID_LOW_128W] ^= last.w[BID_LOW_128W] & z; last = (expr)); \
         __asm__ volatile("" : : "r"(&last) : "memory");                                    \
     } while (0)
 #define B2(op, rounding) bid128_##op(a[i], b[i], rounding, &flags)
@@ -237,9 +237,9 @@ static void integers(void) {
     TIME(g, "to_uint64_int", F1(to_uint64_int));
     TIME(g, "llrint", U1(llrint));
     TIME(g, "llround", F1(llround));
-    TIME(g, "from_int32", bid128_from_int32((int)a[i].w[0]));
-    TIME(g, "from_int64", bid128_from_int64((BID_SINT64)a[i].w[0]));
-    TIME(g, "from_uint64", bid128_from_uint64(a[i].w[0]));
+    TIME(g, "from_int32", bid128_from_int32((int)a[i].w[BID_LOW_128W]));
+    TIME(g, "from_int64", bid128_from_int64((BID_SINT64)a[i].w[BID_LOW_128W]));
+    TIME(g, "from_uint64", bid128_from_uint64(a[i].w[BID_LOW_128W]));
     TIME(g, "round_integral_exact", U1(round_integral_exact));
     TIME(g, "round_integral_nearest_even", F1(round_integral_nearest_even));
     TIME(g, "round_integral_nearest_away", F1(round_integral_nearest_away));

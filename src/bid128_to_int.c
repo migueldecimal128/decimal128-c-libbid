@@ -15,9 +15,9 @@ PRIM_ALWAYS_INLINE bool magnitude(BID_UINT128 x, Round round, uint64_t *mag, boo
     *inexact = false;
     *mag = 0;
     if (!bid_admit(x)) {
-        return (x.w[1] & 0x7800000000000000u) != 0x7800000000000000u;
+        return (x.w[BID_HIGH_128W] & 0x7800000000000000u) != 0x7800000000000000u;
     }
-    uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
+    uint64_t c0 = x.w[BID_LOW_128W], c1 = x.w[BID_HIGH_128W] & BID_HI49;
     int expon = bid_qExp(x);
     if ((c0 | c1) == 0) {
         return true;
@@ -29,7 +29,7 @@ PRIM_ALWAYS_INLINE bool magnitude(BID_UINT128 x, Round round, uint64_t *mag, boo
         uint64_t hi = mul64(c0, p10lo(expon), mag);
         return hi == 0;
     }
-    bool negative = (x.w[1] >> 63) != 0;
+    bool negative = (x.w[BID_HIGH_128W] >> 63) != 0;
     bid_u128 q = bid_dropDigits(bid_coeff(x), -expon, negative, round, inexact);
     *mag = (uint64_t)q;
     return (q >> 64) == 0;
@@ -38,7 +38,7 @@ PRIM_ALWAYS_INLINE bool magnitude(BID_UINT128 x, Round round, uint64_t *mag, boo
 static int64_t toSigned(BID_UINT128 x, Round round, bool exact, int64_t min, int64_t max, _IDEC_flags *pfpsf) {
     uint64_t mag;
     bool inexact;
-    bool negative = (x.w[1] >> 63) != 0;
+    bool negative = (x.w[BID_HIGH_128W] >> 63) != 0;
     uint64_t limit = (uint64_t)max + negative; // -min is max + 1
     if (!magnitude(x, round, &mag, &inexact) || (mag > limit)) {
         *pfpsf |= 0x01;
@@ -51,7 +51,7 @@ static int64_t toSigned(BID_UINT128 x, Round round, bool exact, int64_t min, int
 static uint64_t toUnsigned(BID_UINT128 x, Round round, bool exact, uint64_t max, _IDEC_flags *pfpsf) {
     uint64_t mag;
     bool inexact;
-    bool negative = (x.w[1] >> 63) != 0;
+    bool negative = (x.w[BID_HIGH_128W] >> 63) != 0;
     if (!magnitude(x, round, &mag, &inexact) || (mag > ((negative) ? 0 : max))) {
         *pfpsf |= 0x01;
         return max / 2 + 1;

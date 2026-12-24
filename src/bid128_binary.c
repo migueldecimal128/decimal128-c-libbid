@@ -157,13 +157,13 @@ PRIM_ALWAYS_INLINE uint64_t toBinary(BID_UINT128 x, int bits, int emax, _IDEC_ro
         }
         *pfpsf |= bid_isSNaN(x) ? BID_INVALID : 0;
         x = bid_canonical(x);
-        u128 payload = u128_of(x.w[1] & ((UINT64_C(1) << 46) - 1), x.w[0]);
+        u128 payload = u128_of(x.w[BID_HIGH_128W] & ((UINT64_C(1) << 46) - 1), x.w[BID_LOW_128W]);
         return infinity | (UINT64_C(1) << (bits - 2)) | (uint64_t)(payload >> (112 - bits));
     }
     if (bid_isZero(x)) {
         return 0;
     }
-    bool neg = (x.w[1] >> 63) != 0;
+    bool neg = (x.w[BID_HIGH_128W] >> 63) != 0;
     Round round = shim_round(rnd_mode);
     int k = bid_qExp(x);
     if (k > 308) {
@@ -229,7 +229,7 @@ overflow:
 }
 
 float d128bid_to_binary32(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint32_t r = (uint32_t)(x.w[1] >> 32) & 0x80000000u;
+    uint32_t r = (uint32_t)(x.w[BID_HIGH_128W] >> 32) & 0x80000000u;
     r |= (uint32_t)toBinary(x, 24, 127, rnd_mode, pfpsf);
     float f;
     memcpy(&f, &r, sizeof f);
@@ -237,7 +237,7 @@ float d128bid_to_binary32(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
 }
 
 double d128bid_to_binary64(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint64_t r = (x.w[1] & (uint64_t)BID_SIGN) | toBinary(x, 53, 1023, rnd_mode, pfpsf);
+    uint64_t r = (x.w[BID_HIGH_128W] & (uint64_t)BID_SIGN) | toBinary(x, 53, 1023, rnd_mode, pfpsf);
     double f;
     memcpy(&f, &r, sizeof f);
     return f;

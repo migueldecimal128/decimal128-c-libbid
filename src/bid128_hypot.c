@@ -7,10 +7,10 @@
 // At least one operand is not finite, canonical and nonzero.
 static PRIM_NOINLINE BID_UINT128 hypotSpecial(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
     const uint64_t nan = UINT64_C(0x7c00000000000000), snan = UINT64_C(0x7e00000000000000), inf = UINT64_C(0x7800000000000000);
-    bool xnan = (x.w[1] & nan) == nan, ynan = (y.w[1] & nan) == nan;
-    bool xsnan = (x.w[1] & snan) == snan, ysnan = (y.w[1] & snan) == snan;
-    bool xinf = ((x.w[1] & inf) == inf) && !xnan, yinf = ((y.w[1] & inf) == inf) && !ynan;
-    BID_UINT128 r = {{0, inf}};
+    bool xnan = (x.w[BID_HIGH_128W] & nan) == nan, ynan = (y.w[BID_HIGH_128W] & nan) == nan;
+    bool xsnan = (x.w[BID_HIGH_128W] & snan) == snan, ysnan = (y.w[BID_HIGH_128W] & snan) == snan;
+    bool xinf = ((x.w[BID_HIGH_128W] & inf) == inf) && !xnan, yinf = ((y.w[BID_HIGH_128W] & inf) == inf) && !ynan;
+    BID_UINT128 r = BID128_INIT_LOW_HIGH(0, inf);
     if (xnan && (xsnan || !yinf)) {
         if (ysnan) *pfpsf |= 1;
         return bid_quiet(x, pfpsf);
@@ -91,7 +91,7 @@ static bool rootExact(uint64_t r[3], const uint64_t n[6]) {
 BID_UINT128 d128bid_hypot(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 BID_UINT128 d128bid_hypot(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    u128 a = u128_of(x.w[1] & BID_HI49, x.w[0]), b = u128_of(y.w[1] & BID_HI49, y.w[0]);
+    u128 a = u128_of(x.w[BID_HIGH_128W] & BID_HI49, x.w[BID_LOW_128W]), b = u128_of(y.w[BID_HIGH_128W] & BID_HI49, y.w[BID_LOW_128W]);
     if (!bid_admit(x) || !bid_admit(y) || (a == 0) || (b == 0)) return hypotSpecial(x, y, pfpsf);
     int qa = bid_qExp(x), qb = bid_qExp(y);
     int sa = qa + digitLen_u128((uint64_t)a, (uint64_t)(a >> 64)), sb = qb + digitLen_u128((uint64_t)b, (uint64_t)(b >> 64));

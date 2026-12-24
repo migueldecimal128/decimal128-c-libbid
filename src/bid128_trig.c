@@ -46,7 +46,7 @@ static BID_UINT128 trig(WideTrig fn, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_
     if (bid_isInf(x)) return invalid(pfpsf);
     x = bid_canonical(x);
     u128 c = bid_coeff(x);
-    uint64_t sign = x.w[1] & (uint64_t)BID_SIGN;
+    uint64_t sign = x.w[BID_HIGH_128W] & (uint64_t)BID_SIGN;
     int q = bid_qExp(x);
     if (c == 0) {
         return (fn == WIDE_COS) ? bid_pack(0, 6176, 1) : zero(sign);
@@ -160,9 +160,9 @@ static BID_UINT128 arc(bool sine, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_fla
     if (bid_isInf(x)) return invalid(pfpsf);
     x = bid_canonical(x);
     u128 c = bid_coeff(x);
-    bool neg = (x.w[1] >> 63) != 0;
+    bool neg = (x.w[BID_HIGH_128W] >> 63) != 0;
     int q = bid_qExp(x);
-    if (c == 0) return sine ? zero(x.w[1] & (uint64_t)BID_SIGN) : halfPi(false, rnd_mode, pfpsf);
+    if (c == 0) return sine ? zero(x.w[BID_HIGH_128W] & (uint64_t)BID_SIGN) : halfPi(false, rnd_mode, pfpsf);
     int n = bid_digits(c), sci = q + n;
     if (sci >= 1) { // |x| >= 1
         if ((sci > 1) || (c != bid_ten(n - 1))) return invalid(pfpsf);
@@ -188,11 +188,11 @@ BID_UINT128 d128bid_acos(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
 
 BID_UINT128 d128bid_atan(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     if (bid_isNaN(x)) return bid_quiet(x, pfpsf);
-    bool neg = (x.w[1] >> 63) != 0;
+    bool neg = (x.w[BID_HIGH_128W] >> 63) != 0;
     if (bid_isInf(x)) return halfPi(neg, rnd_mode, pfpsf);
     x = bid_canonical(x);
     u128 c = bid_coeff(x);
-    if (c == 0) return zero(x.w[1] & (uint64_t)BID_SIGN);
+    if (c == 0) return zero(x.w[BID_HIGH_128W] & (uint64_t)BID_SIGN);
     int q = bid_qExp(x);
     if (q + bid_digits(c) <= -20) return nudged(neg, c, q, false, rnd_mode, pfpsf); // x - x^3/3
     return angle(neg, false, c, q, 1, 0, rnd_mode, pfpsf);
@@ -204,7 +204,7 @@ BID_UINT128 d128bid_atan2(BID_UINT128 y, BID_UINT128 x, _IDEC_round rnd_mode, _I
         return bid_quiet(y, pfpsf);
     }
     if (bid_isNaN(x)) return bid_quiet(x, pfpsf);
-    bool neg = (y.w[1] >> 63) != 0, left = (x.w[1] >> 63) != 0, yinf = bid_isInf(y), xinf = bid_isInf(x);
+    bool neg = (y.w[BID_HIGH_128W] >> 63) != 0, left = (x.w[BID_HIGH_128W] >> 63) != 0, yinf = bid_isInf(y), xinf = bid_isInf(x);
     y = bid_canonical(y);
     x = bid_canonical(x);
     u128 yc = bid_coeff(y), xc = bid_coeff(x);
@@ -231,8 +231,8 @@ BID_UINT128 d128bid_atan2(BID_UINT128 y, BID_UINT128 x, _IDEC_round rnd_mode, _I
 
 static BID_UINT128 hyper(WideHyper fn, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     if (bid_isNaN(x)) return bid_quiet(x, pfpsf);
-    bool neg = (x.w[1] >> 63) != 0, inf = bid_isInf(x);
-    uint64_t sign = x.w[1] & (uint64_t)BID_SIGN;
+    bool neg = (x.w[BID_HIGH_128W] >> 63) != 0, inf = bid_isInf(x);
+    uint64_t sign = x.w[BID_HIGH_128W] & (uint64_t)BID_SIGN;
     x = bid_canonical(x);
     u128 c = bid_coeff(x);
     int q = bid_qExp(x);

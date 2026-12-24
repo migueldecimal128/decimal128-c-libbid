@@ -7,7 +7,7 @@
 #define SIGN_HI (UINT64_C(1) << 63)
 
 PRIM_ALWAYS_INLINE BID_UINT128 words(uint64_t hi, uint64_t lo) {
-    BID_UINT128 r = {{lo, hi}};
+    BID_UINT128 r = BID128_INIT_LOW_HIGH(lo, hi);
     return r;
 }
 static BID_UINT128 whole(bool neg, unsigned v) { return words(((uint64_t)neg << 63) | (UINT64_C(6176) << 49), v); }
@@ -23,10 +23,10 @@ typedef struct {
 
 static Arg split(BID_UINT128 x) {
     Arg a;
-    a.c = u128_of(x.w[1] & BID_HI49, x.w[0]);
+    a.c = u128_of(x.w[BID_HIGH_128W] & BID_HI49, x.w[BID_LOW_128W]);
     a.q = bid_qExp(x);
     a.sci = a.q + digits(a.c) - 1;
-    a.neg = (x.w[1] >> 63) != 0;
+    a.neg = (x.w[BID_HIGH_128W] >> 63) != 0;
     a.fracC = 0;
     a.isInt = true;
     a.odd = a.up = false;
@@ -113,12 +113,12 @@ BID_UINT128 d128bid_lgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfp
 BID_UINT128 d128bid_erf(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_erfc(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
-PRIM_ALWAYS_INLINE bool isNan(BID_UINT128 x) { return (x.w[1] & NAN_HI) == NAN_HI; }
-PRIM_ALWAYS_INLINE bool isInf(BID_UINT128 x) { return (x.w[1] & NAN_HI) == INF_HI; }
-PRIM_ALWAYS_INLINE bool isZero(BID_UINT128 x) { return !bid_admit(x) || ((x.w[0] | (x.w[1] & BID_HI49)) == 0); }
+PRIM_ALWAYS_INLINE bool isNan(BID_UINT128 x) { return (x.w[BID_HIGH_128W] & NAN_HI) == NAN_HI; }
+PRIM_ALWAYS_INLINE bool isInf(BID_UINT128 x) { return (x.w[BID_HIGH_128W] & NAN_HI) == INF_HI; }
+PRIM_ALWAYS_INLINE bool isZero(BID_UINT128 x) { return !bid_admit(x) || ((x.w[BID_LOW_128W] | (x.w[BID_HIGH_128W] & BID_HI49)) == 0); }
 
 BID_UINT128 d128bid_tgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint64_t sign = x.w[1] & SIGN_HI;
+    uint64_t sign = x.w[BID_HIGH_128W] & SIGN_HI;
     if (isNan(x)) return bid_quiet(x, pfpsf);
     if (isInf(x)) {
         if (sign == 0) return words(INF_HI, 0);
@@ -182,11 +182,11 @@ BID_UINT128 d128bid_lgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfp
 }
 
 BID_UINT128 d128bid_erf(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint64_t sign = x.w[1] & SIGN_HI;
+    uint64_t sign = x.w[BID_HIGH_128W] & SIGN_HI;
     if (isNan(x)) return bid_quiet(x, pfpsf);
     if (isInf(x)) return whole(sign != 0, 1);
     if (isZero(x)) { // an exponent 33 lower, as libbid; its exponent is elsewhere in the large form
-        int e = (bid_special(x.w[1]) != 0) ? (int)((x.w[1] >> 47) & 0x3fff) : (int)((x.w[1] >> 49) & 0x3fff);
+        int e = (bid_special(x.w[BID_HIGH_128W]) != 0) ? (int)((x.w[BID_HIGH_128W] >> 47) & 0x3fff) : (int)((x.w[BID_HIGH_128W] >> 49) & 0x3fff);
         return words(sign | ((uint64_t)((e > 33) ? e - 33 : 0) << 49), 0);
     }
     BID_UINT128 res;
@@ -200,7 +200,7 @@ BID_UINT128 d128bid_erf(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf)
 }
 
 BID_UINT128 d128bid_erfc(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint64_t sign = x.w[1] & SIGN_HI;
+    uint64_t sign = x.w[BID_HIGH_128W] & SIGN_HI;
     if (isNan(x)) return bid_quiet(x, pfpsf);
     if (isInf(x)) return whole(false, (sign != 0) ? 2 : 0);
     if (isZero(x)) return whole(false, 1);

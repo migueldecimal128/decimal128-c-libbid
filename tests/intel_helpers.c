@@ -52,7 +52,7 @@ RESULT(BID_UINT64) bid64_from_string(OUT(BID_UINT64) char *ps _RND_MODE_PARAM _E
     BIDECIMAL_CALL1_RESARG(bid128_from_string, wide, ps);
     _IDEC_flags keep = *pfpsf;
     BIDECIMAL_CALL1(bid128_to_bid64, res, wide);
-    if ((wide.w[1] & 0x7e00000000000000ull) == 0x7e00000000000000ull) {
+    if ((wide.w[BID_HIGH_128W] & 0x7e00000000000000ull) == 0x7e00000000000000ull) {
         res |= 0x0200000000000000ull; // still signaling
         *pfpsf = keep;
     }
@@ -66,7 +66,7 @@ RESULT(BID_UINT32) bid32_from_string(OUT(BID_UINT32) char *ps _RND_MODE_PARAM _E
     BIDECIMAL_CALL1_RESARG(bid128_from_string, wide, ps);
     _IDEC_flags keep = *pfpsf;
     BIDECIMAL_CALL1(bid128_to_bid32, res, wide);
-    if ((wide.w[1] & 0x7e00000000000000ull) == 0x7e00000000000000ull) {
+    if ((wide.w[BID_HIGH_128W] & 0x7e00000000000000ull) == 0x7e00000000000000ull) {
         res |= 0x02000000u; // still signaling
         *pfpsf = keep;
     }

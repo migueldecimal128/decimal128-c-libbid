@@ -12,7 +12,7 @@ static PRIM_NOINLINE BID_UINT128 logSpecial(BID_UINT128 x, _IDEC_flags *pfpsf) {
         *pfpsf |= 0x04; // divide by zero
         return bid_make(0, (int64_t)((uint64_t)BID_SIGN | BID_INF_HI));
     }
-    if ((x.w[1] >> 63) != 0) return bid_invalid(pfpsf);
+    if ((x.w[BID_HIGH_128W] >> 63) != 0) return bid_invalid(pfpsf);
     return bid_canonical(x);
 }
 
@@ -96,8 +96,8 @@ PRIM_ALWAYS_INLINE BID_UINT128 wholeResult(int n) {
 }
 
 PRIM_ALWAYS_INLINE BID_UINT128 logAny(Base base, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
-    if (!bid_admit(x) || ((c0 | c1) == 0) || ((x.w[1] >> 63) != 0)) return logSpecial(x, pfpsf);
+    uint64_t c0 = x.w[BID_LOW_128W], c1 = x.w[BID_HIGH_128W] & BID_HI49;
+    if (!bid_admit(x) || ((c0 | c1) == 0) || ((x.w[BID_HIGH_128W] >> 63) != 0)) return logSpecial(x, pfpsf);
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), n;
     BID_UINT128 res;
@@ -161,10 +161,10 @@ BID_UINT128 d128bid_log10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
 // Special values, and -1 and below. log1p(0) is as libbid, which computes x * -x + x: -0 when rounding down.
 static PRIM_NOINLINE BID_UINT128 log1pSpecial(BID_UINT128 x, bool belowMinus1, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     if (bid_isZero(x)) {
-        bool neg = ((x.w[1] >> 63) != 0) || (shim_round(rnd_mode) == ROUND_TOWARD_NEGATIVE);
+        bool neg = ((x.w[BID_HIGH_128W] >> 63) != 0) || (shim_round(rnd_mode) == ROUND_TOWARD_NEGATIVE);
         return bid_pack((uint64_t)neg << 63, 6176, 0);
     }
-    if (bid_isFinite(x) && ((x.w[1] >> 63) != 0) && !belowMinus1) {
+    if (bid_isFinite(x) && ((x.w[BID_HIGH_128W] >> 63) != 0) && !belowMinus1) {
         *pfpsf |= 0x04; // ln 0: divide by zero
         return bid_make(0, (int64_t)((uint64_t)BID_SIGN | BID_INF_HI));
     }
@@ -175,11 +175,11 @@ BID_UINT128 d128bid_log1p(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
 
 // As log, for 1 + x = w * 10^q, exactly.
 BID_UINT128 d128bid_log1p(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
+    uint64_t c0 = x.w[BID_LOW_128W], c1 = x.w[BID_HIGH_128W] & BID_HI49;
     if (!bid_admit(x) || ((c0 | c1) == 0)) return log1pSpecial(x, true, rnd_mode, pfpsf);
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
-    bool neg = (x.w[1] >> 63) != 0;
+    bool neg = (x.w[BID_HIGH_128W] >> 63) != 0;
     if (sci < -35) return d128bid_nudge(neg, c, q, neg, rnd_mode, pfpsf); // x - x^2 / 2
     BID_UINT128 res;
     uint64_t w[7] = {c0, c1};

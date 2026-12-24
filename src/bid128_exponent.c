@@ -42,9 +42,9 @@ PRIM_NOINLINE static BID_UINT128 quantizeGeneral(BID_UINT128 x, BID_UINT128 y, _
             return (bid_isInf(x) && bid_isInf(y)) ? x : bid_invalid(pfpsf);
         }
     }
-    uint64_t sign = x.w[1] & SIGN_BIT;
-    int target = biasedExponent(y.w[1]);
-    int gap = biasedExponent(x.w[1]) - target;
+    uint64_t sign = x.w[BID_HIGH_128W] & SIGN_BIT;
+    int target = biasedExponent(y.w[BID_HIGH_128W]);
+    int gap = biasedExponent(x.w[BID_HIGH_128W]) - target;
     bid_u128 c = bid_coeff(x);
     if (gap < 0) {
         bool inexact;
@@ -66,11 +66,11 @@ PRIM_NOINLINE static BID_UINT128 quantizeGeneral(BID_UINT128 x, BID_UINT128 y, _
 // whose coefficient is not canonical has its exponent in the same place, and only its
 // exponent is read. Everything else goes to quantizeGeneral.
 BID_UINT128 d128bid_quantize(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint64_t xh = x.w[1], yh = y.w[1];
+    uint64_t xh = x.w[BID_HIGH_128W], yh = y.w[BID_HIGH_128W];
     if (((xh & BID_HI49) == 0) && ((bid_special(xh) | bid_special(yh)) == 0)) {
         int target = (int)((yh >> 49) & 0x3fff);
         int gap = (int)((xh >> 49) & 0x3fff) - target;
-        uint64_t sign = xh & SIGN_BIT, c = x.w[0];
+        uint64_t sign = xh & SIGN_BIT, c = x.w[BID_LOW_128W];
         if ((gap < 0) && (gap >= -19)) {
             int k = -gap;
             uint64_t d = p10lo(k), lo;
@@ -106,9 +106,9 @@ BID_UINT128 d128bid_scalbnRest(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC
     if (bid_isInf(x)) {
         return x;
     }
-    uint64_t sign = x.w[1] & SIGN_BIT;
-    int64_t expon = (int64_t)biasedExponent(x.w[1]) + n;
-    unsigned __int128 coeff = ((unsigned __int128)(x.w[1] & 0x0001ffffffffffffu) << 64) | x.w[0];
+    uint64_t sign = x.w[BID_HIGH_128W] & SIGN_BIT;
+    int64_t expon = (int64_t)biasedExponent(x.w[BID_HIGH_128W]) + n;
+    unsigned __int128 coeff = ((unsigned __int128)(x.w[BID_HIGH_128W] & 0x0001ffffffffffffu) << 64) | x.w[BID_LOW_128W];
     if (coeff == 0) {
         expon = (expon < 0) ? 0 : (expon > maxExpon) ? maxExpon : expon;
     } else if (expon > maxExpon) {
@@ -139,7 +139,7 @@ int d128bid_ilogb(BID_UINT128 x, _IDEC_flags *pfpsf) {
 }
 
 BID_UINT128 d128bid_logb(BID_UINT128 x, _IDEC_flags *pfpsf) {
-    BID_UINT128 inf = {{0, BID_INF_HI}};
+    BID_UINT128 inf = BID128_INIT_LOW_HIGH(0, BID_INF_HI);
     if (bid_isNaN(x)) {
         return bid_quiet(x, pfpsf);
     }
@@ -148,7 +148,7 @@ BID_UINT128 d128bid_logb(BID_UINT128 x, _IDEC_flags *pfpsf) {
     }
     if (bid_isZero(x)) {
         *pfpsf |= 0x04; // divide by zero
-        inf.w[1] |= SIGN_BIT;
+        inf.w[BID_HIGH_128W] |= SIGN_BIT;
         return inf;
     }
     int e = bid_qExp(x) + bid_digits(bid_coeff(x)) - 1;
@@ -156,28 +156,28 @@ BID_UINT128 d128bid_logb(BID_UINT128 x, _IDEC_flags *pfpsf) {
 }
 
 BID_UINT128 d128bid_frexp(BID_UINT128 x, int *exp) {
-    uint64_t hi = x.w[1];
+    uint64_t hi = x.w[BID_HIGH_128W];
     *exp = 0;
     if (isSpecial(hi)) {
         // Returned as it came, except that a signaling NaN is made quiet.
         if ((hi & 0x7e00000000000000u) == 0x7e00000000000000u) {
-            x.w[1] = hi & 0xfdffffffffffffffu;
+            x.w[BID_HIGH_128W] = hi & 0xfdffffffffffffffu;
         }
         return x;
     }
     if (bid_isZero(x)) {
-        BID_UINT128 res = {{0, (hi & SIGN_BIT) | ((uint64_t)biasedExponent(hi) << 49)}};
+        BID_UINT128 res = BID128_INIT_LOW_HIGH(0, (hi & SIGN_BIT) | ((uint64_t)biasedExponent(hi) << 49));
         return res;
     }
     int digits = bid_digits(bid_coeff(x));
     *exp = biasedExponent(hi) - 6176 + digits;
-    BID_UINT128 res = {{x.w[0], (hi & 0x8001ffffffffffffu) | ((uint64_t)(6176 - digits) << 49)}};
+    BID_UINT128 res = BID128_INIT_LOW_HIGH(x.w[BID_LOW_128W], (hi & 0x8001ffffffffffffu) | ((uint64_t)(6176 - digits) << 49));
     return res;
 }
 
 // The neighbor of a canonical x that is not a NaN.
 PRIM_ALWAYS_INLINE BID_UINT128 step(BID_UINT128 x, bool up) {
-    uint64_t sign = x.w[1] & SIGN_BIT;
+    uint64_t sign = x.w[BID_HIGH_128W] & SIGN_BIT;
     bool toZero = (sign != 0) == up;
     if (bid_isInf(x)) {
         return (toZero) ? bid_pack(sign, 12287, bid_ten(34) - 1) : x;
@@ -187,7 +187,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 step(BID_UINT128 x, bool up) {
         return bid_pack((up) ? 0 : SIGN_BIT, 0, 1);
     }
     // At 34 digits, or at the smallest exponent.
-    int e = biasedExponent(x.w[1]);
+    int e = biasedExponent(x.w[BID_HIGH_128W]);
     int room = 34 - bid_digits(c);
     room = (room < e) ? room : e;
     c *= bid_ten(room);
@@ -204,7 +204,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 step(BID_UINT128 x, bool up) {
         c = bid_ten(33);
         e++;
         if (e > 12287) {
-            BID_UINT128 inf = {{0, sign | BID_INF_HI}};
+            BID_UINT128 inf = BID128_INIT_LOW_HIGH(0, sign | BID_INF_HI);
             return inf;
         }
     }
@@ -227,14 +227,14 @@ BID_UINT128 d128bid_nextafter(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) 
     _IDEC_flags none = 0;
     bool equal = d128bid_quiet_equal(x, y, &none);
     if (equal) {
-        r.w[1] = (r.w[1] & ~SIGN_BIT) | (y.w[1] & SIGN_BIT);
+        r.w[BID_HIGH_128W] = (r.w[BID_HIGH_128W] & ~SIGN_BIT) | (y.w[BID_HIGH_128W] & SIGN_BIT);
     } else {
         r = step(x, d128bid_quiet_less(x, y, &none));
     }
     if (!bid_isInf(x) && bid_isInf(r)) {
         *pfpsf |= 0x28; // overflow, inexact
     }
-    if (!equal && !bid_isInf(r) && (biasedExponent(r.w[1]) == 0) && (bid_coeff(r) < bid_ten(33))) {
+    if (!equal && !bid_isInf(r) && (biasedExponent(r.w[BID_HIGH_128W]) == 0) && (bid_coeff(r) < bid_ten(33))) {
         *pfpsf |= 0x30; // underflow, inexact
     }
     return r;

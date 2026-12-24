@@ -9,7 +9,7 @@
 static PRIM_NOINLINE BID_UINT128 expSpecial(BID_UINT128 x, _IDEC_flags *pfpsf) {
     if (bid_isNaN(x)) return bid_quiet(x, pfpsf);
     if (!bid_isInf(x)) return bid_pack(0, 6176, 1);
-    return ((x.w[1] >> 63) != 0) ? bid_pack(0, 6176, 0) : bid_make(0, (int64_t)BID_INF_HI);
+    return ((x.w[BID_HIGH_128W] >> 63) != 0) ? bid_pack(0, 6176, 0) : bid_make(0, (int64_t)BID_INF_HI);
 }
 
 // The ends of the range, inputs extremely close to 0, and undecided results. Not for exact ones.
@@ -23,11 +23,11 @@ BID_UINT128 d128bid_exp(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf)
 BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 BID_UINT128 d128bid_exp(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
+    uint64_t c0 = x.w[BID_LOW_128W], c1 = x.w[BID_HIGH_128W] & BID_HI49;
     if (!bid_admit(x) || ((c0 | c1) == 0)) return expSpecial(x, pfpsf);
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
-    bool neg = (x.w[1] >> 63) != 0;
+    bool neg = (x.w[BID_HIGH_128W] >> 63) != 0;
     if ((sci > 4) || (sci < -35)) return expSlow(FIXED_EXP, neg, c, q, sci, rnd_mode, pfpsf);
     uint64_t o[5];
     toFixed(o, c, q);
@@ -59,11 +59,11 @@ static PRIM_NOINLINE BID_UINT128 exp2Whole(int n, _IDEC_round rnd_mode, _IDEC_fl
 }
 
 BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
+    uint64_t c0 = x.w[BID_LOW_128W], c1 = x.w[BID_HIGH_128W] & BID_HI49;
     if (!bid_admit(x) || ((c0 | c1) == 0)) return expSpecial(x, pfpsf);
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
-    bool neg = (x.w[1] >> 63) != 0;
+    bool neg = (x.w[BID_HIGH_128W] >> 63) != 0;
     if (sci > 4) return expSlow(FIXED_EXP2, neg, c, q, sci, rnd_mode, pfpsf);
     if (sci < -35) { // within 10^-35 of 1, so nearer to it than to a half unit
         return neg ? fixed_result(10 * ten33() - 1, true, false, -34, rnd_mode, pfpsf)
@@ -96,11 +96,11 @@ BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
 BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
+    uint64_t c0 = x.w[BID_LOW_128W], c1 = x.w[BID_HIGH_128W] & BID_HI49;
     if (!bid_admit(x) || ((c0 | c1) == 0)) return expSpecial(x, pfpsf);
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
-    bool neg = (x.w[1] >> 63) != 0;
+    bool neg = (x.w[BID_HIGH_128W] >> 63) != 0;
     if (sci > 3) return expSlow(FIXED_EXP10, neg, c, q, 5, rnd_mode, pfpsf);
     if (sci < -35) { // within 10^-35 ln 10 of 1, so nearer to it than to a half unit
         return neg ? fixed_result(10 * ten33() - 1, true, false, -34, rnd_mode, pfpsf)
@@ -182,15 +182,15 @@ static PRIM_NOINLINE BID_UINT128 expm1Near0(bool neg, u128 c, int q, int sci, _I
 BID_UINT128 d128bid_expm1(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 BID_UINT128 d128bid_expm1(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
+    uint64_t c0 = x.w[BID_LOW_128W], c1 = x.w[BID_HIGH_128W] & BID_HI49;
     if (!bid_admit(x) || ((c0 | c1) == 0)) {
         if (bid_isNaN(x)) return bid_quiet(x, pfpsf);
-        if (bid_isInf(x) && ((x.w[1] >> 63) != 0)) return bid_pack((uint64_t)BID_SIGN, 6176, 1);
-        return bid_isInf(x) ? bid_canonical(x) : bid_pack(x.w[1] & (uint64_t)BID_SIGN, 6176, 0);
+        if (bid_isInf(x) && ((x.w[BID_HIGH_128W] >> 63) != 0)) return bid_pack((uint64_t)BID_SIGN, 6176, 1);
+        return bid_isInf(x) ? bid_canonical(x) : bid_pack(x.w[BID_HIGH_128W] & (uint64_t)BID_SIGN, 6176, 0);
     }
     u128 c = u128_of(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
-    bool neg = (x.w[1] >> 63) != 0;
+    bool neg = (x.w[BID_HIGH_128W] >> 63) != 0;
     if (sci < -35) return d128bid_nudge(neg, c, q, !neg, rnd_mode, pfpsf); // x + x^2 / 2
     if (sci > 4) {
         return neg ? d128bid_nudge(true, 1, 0, false, rnd_mode, pfpsf) : expSlow(FIXED_EXPM1, neg, c, q, sci, rnd_mode, pfpsf);

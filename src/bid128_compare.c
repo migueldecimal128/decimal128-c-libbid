@@ -42,7 +42,7 @@ static PRIM_NOINLINE int compareSpecial(BID_UINT128 x, BID_UINT128 y, bool signa
         }
         return CMP754_UNORDERED;
     }
-    bool xNeg = (x.w[1] >> 63) != 0, yNeg = (y.w[1] >> 63) != 0;
+    bool xNeg = (x.w[BID_HIGH_128W] >> 63) != 0, yNeg = (y.w[BID_HIGH_128W] >> 63) != 0;
     if (bid_isInf(x)) {
         if (bid_isInf(y) && (xNeg == yNeg)) {
             return CMP754_EQ;
@@ -68,23 +68,23 @@ PRIM_ALWAYS_INLINE int equal(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) {
     if (!bid_plain(x) || !bid_plain(y)) {
         return compare(x, y, false, pfpsf) == CMP754_EQ;
     }
-    uint64_t x1 = x.w[1] & BID_HI49, y1 = y.w[1] & BID_HI49;
-    uint64_t differ = x.w[1] ^ y.w[1];
+    uint64_t x1 = x.w[BID_HIGH_128W] & BID_HI49, y1 = y.w[BID_HIGH_128W] & BID_HI49;
+    uint64_t differ = x.w[BID_HIGH_128W] ^ y.w[BID_HIGH_128W];
     if ((differ >> 49) == 0) {
-        return (differ | (x.w[0] ^ y.w[0])) == 0;
+        return (differ | (x.w[BID_LOW_128W] ^ y.w[BID_LOW_128W])) == 0;
     }
-    bool xz = (x.w[0] | x1) == 0, yz = (y.w[0] | y1) == 0;
+    bool xz = (x.w[BID_LOW_128W] | x1) == 0, yz = (y.w[BID_LOW_128W] | y1) == 0;
     if (xz || yz || ((differ >> 63) != 0)) {
         return xz && yz;
     }
-    int gap = (int)((x.w[1] >> 49) & 0x3fff) - (int)((y.w[1] >> 49) & 0x3fff);
+    int gap = (int)((x.w[BID_HIGH_128W] >> 49) & 0x3fff) - (int)((y.w[BID_HIGH_128W] >> 49) & 0x3fff);
     bool swap = gap < 0;
-    uint64_t a0 = swap ? y.w[0] : x.w[0], b0 = swap ? x.w[0] : y.w[0];
+    uint64_t a0 = swap ? y.w[BID_LOW_128W] : x.w[BID_LOW_128W], b0 = swap ? x.w[BID_LOW_128W] : y.w[BID_LOW_128W];
     gap = swap ? -gap : gap;
     if ((gap > 33) || (a0 * p10lo(gap) != b0)) {
         return 0;
     }
-    return d128bid_compareScaled(x.w[0], x1, bid_qExp(x), y.w[0], y1, bid_qExp(y)) == CMP754_EQ;
+    return d128bid_compareScaled(x.w[BID_LOW_128W], x1, bid_qExp(x), y.w[BID_LOW_128W], y1, bid_qExp(y)) == CMP754_EQ;
 }
 
 int d128bid_quiet_equal(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);

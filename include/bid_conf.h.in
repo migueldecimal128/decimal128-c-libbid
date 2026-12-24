@@ -1066,9 +1066,11 @@ BID_EXTERN_C BID_THREAD _IDEC_excepthandling _IDEC_glbexcepthandling;
 #define _EXC_INFO_PARAM
 #endif
 
-#ifndef BID_BIG_ENDIAN
-#define BID_BIG_ENDIAN 0
+#if defined(BID_BIG_ENDIAN) && (BID_BIG_ENDIAN + 0) != @LIBBID_BIG_ENDIAN@
+#error "this libbid was built with BID_BIG_ENDIAN=@LIBBID_BIG_ENDIAN@"
 #endif
+#undef BID_BIG_ENDIAN
+#define BID_BIG_ENDIAN @LIBBID_BIG_ENDIAN@
 
 #if BID_BIG_ENDIAN
 #define BID_SWAP128(x) {  \

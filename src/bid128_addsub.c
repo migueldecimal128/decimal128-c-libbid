@@ -14,8 +14,8 @@ static BID_UINT128 subRest(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
 // Coefficients of one word, and exponents at most 19 apart: always exact. isSub is a
 // constant in both callers, and flips y's sign.
 PRIM_ALWAYS_INLINE BID_UINT128 addSubWords(BID_UINT128 x, BID_UINT128 y, bool isSub, _IDEC_flags *pfpsf) {
-    int64_t xh = (int64_t)x.w[1];
-    int64_t yh = (isSub) ? ((int64_t)y.w[1] ^ BID_SIGN) : (int64_t)y.w[1];
+    int64_t xh = (int64_t)x.w[BID_HIGH_128W];
+    int64_t yh = (isSub) ? ((int64_t)y.w[BID_HIGH_128W] ^ BID_SIGN) : (int64_t)y.w[BID_HIGH_128W];
     uint64_t z;
     // One exponent and one sign with one-word coefficients (the sum and its carry)
     // is taken by the inline entry (d128_add_tte, d128_subtract_tte) before this.
@@ -26,9 +26,9 @@ PRIM_ALWAYS_INLINE BID_UINT128 addSubWords(BID_UINT128 x, BID_UINT128 y, bool is
             // chosen by a select (either way about half the time). An exact zero
             // is +0.
             uint64_t d;
-            uint64_t bw = subBorrow64(0, (uint64_t)x.w[0], (uint64_t)y.w[0], &d);
+            uint64_t bw = subBorrow64(0, (uint64_t)x.w[BID_LOW_128W], (uint64_t)y.w[BID_LOW_128W], &d);
             if (bw != 0) {
-                d = (uint64_t)y.w[0] - (uint64_t)x.w[0];
+                d = (uint64_t)y.w[BID_LOW_128W] - (uint64_t)x.w[BID_LOW_128W];
             }
             int64_t sign = (xh ^ (int64_t)(bw << 63)) & BID_SIGN;
             if (d == 0) {
@@ -39,11 +39,11 @@ PRIM_ALWAYS_INLINE BID_UINT128 addSubWords(BID_UINT128 x, BID_UINT128 y, bool is
         // a has the larger exponent (the high words order by it), b the other,
         // whose exponent is the result's. Which one it is goes with the kind of
         // data, so it is a branch.
-        uint64_t al = (uint64_t)x.w[0], bl = (uint64_t)y.w[0];
+        uint64_t al = (uint64_t)x.w[BID_LOW_128W], bl = (uint64_t)y.w[BID_LOW_128W];
         int64_t ah = xh, bh = yh;
         if ((xh & ~BID_SIGN) < (yh & ~BID_SIGN)) {
-            al = (uint64_t)y.w[0];
-            bl = (uint64_t)x.w[0];
+            al = (uint64_t)y.w[BID_LOW_128W];
+            bl = (uint64_t)x.w[BID_LOW_128W];
             ah = yh;
             bh = xh;
         }
@@ -85,8 +85,8 @@ PRIM_ALWAYS_INLINE BID_UINT128 addSubWords(BID_UINT128 x, BID_UINT128 y, bool is
 // Everything else that rounds ties to even. It raises inexact from the remainder of the
 // biased division, which is half of the divisor exactly when nothing was lost.
 PRIM_ALWAYS_INLINE BID_UINT128 addSubRest(BID_UINT128 x, BID_UINT128 y, bool isSub, _IDEC_flags *pfpsf) {
-    int64_t xh = (int64_t)x.w[1];
-    int64_t yh = (isSub) ? ((int64_t)y.w[1] ^ BID_SIGN) : (int64_t)y.w[1];
+    int64_t xh = (int64_t)x.w[BID_HIGH_128W];
+    int64_t yh = (isSub) ? ((int64_t)y.w[BID_HIGH_128W] ^ BID_SIGN) : (int64_t)y.w[BID_HIGH_128W];
     uint64_t z;
     if (!bid_admit(x) || !bid_admit(y)) {
         goto slow;
@@ -99,7 +99,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 addSubRest(BID_UINT128 x, BID_UINT128 y, bool isS
         if ((((uint64_t)xh ^ (uint64_t)yh) >> 49) == 0) {
             // One exponent and one sign: the two-word sum, exact below 10^34.
             uint64_t lo;
-            uint64_t c = addCarry64(0, (uint64_t)x.w[0], (uint64_t)y.w[0], &lo);
+            uint64_t c = addCarry64(0, (uint64_t)x.w[BID_LOW_128W], (uint64_t)y.w[BID_LOW_128W], &lo);
             uint64_t hi = ((uint64_t)xh & BID_HI49) + ((uint64_t)yh & BID_HI49) + c;
             uint64_t bw = subBorrow64(0, lo, (uint64_t)pow10_128_dw0(34), &z);
             bw = subBorrow64(bw, hi, (uint64_t)pow10_128_dw1(34), &z);
@@ -112,7 +112,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 addSubRest(BID_UINT128 x, BID_UINT128 y, bool isS
             // operand's, below 10^34, so it is exact: no digit count and no 10^34
             // check. An exact zero is +0.
             uint64_t lo, hi, nlo, nhi;
-            uint64_t b = subBorrow64(0, (uint64_t)x.w[0], (uint64_t)y.w[0], &lo);
+            uint64_t b = subBorrow64(0, (uint64_t)x.w[BID_LOW_128W], (uint64_t)y.w[BID_LOW_128W], &lo);
             uint64_t bw = subBorrow64(b, (uint64_t)xh & BID_HI49, (uint64_t)yh & BID_HI49, &hi);
             uint64_t m = 0 - bw; // all ones when y's magnitude was the larger
             uint64_t nb = subBorrow64(0, 0, lo, &nlo);
@@ -125,11 +125,11 @@ PRIM_ALWAYS_INLINE BID_UINT128 addSubRest(BID_UINT128 x, BID_UINT128 y, bool isS
             }
             return bid_make((int64_t)lo, (xh & BID_EXP_MASK) | sign | (int64_t)hi);
         }
-        uint64_t al = (uint64_t)x.w[0], bl = (uint64_t)y.w[0];
+        uint64_t al = (uint64_t)x.w[BID_LOW_128W], bl = (uint64_t)y.w[BID_LOW_128W];
         int64_t ah = xh, bh = yh;
         if ((xh & ~BID_SIGN) < (yh & ~BID_SIGN)) {
-            al = (uint64_t)y.w[0];
-            bl = (uint64_t)x.w[0];
+            al = (uint64_t)y.w[BID_LOW_128W];
+            bl = (uint64_t)x.w[BID_LOW_128W];
             ah = yh;
             bh = xh;
         }
@@ -304,10 +304,10 @@ BID_UINT128 d128bid_sub(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
 // (for subtract, opposite signs). The sum's carry goes into x's high word.
 
 BID_UINT128 d128bid_add(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint64_t xh = x.w[1];
-    if (((xh ^ y.w[1]) | (xh << 15) | bid_special(xh)) == 0) {
-        uint64_t lo = x.w[0] + y.w[0];
-        return bid_make((int64_t)lo, (int64_t)(xh + (lo < x.w[0])));
+    uint64_t xh = x.w[BID_HIGH_128W];
+    if (((xh ^ y.w[BID_HIGH_128W]) | (xh << 15) | bid_special(xh)) == 0) {
+        uint64_t lo = x.w[BID_LOW_128W] + y.w[BID_LOW_128W];
+        return bid_make((int64_t)lo, (int64_t)(xh + (lo < x.w[BID_LOW_128W])));
     }
     if (rnd_mode == 0) {
         return addWords(x, y, pfpsf);
@@ -316,10 +316,10 @@ BID_UINT128 d128bid_add(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
 }
 
 BID_UINT128 d128bid_sub(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint64_t xh = x.w[1];
-    if (((xh ^ y.w[1] ^ (uint64_t)BID_SIGN) | (xh << 15) | bid_special(xh)) == 0) {
-        uint64_t lo = x.w[0] + y.w[0];
-        return bid_make((int64_t)lo, (int64_t)(xh + (lo < x.w[0])));
+    uint64_t xh = x.w[BID_HIGH_128W];
+    if (((xh ^ y.w[BID_HIGH_128W] ^ (uint64_t)BID_SIGN) | (xh << 15) | bid_special(xh)) == 0) {
+        uint64_t lo = x.w[BID_LOW_128W] + y.w[BID_LOW_128W];
+        return bid_make((int64_t)lo, (int64_t)(xh + (lo < x.w[BID_LOW_128W])));
     }
     if (rnd_mode == 0) {
         return subWords(x, y, pfpsf);

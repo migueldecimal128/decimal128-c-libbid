@@ -50,7 +50,7 @@ enum { BIAS_128 = 6176 };
 #define TEN9 1000000000u
 
 static BID_UINT128 pack(uint64_t sign, int expon, u128 coeff) {
-    BID_UINT128 res = {{(uint64_t)coeff, sign | ((uint64_t)expon << 49) | (uint64_t)(coeff >> 64)}};
+    BID_UINT128 res = BID128_INIT_LOW_HIGH((uint64_t)coeff, sign | ((uint64_t)expon << 49) | (uint64_t)(coeff >> 64));
     return res;
 }
 
@@ -74,7 +74,7 @@ BID_UINT128 d128bid_from_bid64(BID_UINT64 x, _IDEC_flags *pfpsf) {
             payload = 0;
         }
         BID_UINT128 res = pack(0, 0, (u128)payload * TEN18);
-        res.w[1] |= x & ((isNaN) ? 0xfc00000000000000u : 0xf800000000000000u);
+        res.w[BID_HIGH_128W] |= x & ((isNaN) ? 0xfc00000000000000u : 0xf800000000000000u);
         return res;
     }
     int expon = (int)(x >> 51) & 0x3ff;
@@ -95,7 +95,7 @@ BID_UINT128 d128bid_from_bid32(BID_UINT32 x, _IDEC_flags *pfpsf) {
             payload = 0;
         }
         BID_UINT128 res = pack(0, 0, (u128)payload * TEN18 * TEN9);
-        res.w[1] |= wide & ((isNaN) ? 0xfc00000000000000u : 0xf800000000000000u);
+        res.w[BID_HIGH_128W] |= wide & ((isNaN) ? 0xfc00000000000000u : 0xf800000000000000u);
         return res;
     }
     int expon = (int)(x >> 23) & 0xff;
@@ -219,11 +219,11 @@ BID_UINT32 d128bid_to_bid32(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pf
 BID_UINT64 d128bid_to_bid64(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     const Format fmt = {16, 398, 767};
     // Usually it fits as it is. Such an exponent rules out special values.
-    unsigned e = (unsigned)((x.w[1] >> 49) & 0x3fff) - (unsigned)(BIAS_128 - fmt.bias);
-    if (((x.w[1] & BID_HI49) == 0) && (x.w[0] < 10000000000000000u) && (e <= (unsigned)fmt.maxExpon)) {
-        uint64_t s = x.w[1] & SIGN_BIT;
-        return (x.w[0] < 0x0020000000000000u) ? s | ((uint64_t)e << 53) | x.w[0]
-                                              : s | 0x6000000000000000u | ((uint64_t)e << 51) | (x.w[0] & 0x0007ffffffffffffu);
+    unsigned e = (unsigned)((x.w[BID_HIGH_128W] >> 49) & 0x3fff) - (unsigned)(BIAS_128 - fmt.bias);
+    if (((x.w[BID_HIGH_128W] & BID_HI49) == 0) && (x.w[BID_LOW_128W] < 10000000000000000u) && (e <= (unsigned)fmt.maxExpon)) {
+        uint64_t s = x.w[BID_HIGH_128W] & SIGN_BIT;
+        return (x.w[BID_LOW_128W] < 0x0020000000000000u) ? s | ((uint64_t)e << 53) | x.w[BID_LOW_128W]
+                                              : s | 0x6000000000000000u | ((uint64_t)e << 51) | (x.w[BID_LOW_128W] & 0x0007ffffffffffffu);
     }
     // Or it is rounded to 16 digits, and stays in range.
     if (bid_admit(x) && (rnd_mode < 5)) {
@@ -231,7 +231,7 @@ BID_UINT64 d128bid_to_bid64(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pf
         int extra = bid_digits(c) - 16;
         unsigned e2 = e + (unsigned)extra;
         if ((extra > 0) && (e2 < (unsigned)fmt.maxExpon)) {
-            uint64_t s = x.w[1] & SIGN_BIT;
+            uint64_t s = x.w[BID_HIGH_128W] & SIGN_BIT;
             bool inexact;
             uint64_t q = (uint64_t)bid_dropDigits(c, extra, s != 0, shim_round(rnd_mode), &inexact);
             *pfpsf |= inexact ? INEXACT : 0;
@@ -244,17 +244,17 @@ BID_UINT64 d128bid_to_bid64(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pf
         }
     }
     x = bid_canonical(x);
-    uint64_t sign = x.w[1] & SIGN_BIT;
+    uint64_t sign = x.w[BID_HIGH_128W] & SIGN_BIT;
     if (!bid_isFinite(x)) {
-        u128 payload = ((u128)(x.w[1] & 0x00003fffffffffffu) << 64) | x.w[0];
+        u128 payload = ((u128)(x.w[BID_HIGH_128W] & 0x00003fffffffffffu) << 64) | x.w[BID_LOW_128W];
         *pfpsf |= bid_isSNaN(x) ? INVALID : 0;
-        return (x.w[1] & 0xfc00000000000000u) | udiv128_pow10((uint64_t)(payload >> 64), (uint64_t)payload, 18, &(uint64_t){0});
+        return (x.w[BID_HIGH_128W] & 0xfc00000000000000u) | udiv128_pow10((uint64_t)(payload >> 64), (uint64_t)payload, 18, &(uint64_t){0});
     }
     int expon = bid_qExp(x) + fmt.bias;
     if (bid_coeff(x) == 0) {
         return sign | ((uint64_t)clampExpon(expon, fmt.maxExpon) << 53);
     }
-    u128 coeff = ((u128)(x.w[1] & 0x0001ffffffffffffu) << 64) | x.w[0];
+    u128 coeff = ((u128)(x.w[BID_HIGH_128W] & 0x0001ffffffffffffu) << 64) | x.w[BID_LOW_128W];
     Narrow r = narrow(coeff, expon, sign != 0, fmt, rnd_mode, pfpsf);
     if (r.infinite) {
         return sign | 0x7800000000000000u;
@@ -268,17 +268,17 @@ BID_UINT64 d128bid_to_bid64(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pf
 BID_UINT32 d128bid_to_bid32(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     const Format fmt = {7, 101, 191};
     x = bid_canonical(x);
-    uint32_t sign = (uint32_t)(x.w[1] >> 32) & 0x80000000u;
+    uint32_t sign = (uint32_t)(x.w[BID_HIGH_128W] >> 32) & 0x80000000u;
     if (!bid_isFinite(x)) {
-        u128 payload = ((u128)(x.w[1] & 0x00003fffffffffffu) << 64) | x.w[0];
+        u128 payload = ((u128)(x.w[BID_HIGH_128W] & 0x00003fffffffffffu) << 64) | x.w[BID_LOW_128W];
         *pfpsf |= bid_isSNaN(x) ? INVALID : 0;
-        return ((uint32_t)(x.w[1] >> 32) & 0xfc000000u) | (uint32_t)bid_divPow10Wide(payload, 27, &(bool){false});
+        return ((uint32_t)(x.w[BID_HIGH_128W] >> 32) & 0xfc000000u) | (uint32_t)bid_divPow10Wide(payload, 27, &(bool){false});
     }
     int expon = bid_qExp(x) + fmt.bias;
     if (bid_coeff(x) == 0) {
         return sign | ((uint32_t)clampExpon(expon, fmt.maxExpon) << 23);
     }
-    u128 coeff = ((u128)(x.w[1] & 0x0001ffffffffffffu) << 64) | x.w[0];
+    u128 coeff = ((u128)(x.w[BID_HIGH_128W] & 0x0001ffffffffffffu) << 64) | x.w[BID_LOW_128W];
     Narrow r = narrow(coeff, expon, sign != 0, fmt, rnd_mode, pfpsf);
     if (r.infinite) {
         return sign | 0x78000000u;
@@ -315,12 +315,12 @@ PRIM_ALWAYS_INLINE uint64_t fromDeclets(uint64_t d) {
 
 BID_UINT128 d128bid_to_dpd(BID_UINT128 x) {
     x = bid_canonical(x);
-    uint64_t sign = x.w[1] & SIGN_BIT;
+    uint64_t sign = x.w[BID_HIGH_128W] & SIGN_BIT;
     if (bid_isInf(x)) {
         return x;
     }
     bool isNaN = bid_isNaN(x);
-    u128 coeff = isNaN ? ((u128)(x.w[1] & 0x00003fffffffffffu) << 64) | x.w[0] : bid_coeff(x);
+    u128 coeff = isNaN ? ((u128)(x.w[BID_HIGH_128W] & 0x00003fffffffffffu) << 64) | x.w[BID_LOW_128W] : bid_coeff(x);
     // coeff / 10^18, where 10633823966279326983 is 2^123 / 10^18. It is at most one too small.
     uint64_t high = (uint64_t)(((u128)(uint64_t)(coeff >> 50) * 10633823966279326983u) >> 73);
     uint64_t low = (uint64_t)coeff - high * TEN18;
@@ -330,37 +330,37 @@ BID_UINT128 d128bid_to_dpd(BID_UINT128 x) {
     }
     uint64_t lead = high / 1000000000000000u;
     uint64_t d = declets(high - lead * 1000000000000000u);
-    BID_UINT128 res = {{(d << 60) | declets(low), sign | (d >> 4)}};
+    BID_UINT128 res = BID128_INIT_LOW_HIGH((d << 60) | declets(low), sign | (d >> 4));
     if (isNaN) {
-        res.w[1] |= x.w[1] & BID_SNAN_HI;
+        res.w[BID_HIGH_128W] |= x.w[BID_HIGH_128W] & BID_SNAN_HI;
         return res;
     }
-    uint64_t expon = (uint64_t)bid_biased(x.w[1]);
+    uint64_t expon = (uint64_t)bid_biased(x.w[BID_HIGH_128W]);
     // The top two exponent bits and the leading digit share five bits.
     uint64_t top = (lead < 8) ? ((expon >> 12) << 3) | lead : 0x18 | ((expon >> 12) << 1) | (lead & 1);
-    res.w[1] |= (top << 58) | ((expon & 0xfff) << 46);
+    res.w[BID_HIGH_128W] |= (top << 58) | ((expon & 0xfff) << 46);
     return res;
 }
 
 BID_UINT128 d128bid_from_dpd(BID_UINT128 x) {
-    uint64_t sign = x.w[1] & SIGN_BIT;
+    uint64_t sign = x.w[BID_HIGH_128W] & SIGN_BIT;
     if (bid_isInf(x)) {
         return pack(sign | BID_INF_HI, 0, 0);
     }
     bool isNaN = bid_isNaN(x);
-    uint64_t top = (x.w[1] >> 58) & 0x1f, lead = top & 7, expon = top >> 3;
+    uint64_t top = (x.w[BID_HIGH_128W] >> 58) & 0x1f, lead = top & 7, expon = top >> 3;
     if (isNaN) {
         lead = 0;
     } else if (expon == 3) {
         lead = 8 | (top & 1);
         expon = (top >> 1) & 3;
     }
-    uint64_t high = fromDeclets((lead << 50) | ((x.w[1] & 0x00003fffffffffffu) << 4) | (x.w[0] >> 60));
-    u128 coeff = (u128)high * TEN18 + fromDeclets(x.w[0] & 0x0fffffffffffffffu);
+    uint64_t high = fromDeclets((lead << 50) | ((x.w[BID_HIGH_128W] & 0x00003fffffffffffu) << 4) | (x.w[BID_LOW_128W] >> 60));
+    u128 coeff = (u128)high * TEN18 + fromDeclets(x.w[BID_LOW_128W] & 0x0fffffffffffffffu);
     if (isNaN) {
-        return pack(sign | (x.w[1] & BID_SNAN_HI), 0, coeff);
+        return pack(sign | (x.w[BID_HIGH_128W] & BID_SNAN_HI), 0, coeff);
     }
-    return pack(sign, (int)((expon << 12) | ((x.w[1] >> 46) & 0xfff)), coeff);
+    return pack(sign, (int)((expon << 12) | ((x.w[BID_HIGH_128W] >> 46) & 0xfff)), coeff);
 }
 
 // Mixed operations: each decimal64 operand (d) is widened first.

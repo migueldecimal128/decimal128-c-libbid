@@ -17,6 +17,12 @@ set(CONFIG "${LIBBID_CALL_BY_REF}${LIBBID_GLOBAL_RND}${LIBBID_GLOBAL_FLAGS}")
 if(NOT CONFIG MATCHES "^[01][01][01]$")
     message(FATAL_ERROR "The three LIBBID options must each be 0 or 1")
 endif()
+# libbid's BID_BIG_ENDIAN: 1 puts the high 64 bits of a BID_UINT128 in w[0]. It sets
+# only the order of the two words; each word is stored in the machine's own byte order.
+set(LIBBID_BIG_ENDIAN 0 CACHE STRING "High word of BID_UINT128 in w[0] (0/1)")
+if(NOT LIBBID_BIG_ENDIAN MATCHES "^[01]$")
+    message(FATAL_ERROR "LIBBID_BIG_ENDIAN must be 0 or 1")
+endif()
 # The installed bid_conf.h is fixed to this configuration.
 set(INCLUDE ${CMAKE_CURRENT_BINARY_DIR}/include)
 configure_file(include/bid_conf.h.in ${INCLUDE}/bid_conf.h @ONLY)
@@ -37,6 +43,7 @@ foreach(t engine bid)
     target_compile_options(${t} PRIVATE -fwrapv) # the engine relies on wrapping arithmetic
     target_compile_options(${t} PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/src/engine_names.h)
     target_compile_definitions(${t} PRIVATE VERIFY_ENABLED=$<CONFIG:Debug>)
+    target_compile_definitions(${t} PRIVATE BID_BIG_ENDIAN=${LIBBID_BIG_ENDIAN})
 endforeach()
 # In configuration 000 the library's functions have libbid's signatures, so they take
 # libbid's names (direct_names.h, made from entry.c's table) and entry.c adds no wrappers.
@@ -88,6 +95,7 @@ endif()
 foreach(t ${TESTS_000})
     add_executable(${t} tests/${t}.c)
     target_compile_options(${t} PRIVATE -Wall -Wextra)
+    target_compile_definitions(${t} PRIVATE BID_BIG_ENDIAN=${LIBBID_BIG_ENDIAN})
     target_link_libraries(${t} PRIVATE bid)
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
@@ -121,6 +129,7 @@ configure_file(tests/intel/examples/main.c_${CONFIG} ${EXAMPLE}/main.c COPYONLY)
 configure_file(tests/intel/examples/decimal.h_${CONFIG} ${EXAMPLE}/decimal.h COPYONLY)
 add_executable(intel_example ${EXAMPLE}/main.c)
 target_compile_options(intel_example PRIVATE -w)
+target_compile_definitions(intel_example PRIVATE BID_BIG_ENDIAN=${LIBBID_BIG_ENDIAN})
 target_link_libraries(intel_example PRIVATE bid)
 add_test(NAME intel_example COMMAND intel_example)
 
@@ -130,7 +139,8 @@ add_library(readtest_obj OBJECT tests/intel/readtest.c)
 target_compile_definitions(readtest_obj PRIVATE LINUX __intptr_t_defined
     DECIMAL_CALL_BY_REFERENCE=${LIBBID_CALL_BY_REF}
     DECIMAL_GLOBAL_ROUNDING=${LIBBID_GLOBAL_RND}
-    DECIMAL_GLOBAL_EXCEPTION_FLAGS=${LIBBID_GLOBAL_FLAGS})
+    DECIMAL_GLOBAL_EXCEPTION_FLAGS=${LIBBID_GLOBAL_FLAGS}
+    BID_BIG_ENDIAN=${LIBBID_BIG_ENDIAN})
 # readtest prints int8 results as char and expects negative values, which plain char
 # cannot hold on ARM Linux.
 target_compile_options(readtest_obj PRIVATE -w -O0 -fsigned-char)

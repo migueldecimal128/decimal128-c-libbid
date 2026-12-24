@@ -14,12 +14,12 @@ static PRIM_NOINLINE BID_UINT128 mulRest(BID_UINT128 x, BID_UINT128 y, _IDEC_fla
     if ((!bid_admit(x) || !bid_admit(y))) {
         return d128bid_mulGeneral(x, y, 0, pfpsf);
     }
-    int64_t signBit = ((int64_t)x.w[1] ^ (int64_t)y.w[1]) & BID_SIGN; // the product's sign, at bit 49
+    int64_t signBit = ((int64_t)x.w[BID_HIGH_128W] ^ (int64_t)y.w[BID_HIGH_128W]) & BID_SIGN; // the product's sign, at bit 49
     int qExp = prodQExp;                                             // the product's exponent
 
     // The product, four words.
-    uint64_t x0 = x.w[0], x1 = (x.w[1] & BID_HI49);
-    uint64_t y0 = y.w[0], y1 = (y.w[1] & BID_HI49);
+    uint64_t x0 = x.w[BID_LOW_128W], x1 = (x.w[BID_HIGH_128W] & BID_HI49);
+    uint64_t y0 = y.w[BID_LOW_128W], y1 = (y.w[BID_HIGH_128W] & BID_HI49);
     uint64_t g00, g01, g10, g11;
     uint64_t p0 = umulFull_64_64x64(x0, y0, &g00);
     uint64_t f01 = umulFull_64_64x64(x0, y1, &g01);
@@ -118,11 +118,11 @@ BID_UINT128 d128bid_mul(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
     // First, in every rounding mode: coefficients of one word, and a product below 2^112
     // in range.
     uint64_t hi;
-    uint64_t lo = umulFull_64_64x64(x.w[0], y.w[0], &hi);
-    int e = (int)((x.w[1] >> 49) & 0x3fff) + (int)((y.w[1] >> 49) & 0x3fff) - 6176;
-    if ((((x.w[1] | y.w[1]) << 15) | (hi >> 48) | bid_special(x.w[1]) | bid_special(y.w[1])
+    uint64_t lo = umulFull_64_64x64(x.w[BID_LOW_128W], y.w[BID_LOW_128W], &hi);
+    int e = (int)((x.w[BID_HIGH_128W] >> 49) & 0x3fff) + (int)((y.w[BID_HIGH_128W] >> 49) & 0x3fff) - 6176;
+    if ((((x.w[BID_HIGH_128W] | y.w[BID_HIGH_128W]) << 15) | (hi >> 48) | bid_special(x.w[BID_HIGH_128W]) | bid_special(y.w[BID_HIGH_128W])
          | (uint64_t)((unsigned)e > 12287u)) == 0) {
-        return bid_make((int64_t)lo, (int64_t)(((uint64_t)e << 49) | ((x.w[1] ^ y.w[1]) & (uint64_t)BID_SIGN) | hi));
+        return bid_make((int64_t)lo, (int64_t)(((uint64_t)e << 49) | ((x.w[BID_HIGH_128W] ^ y.w[BID_HIGH_128W]) & (uint64_t)BID_SIGN) | hi));
     }
     return (rnd_mode == 0) ? mulRest(x, y, pfpsf) : d128bid_mulGeneral(x, y, rnd_mode, pfpsf);
 }

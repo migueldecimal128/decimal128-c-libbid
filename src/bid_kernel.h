@@ -19,7 +19,7 @@
 #define BID_INEXACT 0x20u
 
 PRIM_ALWAYS_INLINE BID_UINT128 bid_make(int64_t lo, int64_t hi) {
-    BID_UINT128 r = {{(uint64_t)lo, (uint64_t)hi}};
+    BID_UINT128 r = BID128_INIT_LOW_HIGH((uint64_t)lo, (uint64_t)hi);
     return r;
 }
 
@@ -29,12 +29,12 @@ PRIM_ALWAYS_INLINE uint64_t bid_special(uint64_t hi) { return ((hi & (hi << 1)) 
 
 // Whether x is finite and canonical. The kernels take nothing else.
 PRIM_ALWAYS_INLINE bool bid_admit(BID_UINT128 x) {
-    uint64_t c1 = x.w[1] & BID_HI49;
-    return (bid_special(x.w[1]) == 0) && ((c1 < p10hi(34)) || ((c1 == p10hi(34)) && (x.w[0] < p10lo(34))));
+    uint64_t c1 = x.w[BID_HIGH_128W] & BID_HI49;
+    return (bid_special(x.w[BID_HIGH_128W]) == 0) && ((c1 < p10hi(34)) || ((c1 == p10hi(34)) && (x.w[BID_LOW_128W] < p10lo(34))));
 }
 
 // The unbiased exponent of a finite x.
-PRIM_ALWAYS_INLINE int bid_qExp(BID_UINT128 x) { return (int)((x.w[1] >> 49) & 0x3fff) - 6176; }
+PRIM_ALWAYS_INLINE int bid_qExp(BID_UINT128 x) { return (int)((x.w[BID_HIGH_128W] >> 49) & 0x3fff) - 6176; }
 
 #define BID_INVALID 0x01u
 #define BID_INF_HI UINT64_C(0x7800000000000000)
@@ -42,10 +42,10 @@ PRIM_ALWAYS_INLINE int bid_qExp(BID_UINT128 x) { return (int)((x.w[1] >> 49) & 0
 #define BID_SNAN_HI UINT64_C(0x7e00000000000000)
 #define BID_STEERING UINT64_C(0x6000000000000000)
 
-PRIM_ALWAYS_INLINE bool bid_isNaN(BID_UINT128 x) { return (x.w[1] & BID_NAN_HI) == BID_NAN_HI; }
-PRIM_ALWAYS_INLINE bool bid_isSNaN(BID_UINT128 x) { return (x.w[1] & BID_SNAN_HI) == BID_SNAN_HI; }
-PRIM_ALWAYS_INLINE bool bid_isInf(BID_UINT128 x) { return (x.w[1] & BID_NAN_HI) == BID_INF_HI; }
-PRIM_ALWAYS_INLINE bool bid_isFinite(BID_UINT128 x) { return (x.w[1] & BID_INF_HI) != BID_INF_HI; }
+PRIM_ALWAYS_INLINE bool bid_isNaN(BID_UINT128 x) { return (x.w[BID_HIGH_128W] & BID_NAN_HI) == BID_NAN_HI; }
+PRIM_ALWAYS_INLINE bool bid_isSNaN(BID_UINT128 x) { return (x.w[BID_HIGH_128W] & BID_SNAN_HI) == BID_SNAN_HI; }
+PRIM_ALWAYS_INLINE bool bid_isInf(BID_UINT128 x) { return (x.w[BID_HIGH_128W] & BID_NAN_HI) == BID_INF_HI; }
+PRIM_ALWAYS_INLINE bool bid_isFinite(BID_UINT128 x) { return (x.w[BID_HIGH_128W] & BID_INF_HI) != BID_INF_HI; }
 
 // The biased exponent of a finite x, in either form.
 PRIM_ALWAYS_INLINE int bid_biased(uint64_t hi) {
@@ -55,7 +55,7 @@ PRIM_ALWAYS_INLINE int bid_biased(uint64_t hi) {
 // Whether x is zero. A finite value that is not canonical is a zero.
 PRIM_ALWAYS_INLINE bool bid_isZero(BID_UINT128 x) {
     if (bid_admit(x)) {
-        return (x.w[0] | (x.w[1] & BID_HI49)) == 0;
+        return (x.w[BID_LOW_128W] | (x.w[BID_HIGH_128W] & BID_HI49)) == 0;
     }
     return bid_isFinite(x);
 }
@@ -65,26 +65,26 @@ PRIM_ALWAYS_INLINE BID_UINT128 bid_canonical(BID_UINT128 x) {
     if (bid_admit(x)) {
         return x;
     }
-    uint64_t sign = x.w[1] & (uint64_t)BID_SIGN;
+    uint64_t sign = x.w[BID_HIGH_128W] & (uint64_t)BID_SIGN;
     if (bid_isFinite(x)) {
-        return bid_make(0, (int64_t)(sign | ((uint64_t)bid_biased(x.w[1]) << 49)));
+        return bid_make(0, (int64_t)(sign | ((uint64_t)bid_biased(x.w[BID_HIGH_128W]) << 49)));
     }
     if (bid_isInf(x)) {
         return bid_make(0, (int64_t)(sign | BID_INF_HI));
     }
-    uint64_t hi = x.w[1] & ((UINT64_C(1) << 46) - 1);
-    bool fits = (hi < p10hi(33)) || ((hi == p10hi(33)) && (x.w[0] < p10lo(33)));
-    uint64_t kind = x.w[1] & BID_SNAN_HI;
-    return fits ? bid_make((int64_t)x.w[0], (int64_t)(sign | kind | hi)) : bid_make(0, (int64_t)(sign | kind));
+    uint64_t hi = x.w[BID_HIGH_128W] & ((UINT64_C(1) << 46) - 1);
+    bool fits = (hi < p10hi(33)) || ((hi == p10hi(33)) && (x.w[BID_LOW_128W] < p10lo(33)));
+    uint64_t kind = x.w[BID_HIGH_128W] & BID_SNAN_HI;
+    return fits ? bid_make((int64_t)x.w[BID_LOW_128W], (int64_t)(sign | kind | hi)) : bid_make(0, (int64_t)(sign | kind));
 }
 
 // |x| against |y|: CMP754_LT, CMP754_EQ or CMP754_GT, for nonzero canonical values.
 int d128bid_compareScaled(uint64_t x0, uint64_t x1, int xe, uint64_t y0, uint64_t y1, int ye);
 
 PRIM_ALWAYS_INLINE int bid_compareMag(BID_UINT128 x, BID_UINT128 y) {
-    uint64_t x0 = x.w[0], x1 = x.w[1] & BID_HI49;
-    uint64_t y0 = y.w[0], y1 = y.w[1] & BID_HI49;
-    if (((x.w[1] ^ y.w[1]) & (uint64_t)BID_EXP_MASK) == 0) {
+    uint64_t x0 = x.w[BID_LOW_128W], x1 = x.w[BID_HIGH_128W] & BID_HI49;
+    uint64_t y0 = y.w[BID_LOW_128W], y1 = y.w[BID_HIGH_128W] & BID_HI49;
+    if (((x.w[BID_HIGH_128W] ^ y.w[BID_HIGH_128W]) & (uint64_t)BID_EXP_MASK) == 0) {
         return ((x0 == y0) && (x1 == y1)) ? CMP754_EQ
             : ((x1 > y1) || ((x1 == y1) && (x0 > y0))) ? CMP754_GT : CMP754_LT;
     }
@@ -110,14 +110,14 @@ PRIM_ALWAYS_INLINE int bid_compareMag(BID_UINT128 x, BID_UINT128 y) {
 
 // A quicker test than bid_admit, false also for the few values from 10^34 - 4e18 up.
 PRIM_ALWAYS_INLINE bool bid_plain(BID_UINT128 x) {
-    return (bid_special(x.w[1]) == 0) && ((x.w[1] & BID_HI49) < UINT64_C(0x1ED09BEAD87C0));
+    return (bid_special(x.w[BID_HIGH_128W]) == 0) && ((x.w[BID_HIGH_128W] & BID_HI49) < UINT64_C(0x1ED09BEAD87C0));
 }
 
 // Of two finite, canonical values.
 PRIM_ALWAYS_INLINE int bid_compareFinite(BID_UINT128 x, BID_UINT128 y) {
-    uint64_t x0 = x.w[0], x1 = x.w[1] & BID_HI49;
-    uint64_t y0 = y.w[0], y1 = y.w[1] & BID_HI49;
-    bool xNeg = (x.w[1] >> 63) != 0, yNeg = (y.w[1] >> 63) != 0;
+    uint64_t x0 = x.w[BID_LOW_128W], x1 = x.w[BID_HIGH_128W] & BID_HI49;
+    uint64_t y0 = y.w[BID_LOW_128W], y1 = y.w[BID_HIGH_128W] & BID_HI49;
+    bool xNeg = (x.w[BID_HIGH_128W] >> 63) != 0, yNeg = (y.w[BID_HIGH_128W] >> 63) != 0;
     if ((x0 | x1) == 0) {
         return ((y0 | y1) == 0) ? CMP754_EQ : (yNeg) ? CMP754_GT : CMP754_LT;
     }
@@ -130,7 +130,7 @@ PRIM_ALWAYS_INLINE int bid_compareFinite(BID_UINT128 x, BID_UINT128 y) {
 
 typedef unsigned __int128 bid_u128;
 
-PRIM_ALWAYS_INLINE bid_u128 bid_coeff(BID_UINT128 x) { return ((bid_u128)(x.w[1] & BID_HI49) << 64) | x.w[0]; }
+PRIM_ALWAYS_INLINE bid_u128 bid_coeff(BID_UINT128 x) { return ((bid_u128)(x.w[BID_HIGH_128W] & BID_HI49) << 64) | x.w[BID_LOW_128W]; }
 PRIM_ALWAYS_INLINE bid_u128 bid_ten(int k) { return ((bid_u128)p10hi(k) << 64) | p10lo(k); } // k is 0 to 38
 // c / 10^k, k from 0 to 19, with c mod 10^k in *rem: reciprocal multiplies, no divide.
 PRIM_ALWAYS_INLINE bid_u128 bid_divPow10(bid_u128 c, int k, uint64_t *rem) {
@@ -163,14 +163,14 @@ PRIM_ALWAYS_INLINE int bid_digits(bid_u128 c) { return digitLen_u128((uint64_t)c
 
 // sign is 0 or the sign bit, and the exponent is biased.
 PRIM_ALWAYS_INLINE BID_UINT128 bid_pack(uint64_t sign, int biased, bid_u128 c) {
-    BID_UINT128 r = {{(uint64_t)c, sign | ((uint64_t)biased << 49) | (uint64_t)(c >> 64)}};
+    BID_UINT128 r = BID128_INIT_LOW_HIGH((uint64_t)c, sign | ((uint64_t)biased << 49) | (uint64_t)(c >> 64));
     return r;
 }
 
 // The default NaN, with invalid raised.
 PRIM_ALWAYS_INLINE BID_UINT128 bid_invalid(_IDEC_flags *pfpsf) {
     *pfpsf |= BID_INVALID;
-    BID_UINT128 r = {{0, BID_NAN_HI}};
+    BID_UINT128 r = BID128_INIT_LOW_HIGH(0, BID_NAN_HI);
     return r;
 }
 
@@ -178,7 +178,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 bid_invalid(_IDEC_flags *pfpsf) {
 PRIM_ALWAYS_INLINE BID_UINT128 bid_quiet(BID_UINT128 x, _IDEC_flags *pfpsf) {
     *pfpsf |= bid_isSNaN(x) ? BID_INVALID : 0;
     x = bid_canonical(x);
-    x.w[1] &= ~(BID_SNAN_HI ^ BID_NAN_HI);
+    x.w[BID_HIGH_128W] &= ~(BID_SNAN_HI ^ BID_NAN_HI);
     return x;
 }
 

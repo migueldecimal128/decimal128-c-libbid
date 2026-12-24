@@ -7,6 +7,7 @@
 typedef struct __attribute__((aligned(16))) {
     uint64_t w[2];
 } BID_UINT128;
+#include "bid_word_order.h"
 
 BID_UINT128 __bid128_pow(BID_UINT128, BID_UINT128, unsigned int, unsigned int *);
 
@@ -312,7 +313,7 @@ int main(void) {
     int bad = 0, count = (int)(sizeof T / sizeof *T);
     for (int i = 0; i < count; i++) {
         unsigned int f = 0;
-        BID_UINT128 r = __bid128_pow(T[i].x, T[i].y, T[i].rnd, &f);
+        BID_UINT128 r = bidWordOrder(__bid128_pow(bidWordOrder(T[i].x), bidWordOrder(T[i].y), T[i].rnd, &f));
         if ((r.w[0] != T[i].r.w[0]) || (r.w[1] != T[i].r.w[1]) || (f != T[i].flags)) {
             printf("row %d, rounding %u: wrong\n", i, T[i].rnd);
             bad++;

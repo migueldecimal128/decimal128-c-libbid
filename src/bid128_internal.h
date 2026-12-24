@@ -7,7 +7,9 @@
 // wraps them as the library's __bid128_* functions, in the configuration being built;
 // in configuration 000 they are those functions (direct_names.h).
 //
-// w[0] is the low 64 bits on every machine (libbid's BID_BIG_ENDIAN 0).
+// The words of a BID_UINT128 are read as w[BID_HIGH_128W] and w[BID_LOW_128W], and
+// written with BID128_INIT_LOW_HIGH, never as w[0] and w[1]: libbid's BID_BIG_ENDIAN
+// (CMake's LIBBID_BIG_ENDIAN) decides which is which.
 
 #include <stdint.h>
 
@@ -23,6 +25,23 @@ typedef struct __attribute__((aligned(16))) {
 
 typedef unsigned int _IDEC_round;
 typedef unsigned int _IDEC_flags;
+
+// The elements of w that hold the high and the low 64 bits, as in libbid's bid_conf.h.
+// CMake sets BID_BIG_ENDIAN from LIBBID_BIG_ENDIAN.
+#if BID_BIG_ENDIAN
+#define BID_HIGH_128W 0
+#define BID_LOW_128W 1
+#else
+#define BID_HIGH_128W 1
+#define BID_LOW_128W 0
+#endif
+#endif
+
+// A BID_UINT128 initializer from its low and high 64 bits, in either word order.
+#if BID_BIG_ENDIAN
+#define BID128_INIT_LOW_HIGH(lo, hi) {{(hi), (lo)}}
+#else
+#define BID128_INIT_LOW_HIGH(lo, hi) {{(lo), (hi)}}
 #endif
 
 // libbid's rounding codes are 0..4. Anything else is treated as ties-to-even; what

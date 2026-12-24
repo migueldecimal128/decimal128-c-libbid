@@ -16,8 +16,8 @@ static int fails;
 
 static void check(const char *name, BID_UINT128 r, BID_UINT64 hi, BID_UINT64 lo, _IDEC_flags want) {
     _IDEC_flags got = *pfpsf;
-    if (r.w[1] != hi || r.w[0] != lo || got != want) {
-        printf("FAIL %s: %016llx%016llx flags %02x\n", name, r.w[1], r.w[0], got);
+    if (r.w[BID_HIGH_128W] != hi || r.w[BID_LOW_128W] != lo || got != want) {
+        printf("FAIL %s: %016llx%016llx flags %02x\n", name, r.w[BID_HIGH_128W], r.w[BID_LOW_128W], got);
         fails++;
     }
     *pfpsf = 0;
@@ -37,8 +37,11 @@ static void checkInt(const char *name, long long got, long long want) {
 #endif
 
 int main(void) {
-    BID_UINT128 one = {{1, 0x3040000000000000ull}};
-    BID_UINT128 three = {{3, 0x3040000000000000ull}};
+    BID_UINT128 one, three;
+    one.w[BID_HIGH_128W] = 0x3040000000000000ull;
+    one.w[BID_LOW_128W] = 1;
+    three.w[BID_HIGH_128W] = 0x3040000000000000ull;
+    three.w[BID_LOW_128W] = 3;
     BID_UINT128 r;
     int n;
     long int l;

@@ -7,6 +7,7 @@
 typedef struct __attribute__((aligned(16))) {
     uint64_t w[2];
 } BID_UINT128;
+#include "bid_word_order.h"
 
 BID_UINT128 __bid128_add(BID_UINT128, BID_UINT128, unsigned int, unsigned int *);
 
@@ -47,7 +48,7 @@ int main(void) {
     for (size_t i = 0; i < sizeof T / sizeof T[0]; i++) {
         BID_UINT128 want = T[i].r;
         unsigned int f = T[i].flagsIn;
-        BID_UINT128 r = __bid128_add(T[i].x, T[i].y, T[i].rnd, &f);
+        BID_UINT128 r = bidWordOrder(__bid128_add(bidWordOrder(T[i].x), bidWordOrder(T[i].y), T[i].rnd, &f));
         if (r.w[0] != want.w[0] || r.w[1] != want.w[1] || f != T[i].flagsOut) {
             printf("FAIL %s: %016llx%016llx flags %02x\n", T[i].name,
                    (unsigned long long)r.w[1], (unsigned long long)r.w[0], f);

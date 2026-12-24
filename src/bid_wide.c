@@ -32,7 +32,7 @@ BID_UINT128 d128bid_nudge(bool neg, u128 c, int q, bool above, _IDEC_round rnd_m
 // Not reached: 12 words take the result as it is, and it is never 0.
 static BID_UINT128 undecided(_IDEC_flags *pfpsf) {
     *pfpsf |= 1;
-    BID_UINT128 r = {{0, UINT64_C(0x7c00000000000000)}};
+    BID_UINT128 r = BID128_INIT_LOW_HIGH(0, UINT64_C(0x7c00000000000000));
     return r;
 }
 

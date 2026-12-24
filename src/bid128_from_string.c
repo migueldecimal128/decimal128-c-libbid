@@ -53,7 +53,7 @@ enum { BIAS = 6176, MAX_EXPON = 12287, DIGITS = 34, BUFFER = 100 };
 typedef unsigned __int128 u128;
 
 static BID_UINT128 pack(uint64_t hi, uint64_t lo) {
-    BID_UINT128 res = {{lo, hi}};
+    BID_UINT128 res = BID128_INIT_LOW_HIGH(lo, hi);
     return res;
 }
 

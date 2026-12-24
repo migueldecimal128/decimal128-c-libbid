@@ -24,7 +24,7 @@ BID_UINT128 d128bid_fmod(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_fdim(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_modf(BID_UINT128 x, BID_UINT128 *pint, _IDEC_flags *pfpsf);
 
-#define ABS(x) bid_make((int64_t)(x).w[0], (int64_t)((x).w[1] & ~SIGN_BIT))
+#define ABS(x) bid_make((int64_t)(x).w[BID_LOW_128W], (int64_t)((x).w[BID_HIGH_128W] & ~SIGN_BIT))
 
 // Whether the minimum of two numbers is x.
 static bool minIsX(BID_UINT128 x, BID_UINT128 y) {
@@ -32,12 +32,12 @@ static bool minIsX(BID_UINT128 x, BID_UINT128 y) {
     if (!d128bid_quiet_equal(x, y, &none)) {
         return d128bid_quiet_less(x, y, &none);
     }
-    int xe = (int)((x.w[1] >> 49) & 0x3fff), ye = (int)((y.w[1] >> 49) & 0x3fff);
+    int xe = (int)((x.w[BID_HIGH_128W] >> 49) & 0x3fff), ye = (int)((y.w[BID_HIGH_128W] >> 49) & 0x3fff);
     if (bid_isInf(x) || bid_isZero(x) || (xe == ye)) {
         return true;
     }
     // Equal values: the larger exponent if positive, the smaller if negative.
-    return (xe > ye) != ((x.w[1] >> 63) != 0);
+    return (xe > ye) != ((x.w[BID_HIGH_128W] >> 63) != 0);
 }
 
 // Whether the number of smaller magnitude is x.
@@ -49,10 +49,10 @@ static bool minMagIsX(BID_UINT128 x, BID_UINT128 y) {
     if (bid_isZero(x)) {
         return true;
     }
-    if (bid_isInf(x) || ((((x.w[1] ^ y.w[1]) >> 49) & 0x3fff) == 0)) {
-        return (x.w[1] >> 63) != 0;
+    if (bid_isInf(x) || ((((x.w[BID_HIGH_128W] ^ y.w[BID_HIGH_128W]) >> 49) & 0x3fff) == 0)) {
+        return (x.w[BID_HIGH_128W] >> 63) != 0;
     }
-    return (y.w[1] >> 63) == 0;
+    return (y.w[BID_HIGH_128W] >> 63) == 0;
 }
 
 static PRIM_NOINLINE BID_UINT128 minMaxRest(BID_UINT128 x, BID_UINT128 y, bool max, bool mag, _IDEC_flags *pfpsf) {
@@ -85,10 +85,10 @@ PRIM_ALWAYS_INLINE BID_UINT128 minMax(BID_UINT128 x, BID_UINT128 y, bool max, bo
     if (c != CMP754_EQ) {
         return ((c == CMP754_LT) != max) ? x : y;
     }
-    bool xNeg = (x.w[1] >> 63) != 0, yNeg = (y.w[1] >> 63) != 0;
-    uint64_t xe = (x.w[1] >> 49) & 0x3fff, ye = (y.w[1] >> 49) & 0x3fff;
+    bool xNeg = (x.w[BID_HIGH_128W] >> 63) != 0, yNeg = (y.w[BID_HIGH_128W] >> 63) != 0;
+    uint64_t xe = (x.w[BID_HIGH_128W] >> 49) & 0x3fff, ye = (y.w[BID_HIGH_128W] >> 49) & 0x3fff;
     bool takeX = true;
-    if ((x.w[0] | (x.w[1] & BID_HI49)) == 0) {
+    if ((x.w[BID_LOW_128W] | (x.w[BID_HIGH_128W] & BID_HI49)) == 0) {
         return (max && mag) ? y : x;
     }
     if (mag) {
@@ -194,9 +194,9 @@ PRIM_ALWAYS_INLINE BID_UINT128 remainder(BID_UINT128 x, BID_UINT128 y, bool near
             return x;
         }
     }
-    uint64_t sign = x.w[1] & SIGN_BIT;
+    uint64_t sign = x.w[BID_HIGH_128W] & SIGN_BIT;
     bid_u128 a = bid_coeff(x), b = bid_coeff(y);
-    int xe = (int)((x.w[1] >> 49) & 0x3fff), ye = (int)((y.w[1] >> 49) & 0x3fff);
+    int xe = (int)((x.w[BID_HIGH_128W] >> 49) & 0x3fff), ye = (int)((y.w[BID_HIGH_128W] >> 49) & 0x3fff);
     int e = (xe < ye) ? xe : ye;
     if (b == 0) {
         return bid_invalid(pfpsf);
@@ -229,7 +229,7 @@ BID_UINT128 d128bid_fmod(BID_UINT128 x, BID_UINT128 y, _IDEC_flags *pfpsf) { ret
 BID_UINT128 d128bid_fdim(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     _IDEC_flags none = 0;
     if (!bid_isNaN(x) && !bid_isNaN(y) && !d128bid_quiet_greater(x, y, &none)) {
-        BID_UINT128 zero = {{0, 0x3040000000000000u}};
+        BID_UINT128 zero = BID128_INIT_LOW_HIGH(0, 0x3040000000000000u);
         return zero;
     }
     return d128bid_sub(x, y, rnd_mode, pfpsf);
@@ -237,14 +237,14 @@ BID_UINT128 d128bid_fdim(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _ID
 
 // Both parts get x's sign. The fraction of an infinity is a zero with the top exponent.
 BID_UINT128 d128bid_modf(BID_UINT128 x, BID_UINT128 *pint, _IDEC_flags *pfpsf) {
-    uint64_t sign = x.w[1] & SIGN_BIT;
+    uint64_t sign = x.w[BID_HIGH_128W] & SIGN_BIT;
     BID_UINT128 whole = d128bid_round_integral_zero(x, pfpsf);
-    BID_UINT128 part = {{0, 0x5ffe000000000000u}};
-    if ((x.w[1] & 0x7c00000000000000u) != 0x7800000000000000u) {
+    BID_UINT128 part = BID128_INIT_LOW_HIGH(0, 0x5ffe000000000000u);
+    if ((x.w[BID_HIGH_128W] & 0x7c00000000000000u) != 0x7800000000000000u) {
         part = d128bid_sub(x, whole, 0, pfpsf);
     }
-    whole.w[1] |= sign;
-    part.w[1] |= sign;
+    whole.w[BID_HIGH_128W] |= sign;
+    part.w[BID_HIGH_128W] |= sign;
     *pint = whole;
     return part;
 }

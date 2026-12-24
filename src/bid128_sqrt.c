@@ -20,7 +20,7 @@ static PRIM_NOINLINE BID_UINT128 sqrtSpecial(BID_UINT128 x, _IDEC_flags *pfpsf) 
         return bid_quiet(x, pfpsf);
     }
     x = bid_canonical(x);
-    uint64_t sign = x.w[1] & (uint64_t)BID_SIGN;
+    uint64_t sign = x.w[BID_HIGH_128W] & (uint64_t)BID_SIGN;
     if (bid_isFinite(x) && (bid_coeff(x) == 0)) {
         return bid_pack(sign, (bid_qExp(x) >> 1) + 6176, 0);
     }
@@ -52,8 +52,8 @@ PRIM_ALWAYS_INLINE uint64_t sqrt128(u128 a, u128 *rem) {
 BID_UINT128 d128bid_sqrt(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 BID_UINT128 d128bid_sqrt(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint64_t c0 = x.w[0], c1 = x.w[1] & BID_HI49;
-    if (!bid_admit(x) || ((x.w[1] >> 63) != 0) || ((c0 | c1) == 0)) {
+    uint64_t c0 = x.w[BID_LOW_128W], c1 = x.w[BID_HIGH_128W] & BID_HI49;
+    if (!bid_admit(x) || ((x.w[BID_HIGH_128W] >> 63) != 0) || ((c0 | c1) == 0)) {
         return sqrtSpecial(x, pfpsf);
     }
     // R = c * 10^k, of 67 or 68 digits, with an even exponent left over. Its root has 34

@@ -23,8 +23,8 @@ PRIM_ALWAYS_INLINE int compareWords(uint64_t x1, uint64_t x0, uint64_t y1, uint6
 PRIM_ALWAYS_INLINE int totalMag(BID_UINT128 x, BID_UINT128 y) {
     x = bid_canonical(x);
     y = bid_canonical(y);
-    x.w[1] &= ~SIGN_BIT;
-    y.w[1] &= ~SIGN_BIT;
+    x.w[BID_HIGH_128W] &= ~SIGN_BIT;
+    y.w[BID_HIGH_128W] &= ~SIGN_BIT;
     if (bid_isNaN(x) || bid_isNaN(y)) {
         if (!bid_isNaN(x)) {
             return -1;
@@ -35,14 +35,14 @@ PRIM_ALWAYS_INLINE int totalMag(BID_UINT128 x, BID_UINT128 y) {
         if (bid_isSNaN(x) != bid_isSNaN(y)) {
             return (bid_isSNaN(x)) ? -1 : 1;
         }
-        return compareWords(x.w[1], x.w[0], y.w[1], y.w[0]);
+        return compareWords(x.w[BID_HIGH_128W], x.w[BID_LOW_128W], y.w[BID_HIGH_128W], y.w[BID_LOW_128W]);
     }
     if (bid_isInf(x) || bid_isInf(y)) {
         return (int)bid_isInf(x) - (int)bid_isInf(y);
     }
-    uint64_t xe = x.w[1] >> 49, ye = y.w[1] >> 49;
+    uint64_t xe = x.w[BID_HIGH_128W] >> 49, ye = y.w[BID_HIGH_128W] >> 49;
     int byExponent = (xe > ye) - (xe < ye);
-    bool xz = (x.w[0] | (x.w[1] & BID_HI49)) == 0, yz = (y.w[0] | (y.w[1] & BID_HI49)) == 0;
+    bool xz = (x.w[BID_LOW_128W] | (x.w[BID_HIGH_128W] & BID_HI49)) == 0, yz = (y.w[BID_LOW_128W] | (y.w[BID_HIGH_128W] & BID_HI49)) == 0;
     if (xz || yz) {
         return (xz && yz) ? byExponent : (xz) ? -1 : 1;
     }
@@ -51,7 +51,7 @@ PRIM_ALWAYS_INLINE int totalMag(BID_UINT128 x, BID_UINT128 y) {
 }
 
 int d128bid_totalOrder(BID_UINT128 x, BID_UINT128 y) {
-    bool xNeg = (x.w[1] >> 63) != 0, yNeg = (y.w[1] >> 63) != 0;
+    bool xNeg = (x.w[BID_HIGH_128W] >> 63) != 0, yNeg = (y.w[BID_HIGH_128W] >> 63) != 0;
     if (xNeg != yNeg) {
         return xNeg;
     }
@@ -65,11 +65,11 @@ BID_UINT128 d128bid_nan(const char *tagp, _IDEC_round rnd_mode, _IDEC_flags *pfp
 
 // The tag is read as a number, and the low 110 bits of its encoding are the payload.
 BID_UINT128 d128bid_nan(const char *tagp, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    BID_UINT128 res = {{0, 0x7c00000000000000u}};
+    BID_UINT128 res = BID128_INIT_LOW_HIGH(0, 0x7c00000000000000u);
     if (tagp != NULL) {
         BID_UINT128 x = d128bid_from_string((char *)tagp, rnd_mode, pfpsf);
-        res.w[0] = x.w[0];
-        res.w[1] |= x.w[1] & 0x00003fffffffffffu;
+        res.w[BID_LOW_128W] = x.w[BID_LOW_128W];
+        res.w[BID_HIGH_128W] |= x.w[BID_HIGH_128W] & 0x00003fffffffffffu;
     }
     return res;
 }

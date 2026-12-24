@@ -42,8 +42,8 @@ void d128bid_to_string(char *str, BID_UINT128 x, _IDEC_flags *pfpsf);
 // no flag is raised. Nothing is written past the terminating zero.
 void d128bid_to_string(char *str, BID_UINT128 x, _IDEC_flags *pfpsf) {
     (void)pfpsf;
-    uint64_t xh = x.w[1];
-    uint64_t lo = x.w[0], hi = xh & BID_HI49;
+    uint64_t xh = x.w[BID_HIGH_128W];
+    uint64_t lo = x.w[BID_LOW_128W], hi = xh & BID_HI49;
     int expon = bid_qExp(x);
     *str++ = ((xh >> 63) != 0) ? '-' : '+';
     if (!bid_admit(x)) {

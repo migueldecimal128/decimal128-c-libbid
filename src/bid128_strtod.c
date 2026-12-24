@@ -100,14 +100,14 @@ static size_t scan(Text t, bool *isNaN) {
 }
 
 static BID_UINT128 convert(Text t, size_t *length, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    BID_UINT128 res = {{0, 0x3040000000000000u}};
+    BID_UINT128 res = BID128_INIT_LOW_HIGH(0, 0x3040000000000000u);
     bool isNaN;
     *length = scan(t, &isNaN);
     if (*length == 0) {
         return res;
     }
     if (isNaN) {
-        res.w[1] = (at(t, 0) == L'-') ? 0xfc00000000000000u : 0x7c00000000000000u;
+        res.w[BID_HIGH_128W] = (at(t, 0) == L'-') ? 0xfc00000000000000u : 0x7c00000000000000u;
         return res;
     }
     char *copy = malloc(*length + 1);
@@ -125,7 +125,7 @@ static BID_UINT128 convert(Text t, size_t *length, _IDEC_round rnd_mode, _IDEC_f
 }
 
 BID_UINT128 d128bid_strtod(const char *ps_in, char **endptr, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    BID_UINT128 res = {{0, 0x3040000000000000u}};
+    BID_UINT128 res = BID128_INIT_LOW_HIGH(0, 0x3040000000000000u);
     size_t length = 0;
     if (ps_in != NULL) {
         while (isspace((unsigned char)*ps_in)) {
@@ -142,7 +142,7 @@ BID_UINT128 d128bid_strtod(const char *ps_in, char **endptr, _IDEC_round rnd_mod
 }
 
 BID_UINT128 d128bid_wcstod(const wchar_t *ps_in, wchar_t **endptr, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    BID_UINT128 res = {{0, 0x3040000000000000u}};
+    BID_UINT128 res = BID128_INIT_LOW_HIGH(0, 0x3040000000000000u);
     size_t length = 0;
     if (ps_in != NULL) {
         while (iswspace((wint_t)*ps_in)) {

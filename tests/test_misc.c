@@ -7,6 +7,7 @@
 typedef struct __attribute__((aligned(16))) {
     uint64_t w[2];
 } BID_UINT128;
+#include "bid_word_order.h"
 
 BID_UINT128 __bid128_scalbn(BID_UINT128, int, unsigned int, unsigned int *);
 BID_UINT128 __bid128_ldexp(BID_UINT128, int, unsigned int, unsigned int *);
@@ -34,13 +35,13 @@ static void check(const char *name, BID_UINT128 r, uint64_t hi, uint64_t lo, uns
 static void checkScalb(const char *name, BID_UINT128 x, int n, unsigned int flagsIn, uint64_t hi, uint64_t lo, unsigned int flagsOut) {
     BID_UINT128 r;
     unsigned int f = flagsIn;
-    r = __bid128_scalbn(x, n, 0, &f);
+    r = bidWordOrder(__bid128_scalbn(bidWordOrder(x), n, 0, &f));
     check(name, r, hi, lo, f, flagsOut);
     f = flagsIn;
-    r = __bid128_ldexp(x, n, 0, &f);
+    r = bidWordOrder(__bid128_ldexp(bidWordOrder(x), n, 0, &f));
     check(name, r, hi, lo, f, flagsOut);
     f = flagsIn;
-    r = __bid128_scalbln(x, n, 0, &f);
+    r = bidWordOrder(__bid128_scalbln(bidWordOrder(x), n, 0, &f));
     check(name, r, hi, lo, f, flagsOut);
 }
 
@@ -67,47 +68,47 @@ int main(void) {
     BID_UINT128 unit = {{1, E0}}, two = {{2, E0}}, three = {{3, E0}}, negThree = {{3, SIGN | E0}};
     BID_UINT128 negInf = {{0, 0xf800000000000000u}}, snan = {{9, 0x7e00000000000000u}}, r;
     unsigned int f = 0;
-    r = __bid128_cbrt(negZero, 0, &f);
+    r = bidWordOrder(__bid128_cbrt(bidWordOrder(negZero), 0, &f));
     check("cbrt(-0)", r, SIGN | E0, 0, f, 0);
-    r = __bid128_cbrt(zero3, 0, &f);
+    r = bidWordOrder(__bid128_cbrt(bidWordOrder(zero3), 0, &f));
     check("cbrt(0E+3)", r, E0 + 0x0002000000000000u, 0, f, 0);
-    r = __bid128_exp10(negInf, 0, &f);
+    r = bidWordOrder(__bid128_exp10(bidWordOrder(negInf), 0, &f));
     check("exp10(-Infinity)", r, E0, 0, f, 0);
-    r = __bid128_log1p(zero, 1, &f);
+    r = bidWordOrder(__bid128_log1p(bidWordOrder(zero), 1, &f));
     check("Q16 down", r, SIGN | E0, 0, f, 0);
-    r = __bid128_log1p(zero, 0, &f);
+    r = bidWordOrder(__bid128_log1p(bidWordOrder(zero), 0, &f));
     check("log1p(0)", r, E0, 0, f, 0);
-    r = __bid128_pow(zero3, two, 0, &f);
+    r = bidWordOrder(__bid128_pow(bidWordOrder(zero3), bidWordOrder(two), 0, &f));
     check("pow(0E+3,2)", r, E0 + 0x000c000000000000u, 0, f, 0);
-    r = __bid128_pow(negZero, three, 0, &f);
+    r = bidWordOrder(__bid128_pow(bidWordOrder(negZero), bidWordOrder(three), 0, &f));
     check("pow(-0,3)", r, SIGN | E0, 0, f, 0);
-    r = __bid128_pow(negZero, negThree, 0, &f);
+    r = bidWordOrder(__bid128_pow(bidWordOrder(negZero), bidWordOrder(negThree), 0, &f));
     check("pow(-0,-3)", r, 0xf800000000000000u, 0, f, 0x04);
     f = 0;
-    r = __bid128_pow(unit, snan, 0, &f);
+    r = bidWordOrder(__bid128_pow(bidWordOrder(unit), bidWordOrder(snan), 0, &f));
     check("Q18", r, E0, 1, f, 0x01);
 
     f = 0;
-    r = __bid64_to_bid128(0x7c00000000000007u, &f);
+    r = bidWordOrder(__bid64_to_bid128(0x7c00000000000007u, &f));
     check("Q19", r, 0x7c00000000000000u, 7000000000000000000u, f, 0);
     BID_UINT128 nan7 = {{7, 0x7c00000000000000u}};
-    r.w[1] = __bid128_to_bid64(nan7, 0, &f);
+    r.w[1] = __bid128_to_bid64(bidWordOrder(nan7), 0, &f);
     r.w[0] = 0;
     check("Q19 back", r, 0x7c00000000000000u, 0, f, 0);
     // 10E-399 is exactly 1E-398
     BID_UINT128 tiny = {{10, (uint64_t)(6176 - 399) << 49}};
-    r.w[1] = __bid128_to_bid64(tiny, 0, &f);
+    r.w[1] = __bid128_to_bid64(bidWordOrder(tiny), 0, &f);
     check("exact", r, 1, 0, f, 0);
     f = 0x20;
-    r.w[1] = __bid128_to_bid64(tiny, 0, &f);
+    r.w[1] = __bid128_to_bid64(bidWordOrder(tiny), 0, &f);
     check("Q20", r, 1, 0, f, 0x30);
     BID_UINT128 tiny32 = {{10, (uint64_t)(6176 - 102) << 49}};
     f = 0x20;
-    r.w[1] = __bid128_to_bid32(tiny32, 0, &f);
+    r.w[1] = __bid128_to_bid32(bidWordOrder(tiny32), 0, &f);
     check("Q20 bid32", r, 1, 0, f, 0x30);
 
-    check("nan(NULL)", __bid128_nan(NULL), 0x7c00000000000000u, 0, 0, 0);
-    check("nan(12)", __bid128_nan("12"), 0x7c00000000000000u, 12, 0, 0);
+    check("nan(NULL)", bidWordOrder(__bid128_nan(NULL)), 0x7c00000000000000u, 0, 0, 0);
+    check("nan(12)", bidWordOrder(__bid128_nan("12")), 0x7c00000000000000u, 12, 0, 0);
     if (__bid_is754() != 0 || __bid_is754R() != 1) {
         printf("FAIL is754\n");
         fails++;

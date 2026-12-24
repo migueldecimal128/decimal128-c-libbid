@@ -21,31 +21,31 @@
 
 // Whether x, finite, canonical and nonzero, is below 10^-6143 in magnitude.
 PRIM_ALWAYS_INLINE bool isTiny(BID_UINT128 x) {
-    int biased = (int)((x.w[1] >> 49) & 0x3fff);
+    int biased = (int)((x.w[BID_HIGH_128W] >> 49) & 0x3fff);
     if (biased > 32) {
         return false;
     }
     // Below 10^33 units of 10^-6176.
     int k = 33 - biased;
-    uint64_t hi = x.w[1] & BID_HI49;
-    return (hi < p10hi(k)) || ((hi == p10hi(k)) && (x.w[0] < p10lo(k)));
+    uint64_t hi = x.w[BID_HIGH_128W] & BID_HI49;
+    return (hi < p10hi(k)) || ((hi == p10hi(k)) && (x.w[BID_LOW_128W] < p10lo(k)));
 }
 
-PRIM_ALWAYS_INLINE bool isNonzero(BID_UINT128 x) { return bid_admit(x) && ((x.w[0] | (x.w[1] & BID_HI49)) != 0); }
+PRIM_ALWAYS_INLINE bool isNonzero(BID_UINT128 x) { return bid_admit(x) && ((x.w[BID_LOW_128W] | (x.w[BID_HIGH_128W] & BID_HI49)) != 0); }
 
 // As bid_isZero. First the usual case: not in the large-coefficient form (so not special)
 // and a high word below 10^34's, so canonical: zero when the coefficient is. The rest,
 // without a branch or a table.
 PRIM_ALWAYS_INLINE bool isZero(BID_UINT128 x) {
     const uint64_t maxHi = UINT64_C(0x1ED09BEAD87C0), maxLo = UINT64_C(0x378D8E63FFFFFFFF); // 10^34 - 1
-    uint64_t hi = x.w[1] & BID_HI49;
-    if (((x.w[1] & BID_STEERING) != BID_STEERING) && (hi < maxHi)) {
-        return (hi | x.w[0]) == 0;
+    uint64_t hi = x.w[BID_HIGH_128W] & BID_HI49;
+    if (((x.w[BID_HIGH_128W] & BID_STEERING) != BID_STEERING) && (hi < maxHi)) {
+        return (hi | x.w[BID_LOW_128W]) == 0;
     }
-    bool none = (hi | x.w[0]) == 0;
-    bool over = (hi > maxHi) | ((hi == maxHi) & (x.w[0] > maxLo));
-    bool large = (x.w[1] & BID_STEERING) == BID_STEERING;
-    return (none | over | large) & ((x.w[1] & BID_INF_HI) != BID_INF_HI);
+    bool none = (hi | x.w[BID_LOW_128W]) == 0;
+    bool over = (hi > maxHi) | ((hi == maxHi) & (x.w[BID_LOW_128W] > maxLo));
+    bool large = (x.w[BID_HIGH_128W] & BID_STEERING) == BID_STEERING;
+    return (none | over | large) & ((x.w[BID_HIGH_128W] & BID_INF_HI) != BID_INF_HI);
 }
 
 #define CHECK(name, test) SMALL_ENTRY int name(BID_UINT128 x) { return test; }
@@ -61,16 +61,16 @@ CHECK(d128bid_isSignaling, bid_isSNaN(x))
 
 SMALL_ENTRY int d128bid_sameQuantum(BID_UINT128 x, BID_UINT128 y) {
     if (bid_isFinite(x) && bid_isFinite(y)) {
-        return bid_biased(x.w[1]) == bid_biased(y.w[1]);
+        return bid_biased(x.w[BID_HIGH_128W]) == bid_biased(y.w[BID_HIGH_128W]);
     }
     return (bid_isNaN(x) && bid_isNaN(y)) || (bid_isInf(x) && bid_isInf(y));
 }
 
-SMALL_ENTRY int d128bid_isSigned(BID_UINT128 x) { return (int)(x.w[1] >> 63); }
+SMALL_ENTRY int d128bid_isSigned(BID_UINT128 x) { return (int)(x.w[BID_HIGH_128W] >> 63); }
 
 SMALL_ENTRY int d128bid_isCanonical(BID_UINT128 x) {
     BID_UINT128 y = bid_canonical(x);
-    return x.w[0] == y.w[0] && x.w[1] == y.w[1];
+    return x.w[BID_LOW_128W] == y.w[BID_LOW_128W] && x.w[BID_HIGH_128W] == y.w[BID_HIGH_128W];
 }
 
 // In the order of libbid's class_types: signaling NaN, quiet NaN, then the negative
@@ -80,7 +80,7 @@ PRIM_ALWAYS_INLINE int d128bid_class(BID_UINT128 x) {
         return (bid_isSNaN(x)) ? 0 : 1;
     }
     int size = (bid_isInf(x)) ? 3 : (!isNonzero(x)) ? 0 : (isTiny(x)) ? 1 : 2;
-    return ((x.w[1] >> 63) != 0) ? 5 - size : 6 + size;
+    return ((x.w[BID_HIGH_128W] >> 63) != 0) ? 5 - size : 6 + size;
 }
 
 SMALL_ENTRY int d128bid_radix(BID_UINT128 x) {
@@ -92,22 +92,22 @@ SMALL_ENTRY int d128bid_radix(BID_UINT128 x) {
 SMALL_ENTRY BID_UINT128 d128bid_copy(BID_UINT128 x) { return x; }
 
 SMALL_ENTRY BID_UINT128 d128bid_negate(BID_UINT128 x) {
-    x.w[1] ^= SIGN_BIT;
+    x.w[BID_HIGH_128W] ^= SIGN_BIT;
     return x;
 }
 
 SMALL_ENTRY BID_UINT128 d128bid_abs(BID_UINT128 x) {
-    x.w[1] &= ~SIGN_BIT;
+    x.w[BID_HIGH_128W] &= ~SIGN_BIT;
     return x;
 }
 
 SMALL_ENTRY BID_UINT128 d128bid_copySign(BID_UINT128 x, BID_UINT128 y) {
-    x.w[1] = (x.w[1] & ~SIGN_BIT) | (y.w[1] & SIGN_BIT);
+    x.w[BID_HIGH_128W] = (x.w[BID_HIGH_128W] & ~SIGN_BIT) | (y.w[BID_HIGH_128W] & SIGN_BIT);
     return x;
 }
 
 PRIM_ALWAYS_INLINE BID_UINT128 d128bid_inf(void) {
-    BID_UINT128 res = {{0, 0x7800000000000000u}};
+    BID_UINT128 res = BID128_INIT_LOW_HIGH(0, 0x7800000000000000u);
     return res;
 }
 
@@ -116,12 +116,12 @@ PRIM_ALWAYS_INLINE BID_UINT128 d128bid_inf(void) {
 // the compiler calls it, with a stack frame, rather than inline it.
 PRIM_ALWAYS_INLINE BID_UINT128 fromInt64(long long x) {
     uint64_t neg = (uint64_t)(x >> 63);
-    BID_UINT128 r = {{((uint64_t)x ^ neg) - neg, (neg << 63) | UINT64_C(0x3040000000000000)}};
+    BID_UINT128 r = BID128_INIT_LOW_HIGH(((uint64_t)x ^ neg) - neg, (neg << 63) | UINT64_C(0x3040000000000000));
     return r;
 }
 
 PRIM_ALWAYS_INLINE BID_UINT128 fromUInt64(unsigned long long x) {
-    BID_UINT128 r = {{x, UINT64_C(0x3040000000000000)}};
+    BID_UINT128 r = BID128_INIT_LOW_HIGH(x, UINT64_C(0x3040000000000000));
     return r;
 }
 
@@ -132,13 +132,13 @@ SMALL_ENTRY BID_UINT128 d128bid_from_uint32(unsigned int x) { return fromUInt64(
 
 SMALL_ENTRY BID_UINT128 d128bid_quantum(BID_UINT128 x, _IDEC_flags *pfpsf) {
     (void)pfpsf;
-    uint64_t hi = x.w[1];
-    BID_UINT128 res = {{1, (uint64_t)bid_biased(hi) << 49}};
+    uint64_t hi = x.w[BID_HIGH_128W];
+    BID_UINT128 res = BID128_INIT_LOW_HIGH(1, (uint64_t)bid_biased(hi) << 49);
     if (!bid_isFinite(x)) {
         bool isNaN = (hi & 0x7c00000000000000u) == 0x7c00000000000000u;
         // libbid leaves a NaN's low word unset.
-        res.w[0] = (isNaN) ? x.w[0] : 0;
-        res.w[1] = (isNaN) ? (hi & 0xfdffffffffffffffu) : BID_INF_HI;
+        res.w[BID_LOW_128W] = (isNaN) ? x.w[BID_LOW_128W] : 0;
+        res.w[BID_HIGH_128W] = (isNaN) ? (hi & 0xfdffffffffffffffu) : BID_INF_HI;
     }
     return res;
 }
@@ -148,7 +148,7 @@ SMALL_ENTRY int d128bid_quantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
         *pfpsf |= 0x01;
         return INT_MIN;
     }
-    return bid_biased(x.w[1]) - 6176;
+    return bid_biased(x.w[BID_HIGH_128W]) - 6176;
 }
 
 SMALL_ENTRY long long d128bid_llquantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
@@ -156,7 +156,7 @@ SMALL_ENTRY long long d128bid_llquantexp(BID_UINT128 x, _IDEC_flags *pfpsf) {
         *pfpsf |= 0x01;
         return LLONG_MIN;
     }
-    return bid_biased(x.w[1]) - 6176;
+    return bid_biased(x.w[BID_HIGH_128W]) - 6176;
 }
 
 // Unordered: 1 if either is a NaN. A signaling one raises invalid.
@@ -178,9 +178,9 @@ BID_UINT128 d128bid_scalbnRest(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC
 
 // Usually only the exponent changes.
 SMALL_ENTRY BID_UINT128 d128bid_scalbn(BID_UINT128 x, int n, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    uint64_t e = ((x.w[1] >> 49) & 0x3fff) + (uint64_t)(int64_t)n;
+    uint64_t e = ((x.w[BID_HIGH_128W] >> 49) & 0x3fff) + (uint64_t)(int64_t)n;
     if (bid_plain(x) && (e <= 12287)) {
-        x.w[1] += (uint64_t)(int64_t)n << 49;
+        x.w[BID_HIGH_128W] += (uint64_t)(int64_t)n << 49;
         return x;
     }
     return d128bid_scalbnRest(x, n, rnd_mode, pfpsf);
