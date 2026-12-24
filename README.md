@@ -60,7 +60,8 @@ in the same configuration as the program.
 
 ## Build
 
-Needs Python 3, and gcc or clang, on a little-endian 64-bit machine. No Windows support yet.
+Needs Python 3, and gcc or clang, on a 64-bit machine of either byte order (tested big-endian
+on an IBM z17, linux/s390x). No Windows support yet.
 
     cmake -S . -B build
     cmake --build build

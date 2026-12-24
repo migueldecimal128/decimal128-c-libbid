@@ -17,11 +17,21 @@ PRIM_ALWAYS_INLINE uint64_t render8Lane(uint64_t v) {
     return (uint64_t)quadTab(hi) | ((uint64_t)quadTab(v - hi * 10000) << 32);
 }
 
-// Little-endian only, as the rest of the library.
-PRIM_ALWAYS_INLINE void store8(char *p, uint64_t w) { memcpy(p, &w, 8); }
+// The words hold the first character in the low byte, which a little-endian store
+// puts first; on a big-endian machine the bytes are reversed before the store, as
+// decimal128-c's storeQuad does.
+PRIM_ALWAYS_INLINE void store8(char *p, uint64_t w) {
+#if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+    w = __builtin_bswap64(w);
+#endif
+    memcpy(p, &w, 8);
+}
 
 PRIM_ALWAYS_INLINE void store4(char *p, uint64_t w) {
     uint32_t w32 = (uint32_t)w;
+#if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+    w32 = __builtin_bswap32(w32);
+#endif
     memcpy(p, &w32, 4);
 }
 

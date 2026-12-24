@@ -447,7 +447,7 @@ would need more code and tables, for functions that financial programs rarely ca
 | Limit | What it means |
 |---|---|
 | decimal128 only | Nearly all decimal32 and decimal64 functions are left out, and adding Intel's library to supply them can fail to link. Numbers stored in decimal64 can be calculated in decimal128 (section 3) |
-| No Windows support | It needs gcc or clang, and a little-endian 64-bit machine |
+| No Windows support | It needs gcc or clang, and a 64-bit machine of either byte order |
 | Slow trigonometric and hyperbolic functions | 10 to 147 times as long as Intel's. Ordinary financial programs do not use them |
 | Accuracy is tested, not proved | For most math functions, we found no wrong result, but that is not a proof |
 | Not identical to Intel's | Section 3 lists the differences |
