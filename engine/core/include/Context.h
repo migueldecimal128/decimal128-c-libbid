@@ -143,7 +143,7 @@ static inline D128 signalInexactOverflow_quiet(D128 dec) { return dec; }
 
 static inline D128 signalInexactUnderflow_quiet(D128 dec) { return dec; }
 
-static inline void signalInvalidCompare_quiet(void) {}
+static inline void signalInvalidCmp754_quiet(void) {}
 
 static inline D128 signalSNanOperandFound_quiet(D128 theNaN) {
     verify("", d128_isNaN(theNaN));

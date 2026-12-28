@@ -9,8 +9,8 @@
 #include "D128.h"
 
 // IEEE 754-2019 Section 5.6.1 comparison: the quiet and signaling tri-state cores over
-// Comparison754, the Int boundary shims (`d128_comparePartial`,
-// `d128_comparePartialSignaling`), the FNZ magnitude compare `cmpMagFnzFnz` (shared
+// Comparison754, the Int boundary shims (`d128_cmp754Quiet`,
+// `d128_cmp754Signaling`), the FNZ magnitude compare `cmpMagFnzFnz` (shared
 // with the other operations) with its binary-exponent bracket pre-check, and the
 // Boolean comparison predicates, each in a quiet and a `_ctx` form. NaN operands yield
 // UNORDERED; the quiet cores signal invalid only on sNaN, the signaling cores on any
@@ -18,12 +18,12 @@
 
 // IEEE 754 quiet compare core. NaN operands yield `.unordered`.
 // Signaling NaNs do not signal under `Quiet` (flags discarded).
-Comparison754 comparePartialQuiet754(D128 x, D128 y);
-// IEEE 754 signaling compare core. Same as `comparePartialQuiet754` but signals
+Comparison754 cmp754Quiet(D128 x, D128 y);
+// IEEE 754 signaling compare core. Same as `cmp754Quiet` but signals
 // invalid on any NaN (quiet or signaling). Under `Quiet`, signaling is a no-op.
-Comparison754 comparePartialSignaling754(D128 x, D128 y);
-Comparison754 comparePartialQuiet754_ctx(D128 x, D128 y, Context *ctx);
-Comparison754 comparePartialSignaling754_ctx(D128 x, D128 y, Context *ctx);
+Comparison754 cmp754Signaling(D128 x, D128 y);
+Comparison754 cmp754Quiet_ctx(D128 x, D128 y, Context *ctx);
+Comparison754 cmp754Signaling_ctx(D128 x, D128 y, Context *ctx);
 
 // Magnitude compare of two finite-nonzero values: -1 / 0 / +1. Shared with the
 // add and subtract cores.
@@ -31,12 +31,12 @@ int cmpMagFnzFnz(D128 x, D128 y);
 
 // IEEE 754 quiet compare. Returns a `CMP754_*` code; NaN operands yield
 // `CMP754_UNORDERED`.
-int d128_comparePartial(D128 x, D128 y);
-// IEEE 754 signaling compare. As `d128_comparePartial`, but signals invalid on any
+Comparison754 d128_cmp754Quiet(D128 x, D128 y);
+// IEEE 754 signaling compare. As `d128_cmp754Quiet`, but signals invalid on any
 // NaN. Returns a `CMP754_*` code.
-int d128_comparePartialSignaling(D128 x, D128 y);
-int d128_comparePartial_ctx(D128 x, D128 y, Context *ctx);
-int d128_comparePartialSignaling_ctx(D128 x, D128 y, Context *ctx);
+Comparison754 d128_cmp754Signaling(D128 x, D128 y);
+Comparison754 d128_cmp754Quiet_ctx(D128 x, D128 y, Context *ctx);
+Comparison754 d128_cmp754Signaling_ctx(D128 x, D128 y, Context *ctx);
 
 // Quiet Boolean predicates (no ctx).
 
