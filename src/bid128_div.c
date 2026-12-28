@@ -30,10 +30,10 @@ static inline int digitLen_word(uint64_t c) {
     return t + 1 - (int)b;
 }
 
-// fives_64 returns how many times 5 divides n (n != 0) and writes n without those
+// factorsOf5_64 returns how many times 5 divides n (n != 0) and writes n without those
 // factors to *rest. n is a multiple of 5 exactly when n times the inverse of 5
 // modulo 2^64 is at most floor((2^64 - 1) / 5), and that product is then n / 5.
-static inline int fives_64(uint64_t n, uint64_t *rest) {
+static inline int factorsOf5_64(uint64_t n, uint64_t *rest) {
     int c = 0;
     for (;;) {
         uint64_t m = n * UINT64_C(0xCCCCCCCCCCCCCCCD);
@@ -46,9 +46,9 @@ static inline int fives_64(uint64_t n, uint64_t *rest) {
     }
 }
 
-// fivesUpTo_128 returns how many times 5 divides (hi:lo), which is not zero, up to
-// limit: the 128-bit form of fives_64's test.
-static inline int fivesUpTo_128(uint64_t lo, uint64_t hi, int limit) {
+// factorsOf5UpTo_128 returns how many times 5 divides (hi:lo), which is not zero, up to
+// limit: the 128-bit form of factorsOf5_64's test.
+static inline int factorsOf5UpTo_128(uint64_t lo, uint64_t hi, int limit) {
     int c = 0;
     while (c < limit) {
         // m = (hi:lo) * (2^128 inverse of 5), modulo 2^128.
@@ -189,8 +189,8 @@ PRIM_ALWAYS_INLINE BID_UINT128 divRestBody(BID_UINT128 x, BID_UINT128 y, _IDEC_r
             yol = yhi >> (ty - 64);
             yoh = 0;
         }
-        int fy = fivesUpTo_128(yol, yoh, 64);
-        int j = imax3(ty - tx, fy - fivesUpTo_128(a, xhi, fy), 0);
+        int fy = factorsOf5UpTo_128(yol, yoh, 64);
+        int j = imax3(ty - tx, fy - factorsOf5UpTo_128(a, xhi, fy), 0);
         divExactPow10_128(q0, q1, k - j, &q0, &q1);
         e2 = exp - j;
     } else if ((rnd == 0) && ((remLo | remHi) == 0) && ((b & 1) == 0)) {
@@ -264,9 +264,9 @@ PRIM_ALWAYS_INLINE BID_UINT128 divWordsBody(BID_UINT128 x, BID_UINT128 y, _IDEC_
     if (xhi == 0) {
         int tb = ctz_int_64((int64_t)b);
         uint64_t g;
-        int fb = fives_64(b >> tb, &g);
+        int fb = factorsOf5_64(b >> tb, &g);
         if (a % g == 0) {
-            int fa = fivesUpTo_128(a, 0, fb);
+            int fa = factorsOf5UpTo_128(a, 0, fb);
             int j = imax3(tb - ctz_int_64((int64_t)a), fb - fa, 0);
             if (j <= 19) {
                 uint64_t hi;
@@ -380,12 +380,12 @@ PRIM_ALWAYS_INLINE BID_UINT128 divWordsBody(BID_UINT128 x, BID_UINT128 y, _IDEC_
         // one exact division by 10^(k - j).
         int tb = ctz_int_64((int64_t)b);
         uint64_t g;
-        int fb = fives_64(b >> tb, &g);
+        int fb = factorsOf5_64(b >> tb, &g);
         int tx = ctz_int_64((int64_t)a);
         if (a == 0) {
             tx = 64 + ctz_int_64((int64_t)xhi);
         }
-        int j = imax3(tb - tx, fb - fivesUpTo_128(a, xhi, fb), 0);
+        int j = imax3(tb - tx, fb - factorsOf5UpTo_128(a, xhi, fb), 0);
         divExactPow10_128(q0, q1, k - j, &q0, &q1);
         e = exp - j;
     } else if ((rnd == 0) && (rem == 0) && ((b & 1) == 0)) {
