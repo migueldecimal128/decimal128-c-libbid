@@ -4,7 +4,7 @@
 // point. For log2 that is divided by ln 2, and for log10 by ln 10.
 #include "bid_explog.h"
 
-#include "bid_wide.h"
+#include "bid_base2_float_kernel.h"
 
 // Zeros, infinities, NaNs and negative numbers.
 static PRIM_NOINLINE BID_UINT128 logSpecial(BID_UINT128 x, _IDEC_flags *pfpsf) {

@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Trig and hyperbolic functions: special and tiny values. The rest is in fixed point
-// (bid_fixed_trig.c, bid_fixed_hyperbolic.c) or, when its error bound does not decide the rounding, in bid_wide_impl.h.
+// (bid_fixed_trig.c, bid_fixed_hyperbolic.c) or, when its error bound does not decide the rounding, in bid_base2_float_kernel_body.h.
 #include "bid_fixed_hyperbolic.h"
 #include "bid_fixed_trig.h"
 #include "bid_trig_tables.h"
-#include "bid_wide.h"
+#include "bid_base2_float_kernel.h"
 
 BID_UINT128 d128bid_sin(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_cos(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
@@ -41,8 +41,8 @@ static BID_UINT128 invalid(_IDEC_flags *pfpsf) {
 // nudged toward zero (sin, x - x^3/6) or away from it (tan, x + x^3/3), and 1 nudged down (cos,
 // 1 - x^2/2); the rest in fixed point (bid_fixed_trig.c) for |x| below 10^38, with a 4-word series
 // behind it for |x| below 10^-3, and otherwise, or when its error bound does not decide the
-// rounding, in the wide-precision kernel, whose reduction takes any exponent: correctly rounded.
-static BID_UINT128 trig(WideTrig fn, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+// rounding, in the base-2 float kernel, whose reduction takes any exponent: correctly rounded.
+static BID_UINT128 trig(TrigFunction fn, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     if (bid_isNaN(x)) return bid_quiet(x, pfpsf);
     if (bid_isInf(x)) return invalid(pfpsf);
     x = bid_canonical(x);
@@ -50,27 +50,27 @@ static BID_UINT128 trig(WideTrig fn, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_
     uint64_t sign = x.w[BID_HIGH_128W] & (uint64_t)BID_SIGN;
     int q = bid_qExp(x);
     if (c == 0) {
-        return (fn == WIDE_COS) ? bid_pack(0, 6176, 1) : zero(sign);
+        return (fn == TRIG_FUNCTION_COS) ? bid_pack(0, 6176, 1) : zero(sign);
     }
     int n = bid_digits(c);
     // |x| below 10^-20: x - x^3/6, x + x^3/3, or 1 - x^2/2
     if (q + n <= -20) {
-        if (fn == WIDE_COS) return nudged(false, 1, 0, false, rnd_mode, pfpsf);
-        return nudged(sign != 0, c, q, fn == WIDE_TAN, rnd_mode, pfpsf);
+        if (fn == TRIG_FUNCTION_COS) return nudged(false, 1, 0, false, rnd_mode, pfpsf);
+        return nudged(sign != 0, c, q, fn == TRIG_FUNCTION_TAN, rnd_mode, pfpsf);
     }
     BID_UINT128 r;
     if ((q + n <= 38) && d128bid_fixed_trig(fn, sign != 0, c, q, rnd_mode, pfpsf, &r)) return r;
     if ((q + n <= -3) && d128bid_fixed_trig_near_zero(fn, sign != 0, c, q, rnd_mode, pfpsf, &r)) return r;
-    return d128bid_wide_trig(fn, sign != 0, c, q, rnd_mode, pfpsf);
+    return d128bid_base2FloatTrig(fn, sign != 0, c, q, rnd_mode, pfpsf);
 }
 
-BID_UINT128 d128bid_sin(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return trig(WIDE_SIN, x, rnd_mode, pfpsf); }
-BID_UINT128 d128bid_cos(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return trig(WIDE_COS, x, rnd_mode, pfpsf); }
-BID_UINT128 d128bid_tan(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return trig(WIDE_TAN, x, rnd_mode, pfpsf); }
+BID_UINT128 d128bid_sin(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return trig(TRIG_FUNCTION_SIN, x, rnd_mode, pfpsf); }
+BID_UINT128 d128bid_cos(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return trig(TRIG_FUNCTION_COS, x, rnd_mode, pfpsf); }
+BID_UINT128 d128bid_tan(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return trig(TRIG_FUNCTION_TAN, x, rnd_mode, pfpsf); }
 
 // asin, acos, atan and atan2, after decimal128-c 853412f (core/src/D128InverseTrig.c): the angle of a
 // point, in fixed point (bid_fixed_trig.c) or, when its error bound does not decide the rounding, in
-// the wide-precision kernel. Tiny arguments: asin x = x + x^3/6 + ... is x nudged away from zero,
+// the base-2 float kernel. Tiny arguments: asin x = x + x^3/6 + ... is x nudged away from zero,
 // atan x = x - x^3/3 + ... toward it; a tiny y/x makes atan2 a nudge of y/x, of pi or of pi/2.
 
 // A constant c 10^q given by its first 34 digits and whether the rest is above a half: nudged (by
@@ -152,7 +152,7 @@ static BID_UINT128 angle(bool neg, bool left, u128 yc, int yq, u128 xc, int xq, 
         int e;
         if (quotient(yc, yq, xc, xq, &z, &e)) return quotientRounded(neg, z, e, true, rnd_mode, pfpsf);
     }
-    return d128bid_wide_angle(WIDE_ATAN2, neg, left, yc, yq, xc, xq, rnd_mode, pfpsf);
+    return d128bid_base2FloatAngle(ARC_FUNCTION_ATAN2, neg, left, yc, yq, xc, xq, rnd_mode, pfpsf);
 }
 
 // asin or acos
@@ -180,8 +180,8 @@ static BID_UINT128 arc(bool sine, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_fla
     BID_UINT128 r;
     if (d128bid_fixed_arc_sin_cos(!sine, false, neg, c, q, rnd_mode, pfpsf, &r)) return r;
     if (sine && (sci <= -3) && d128bid_fixed_arc_near_zero(true, neg, c, 1, q, rnd_mode, pfpsf, &r)) return r;
-    if (!sine) return d128bid_wide_angle(WIDE_ACOS, false, neg, 0, 0, c, q, rnd_mode, pfpsf);
-    return d128bid_wide_angle(WIDE_ASIN, neg, false, c, q, 0, 0, rnd_mode, pfpsf);
+    if (!sine) return d128bid_base2FloatAngle(ARC_FUNCTION_ACOS, false, neg, 0, 0, c, q, rnd_mode, pfpsf);
+    return d128bid_base2FloatAngle(ARC_FUNCTION_ASIN, neg, false, c, q, 0, 0, rnd_mode, pfpsf);
 }
 
 BID_UINT128 d128bid_asin(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return arc(true, x, rnd_mode, pfpsf); }
@@ -230,7 +230,7 @@ BID_UINT128 d128bid_atan2(BID_UINT128 y, BID_UINT128 x, _IDEC_round rnd_mode, _I
     return angle(neg, left, yc, yq, xc, xq, rnd_mode, pfpsf);
 }
 
-static BID_UINT128 hyper(WideHyper fn, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+static BID_UINT128 hyper(HyperbolicFunction fn, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     if (bid_isNaN(x)) return bid_quiet(x, pfpsf);
     bool neg = (x.w[BID_HIGH_128W] >> 63) != 0, inf = bid_isInf(x);
     uint64_t sign = x.w[BID_HIGH_128W] & (uint64_t)BID_SIGN;
@@ -238,43 +238,43 @@ static BID_UINT128 hyper(WideHyper fn, BID_UINT128 x, _IDEC_round rnd_mode, _IDE
     u128 c = bid_coeff(x);
     int q = bid_qExp(x);
     if (inf) {
-        if ((fn == WIDE_ATANH) || ((fn == WIDE_ACOSH) && neg)) return invalid(pfpsf);
-        if (fn == WIDE_TANH) return bid_pack(sign, 6176, 1);
-        if (fn == WIDE_COSH) sign = 0;
+        if ((fn == HYPERBOLIC_FUNCTION_ATANH) || ((fn == HYPERBOLIC_FUNCTION_ACOSH) && neg)) return invalid(pfpsf);
+        if (fn == HYPERBOLIC_FUNCTION_TANH) return bid_pack(sign, 6176, 1);
+        if (fn == HYPERBOLIC_FUNCTION_COSH) sign = 0;
         return bid_make(0, (int64_t)(sign | BID_INF_HI));
     }
     if (c == 0) {
-        if (fn == WIDE_COSH) return bid_pack(0, 6176, 1);
-        if (fn == WIDE_ACOSH) return invalid(pfpsf);
+        if (fn == HYPERBOLIC_FUNCTION_COSH) return bid_pack(0, 6176, 1);
+        if (fn == HYPERBOLIC_FUNCTION_ACOSH) return invalid(pfpsf);
         return zero(sign);
     }
     int n = bid_digits(c);
-    if ((fn == WIDE_ACOSH) || (fn == WIDE_ATANH)) {
+    if ((fn == HYPERBOLIC_FUNCTION_ACOSH) || (fn == HYPERBOLIC_FUNCTION_ATANH)) {
         bool one = (q + n == 1) && (c == bid_ten(n - 1)), below = q + n < 1;
-        if (one && (fn == WIDE_ATANH)) {
+        if (one && (fn == HYPERBOLIC_FUNCTION_ATANH)) {
             *pfpsf |= 4; // divide by zero
             return bid_make(0, (int64_t)(sign | BID_INF_HI));
         }
         if (one && !neg) return zero(0);
-        if ((fn == WIDE_ATANH) ? !below : (below || neg)) return invalid(pfpsf);
+        if ((fn == HYPERBOLIC_FUNCTION_ATANH) ? !below : (below || neg)) return invalid(pfpsf);
     }
     if (q + n <= -20) { // 1 + x^2/2, or x and a term in x^3
-        if (fn == WIDE_COSH) return nudged(false, 1, 0, true, rnd_mode, pfpsf);
-        return nudged(neg, c, q, (fn == WIDE_SINH) || (fn == WIDE_ATANH), rnd_mode, pfpsf);
+        if (fn == HYPERBOLIC_FUNCTION_COSH) return nudged(false, 1, 0, true, rnd_mode, pfpsf);
+        return nudged(neg, c, q, (fn == HYPERBOLIC_FUNCTION_SINH) || (fn == HYPERBOLIC_FUNCTION_ATANH), rnd_mode, pfpsf);
     }
-    if ((fn == WIDE_TANH) && (q + n > 2)) return nudged(neg, 1, 0, false, rnd_mode, pfpsf); // 1 - 2 e^-2x
-    if (fn == WIDE_COSH) neg = false;
-    if (((fn == WIDE_SINH) || (fn == WIDE_COSH)) && (q + n > 5)) { // overflow
+    if ((fn == HYPERBOLIC_FUNCTION_TANH) && (q + n > 2)) return nudged(neg, 1, 0, false, rnd_mode, pfpsf); // 1 - 2 e^-2x
+    if (fn == HYPERBOLIC_FUNCTION_COSH) neg = false;
+    if (((fn == HYPERBOLIC_FUNCTION_SINH) || (fn == HYPERBOLIC_FUNCTION_COSH)) && (q + n > 5)) { // overflow
         return d128bid_wide_result(neg, ten33(), 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
     }
     BID_UINT128 r;
     if (d128bid_fixed_hyper(fn, neg, c, q, rnd_mode, pfpsf, &r)) return r;
-    return d128bid_wide_hyper(fn, neg, c, q, rnd_mode, pfpsf);
+    return d128bid_base2FloatHyperbolic(fn, neg, c, q, rnd_mode, pfpsf);
 }
 
-BID_UINT128 d128bid_sinh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(WIDE_SINH, x, rnd_mode, pfpsf); }
-BID_UINT128 d128bid_cosh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(WIDE_COSH, x, rnd_mode, pfpsf); }
-BID_UINT128 d128bid_tanh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(WIDE_TANH, x, rnd_mode, pfpsf); }
-BID_UINT128 d128bid_asinh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(WIDE_ASINH, x, rnd_mode, pfpsf); }
-BID_UINT128 d128bid_acosh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(WIDE_ACOSH, x, rnd_mode, pfpsf); }
-BID_UINT128 d128bid_atanh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(WIDE_ATANH, x, rnd_mode, pfpsf); }
+BID_UINT128 d128bid_sinh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(HYPERBOLIC_FUNCTION_SINH, x, rnd_mode, pfpsf); }
+BID_UINT128 d128bid_cosh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(HYPERBOLIC_FUNCTION_COSH, x, rnd_mode, pfpsf); }
+BID_UINT128 d128bid_tanh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(HYPERBOLIC_FUNCTION_TANH, x, rnd_mode, pfpsf); }
+BID_UINT128 d128bid_asinh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(HYPERBOLIC_FUNCTION_ASINH, x, rnd_mode, pfpsf); }
+BID_UINT128 d128bid_acosh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(HYPERBOLIC_FUNCTION_ACOSH, x, rnd_mode, pfpsf); }
+BID_UINT128 d128bid_atanh(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) { return hyper(HYPERBOLIC_FUNCTION_ATANH, x, rnd_mode, pfpsf); }

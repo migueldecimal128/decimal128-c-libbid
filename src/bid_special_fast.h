@@ -7,7 +7,7 @@
 
 #include "bid_explog.h"
 #include "bid_special_tables.h"
-#include "bid_wide.h"
+#include "bid_base2_float_kernel.h"
 
 typedef struct { // m 2^e, with the top bit of m set
     F3 m;

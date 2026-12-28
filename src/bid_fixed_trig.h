@@ -11,26 +11,26 @@
 // one division and a short series (for y/x below 2^-11 the series alone); asin and acos through the
 // root of 1 - a^2 by a Newton reciprocal root. Each returns true with the correctly rounded result
 // in *res and its flags in *pfpsf when its error bound decides the rounding, and false, with no
-// result and no flags, when it does not; the caller then takes the wide-precision kernel
-// (d128bid_wide_trig, d128bid_wide_angle).
+// result and no flags, when it does not; the caller then takes the base-2 float kernel
+// (d128bid_base2FloatTrig, d128bid_base2FloatAngle).
 
-#include "bid_wide.h"
+#include "bid_base2_float_kernel.h"
 
 // The half-revolution kernels: sin, cos, tan and cot of pi g, for g in (0, 1/4].
-typedef enum { WIDE_SIN_PI, WIDE_COS_PI, WIDE_TAN_PI, WIDE_COT_PI } WideTrigPi;
+typedef enum { TRIG_PI_FUNCTION_SIN, TRIG_PI_FUNCTION_COS, TRIG_PI_FUNCTION_TAN, TRIG_PI_FUNCTION_COT } TrigPiFunction;
 
 // sin, cos or tan of x = (-1)^xneg c 10^q, |x| at least 10^-20 and, for q above 0, c 10^q below
 // 2^128: |x| / pi with 512 bits of 1/pi, its integer part split off exactly and its fraction folded
 // to g in (0, 1/4], then the half-revolution kernels. The bits a fraction loses near a multiple of
 // pi/2 narrow the rounding window, so that a result it cannot decide goes to the wide-precision
 // kernel.
-bool d128bid_fixed_trig(WideTrig fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
+bool d128bid_fixed_trig(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
                         BID_UINT128 *res);
 
 // The same for |x| from 10^-20 to below 10^-3, in a 4-word binary floating point and a window of
 // 130 bits, for the short x whose series' first terms are exact in 34 digits and so leave the result
 // too near a rounding boundary for d128bid_fixed_trig.
-bool d128bid_fixed_trig_near_zero(WideTrig fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
+bool d128bid_fixed_trig_near_zero(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
                                   BID_UINT128 *res);
 
 // The angle of the point (xc, yc 10^q) or, if left, (-xc, yc 10^q), yc and xc nonzero, in radians

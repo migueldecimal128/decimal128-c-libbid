@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // hypot: the square root of an exact whole-number sum of squares.
-#include "bid_wide.h"
+#include "bid_base2_float_kernel.h"
 
 #include <math.h>
 

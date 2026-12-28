@@ -4,7 +4,7 @@
 // the result is 10^k e^r, with e^r in [1, 10) found in fixed point.
 #include "bid_explog.h"
 
-#include "bid_wide.h"
+#include "bid_base2_float_kernel.h"
 
 // Zeros, infinities and NaNs: 1, 0 or infinity, and a NaN.
 static PRIM_NOINLINE BID_UINT128 expSpecial(BID_UINT128 x, _IDEC_flags *pfpsf) {
@@ -17,7 +17,7 @@ static PRIM_NOINLINE BID_UINT128 expSpecial(BID_UINT128 x, _IDEC_flags *pfpsf) {
 static PRIM_NOINLINE BID_UINT128 expSlow(FixedFn fn, bool neg, u128 c, int q, int sci, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     if (sci < -35) return d128bid_nudge(false, 1, 0, !neg, rnd_mode, pfpsf);
     if (sci > 4) return d128bid_wide_result(false, ten33(), neg ? -9000 : 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
-    return d128bid_wide_exp(fn, neg, c, q, rnd_mode, pfpsf);
+    return d128bid_base2FloatExp(fn, neg, c, q, rnd_mode, pfpsf);
 }
 
 BID_UINT128 d128bid_exp(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);

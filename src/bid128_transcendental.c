@@ -7,7 +7,7 @@
 
 #include <math.h>
 
-#include "bid_wide.h"
+#include "bid_base2_float_kernel.h"
 
 BID_UINT128 d128bid_mul(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 BID_UINT128 d128bid_div(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
@@ -331,5 +331,5 @@ BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
     if (powExact(c, q, yneg, yc, yq, &coeff, &e)) {
         return exactResult(resultNeg, coeff, e, q, yneg, yc, yq, rnd_mode, pfpsf);
     }
-    return d128bid_wide_pow(resultNeg, c, q, yneg, yc, yq, rnd_mode, pfpsf);
+    return d128bid_base2FloatPow(resultNeg, c, q, yneg, yc, yq, rnd_mode, pfpsf);
 }

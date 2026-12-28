@@ -158,7 +158,7 @@ BID_UINT128 d128bid_tgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfp
     }
     if ((a.sci < -40) && tinyGamma(&a, rnd_mode, pfpsf, &res)) return res;
     if (fastGamma(false, a.neg, a.c, a.q, a.sci, a.fracC, a.whole, a.up, a.odd, rnd_mode, pfpsf, &res)) return res;
-    return d128bid_wide_gamma(false, a.neg, a.c, a.q, a.fracC, a.q, a.odd, rnd_mode, pfpsf);
+    return d128bid_base2FloatGamma(false, a.neg, a.c, a.q, a.fracC, a.q, a.odd, rnd_mode, pfpsf);
 }
 
 BID_UINT128 d128bid_lgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
@@ -179,7 +179,7 @@ BID_UINT128 d128bid_lgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfp
     }
     if (a.sci > 6141) return d128bid_wide_result(false, ten33(), 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
     if (fastGamma(true, a.neg, a.c, a.q, a.sci, a.fracC, a.whole, a.up, a.odd, rnd_mode, pfpsf, &res)) return res;
-    return d128bid_wide_gamma(true, a.neg, a.c, a.q, a.fracC, a.q, a.odd, rnd_mode, pfpsf);
+    return d128bid_base2FloatGamma(true, a.neg, a.c, a.q, a.fracC, a.q, a.odd, rnd_mode, pfpsf);
 }
 
 BID_UINT128 d128bid_erf(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
@@ -197,7 +197,7 @@ BID_UINT128 d128bid_erf(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf)
         return d128bid_wide_result(a.neg, 10 * ten33() - 1, -34, RESIDUE_GT_HALF, rnd_mode, pfpsf);
     }
     if (fastErf(false, a.neg, a.c, a.q, a.sci, rnd_mode, pfpsf, &res)) return res;
-    return d128bid_wide_erf(false, a.neg, a.c, a.q, rnd_mode, pfpsf);
+    return d128bid_base2FloatErf(false, a.neg, a.c, a.q, rnd_mode, pfpsf);
 }
 
 BID_UINT128 d128bid_erfc(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
@@ -218,5 +218,5 @@ BID_UINT128 d128bid_erfc(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
         return d128bid_wide_result(false, ten33(), -9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
     }
     if (fastErf(true, a.neg, a.c, a.q, a.sci, rnd_mode, pfpsf, &res)) return res;
-    return d128bid_wide_erf(true, a.neg, a.c, a.q, rnd_mode, pfpsf);
+    return d128bid_base2FloatErf(true, a.neg, a.c, a.q, rnd_mode, pfpsf);
 }

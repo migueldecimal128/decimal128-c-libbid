@@ -10,12 +10,12 @@
 #include "bid_explog.h" // F3, f3_*, words_*, FIXED_FACT
 #include "bid_trig_tables.h"
 
-#define BN 4
-#include "bid_wide_arith_impl.h"
+#define BASE2_FLOAT_BIT_COUNT 256
+#include "bid_base2_float_body.h"
 
 // v times 10^e10, v at least 10^-42 and below 2^128, rounded, its relative error being below
 // 2^-(window + 114) (a 34-digit value is below 2^113 units).
-static bool roundValue(bf v, int e10, int window, bool neg, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+static bool roundValue(Base2Float v, int e10, int window, bool neg, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
     uint64_t m[5] = {0, v.w[0], v.w[1], v.w[2], v.w[3]}; // v = m / 2^(320 - v.e)
     int guess = (int)floor(((double)v.e - 1) * 0.30102999566398120);
     u128 z;
@@ -26,16 +26,16 @@ static bool roundValue(bf v, int e10, int window, bool neg, _IDEC_round rnd_mode
 }
 
 // sin t / t = 1 - t^2/3! + t^4/5! - ..., for t below 2^-9.9: ten terms leave out less than 2^-250.
-static bf sinOverT(bf t2) {
-    bf one = X(of)(1), s = one;
-    for (uint64_t n = 10; n >= 1; n--) s = X(sub)(one, X(divw)(X(mul)(t2, s), (2 * n) * (2 * n + 1)));
+static Base2Float sinOverT(Base2Float t2) {
+    Base2Float one = W(of)(1), s = one;
+    for (uint64_t n = 10; n >= 1; n--) s = W(sub)(one, W(divw)(W(mul)(t2, s), (2 * n) * (2 * n + 1)));
     return s;
 }
 
 // cos t = 1 - t^2/2! + t^4/4! - ...
-static bf cosSeries(bf t2) {
-    bf one = X(of)(1), s = one;
-    for (uint64_t n = 10; n >= 1; n--) s = X(sub)(one, X(divw)(X(mul)(t2, s), (2 * n - 1) * (2 * n)));
+static Base2Float cosSeries(Base2Float t2) {
+    Base2Float one = W(of)(1), s = one;
+    for (uint64_t n = 10; n >= 1; n--) s = W(sub)(one, W(divw)(W(mul)(t2, s), (2 * n - 1) * (2 * n)));
     return s;
 }
 
@@ -112,7 +112,7 @@ static bool roundWords(F3 m, int sh, int e10, int window, bool neg, _IDEC_round 
 
 // fn of pi g, g = o / 2^sh in (0, 1/4], o of no words (at most 10) and at least 2^255, its relative
 // error below 2^-rel.
-static bool trigPiOfWords(WideTrigPi fn, bool neg, const uint64_t *o, int no, int sh, int rel, _IDEC_round rnd_mode,
+static bool trigPiOfWords(TrigPiFunction fn, bool neg, const uint64_t *o, int no, int sh, int rel, _IDEC_round rnd_mode,
                           _IDEC_flags *pfpsf, BID_UINT128 *res) {
     // sin pi g = sn / 2^(192 + zs), vers pi g = vs / 2^192
     F3 sn, vs, p, q;
@@ -121,7 +121,7 @@ static bool trigPiOfWords(WideTrigPi fn, bool neg, const uint64_t *o, int no, in
     while (o[top] == 0) top--;
     int bits = 64 * top + bitLen_u64(o[top]); // g in [2^(bits - 1 - sh), 2^(bits - sh))
     int zg = sh - bits; // g = G 2^-zg, G in [1/2, 1)
-    if ((fn == WIDE_COS_PI) && (zg >= 61)) { // 1 - (pi g)^2/2, below a tenth of a unit from 1
+    if ((fn == TRIG_PI_FUNCTION_COS) && (zg >= 61)) { // 1 - (pi g)^2/2, below a tenth of a unit from 1
         *res = d128bid_nudge(neg, 1, 0, false, rnd_mode, pfpsf);
         return true;
     }
@@ -163,9 +163,9 @@ static bool trigPiOfWords(WideTrigPi fn, bool neg, const uint64_t *o, int no, in
     // 1 - vers; for a g below about 2^-96 vers is 0 in 192 bits, and 1 - 2^-192 stands for 1
     F3 c = ((vs.w[0] | vs.w[1] | vs.w[2]) == 0) ? (F3){{UINT64_MAX, UINT64_MAX, UINT64_MAX}} : f3_sub((F3){{0, 0, 0}}, vs);
     switch (fn) {
-    case WIDE_SIN_PI: return roundWords(sn, 192 + zs, 0, (cap < 62) ? cap : 62, neg, rnd_mode, pfpsf, res);
-    case WIDE_COS_PI: return roundWords(c, 192, 0, (cap < 72) ? cap : 72, neg, rnd_mode, pfpsf, res);
-    case WIDE_TAN_PI: // sin / cos = 2 sin (1/(2 cos))
+    case TRIG_PI_FUNCTION_SIN: return roundWords(sn, 192 + zs, 0, (cap < 62) ? cap : 62, neg, rnd_mode, pfpsf, res);
+    case TRIG_PI_FUNCTION_COS: return roundWords(c, 192, 0, (cap < 72) ? cap : 72, neg, rnd_mode, pfpsf, res);
+    case TRIG_PI_FUNCTION_TAN: // sin / cos = 2 sin (1/(2 cos))
         return roundWords(f3_mul(sn, halfReciprocal(c)), 191 + zs, 0, (cap < 62) ? cap : 62, neg, rnd_mode, pfpsf, res);
     default: { // cos / sin, sin normalized to [1/2, 1) by z
         int z = 64 - bitLen_u64(sn.w[2]);
@@ -203,7 +203,7 @@ static void w10_sub(uint64_t r[10], const uint64_t a[10], const uint64_t b[10]) 
 // fn of pi g for g = G / (2^(512 + a) 10^k), G of ten words, whose error is below 2^(128 + a) of
 // its last places: G scaled by 10^-k as words_decimal does (FixedPointExpLog.h), its relative
 // error then 2^-250 more.
-static bool trigPiOfFraction(WideTrigPi fn, bool neg, const uint64_t g[10], int a, int k, _IDEC_round rnd_mode,
+static bool trigPiOfFraction(TrigPiFunction fn, bool neg, const uint64_t g[10], int a, int k, _IDEC_round rnd_mode,
                              _IDEC_flags *pfpsf, BID_UINT128 *res) {
     int top = 9;
     while ((top >= 0) && (g[top] == 0)) top--;
@@ -222,7 +222,7 @@ static bool trigPiOfFraction(WideTrigPi fn, bool neg, const uint64_t g[10], int 
     return trigPiOfWords(fn, neg, o, 9, FIXED_P10_SHIFT[j] + 768 + a - bits, rel, rnd_mode, pfpsf, res);
 }
 
-bool d128bid_fixed_trig(WideTrig fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+bool d128bid_fixed_trig(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
     // |x| / pi = c 10^q / pi = y / (2^512 10^k): y low by below X 2^-512 of a unit, below 2^128 last
     // places.
     u128 x = c;
@@ -234,8 +234,8 @@ bool d128bid_fixed_trig(WideTrig fn, bool xneg, u128 c, int q, _IDEC_round rnd_m
     uint64_t y[10], xw[2] = {(uint64_t)x, (uint64_t)(x >> 64)};
     words_mul(y, TRIG_INV_PI, 8, xw, 2);
     if (k > 34) { // |x| below 1/10: g = |x| / pi
-        WideTrigPi kn = (fn == WIDE_SIN) ? WIDE_SIN_PI : (fn == WIDE_COS) ? WIDE_COS_PI : WIDE_TAN_PI;
-        return trigPiOfFraction(kn, (fn == WIDE_COS) ? false : xneg, y, 0, k, rnd_mode, pfpsf, res);
+        TrigPiFunction kn = (fn == TRIG_FUNCTION_SIN) ? TRIG_PI_FUNCTION_SIN : (fn == TRIG_FUNCTION_COS) ? TRIG_PI_FUNCTION_COS : TRIG_PI_FUNCTION_TAN;
+        return trigPiOfFraction(kn, (fn == TRIG_FUNCTION_COS) ? false : xneg, y, 0, k, rnd_mode, pfpsf, res);
     }
     // |x| / pi = m + N / D, D = 10^k 2^512, m odd or even: the integer part of y, below 2^112,
     // split exactly by 10^k
@@ -250,37 +250,37 @@ bool d128bid_fixed_trig(WideTrig fn, bool xneg, u128 c, int q, _IDEC_round rnd_m
     uint64_t n[10] = {y[0], y[1], y[2], y[3], y[4], y[5], y[6], y[7], (uint64_t)ri, (uint64_t)(ri >> 64)};
     uint64_t d[10] = {0, 0, 0, 0, 0, 0, 0, 0, (uint64_t)ten, (uint64_t)(ten >> 64)}, n2[10], n4[10], g[10];
     // sin pi (m + f) = (-1)^m sin pi f, cos likewise; tan has the period 1
-    bool neg = (fn == WIDE_SIN) ? (xneg != odd) : (fn == WIDE_COS) ? odd : xneg;
+    bool neg = (fn == TRIG_FUNCTION_SIN) ? (xneg != odd) : (fn == TRIG_FUNCTION_COS) ? odd : xneg;
     w10_shl1(n2, n);
     if (w10_less(d, n2)) { // f above 1/2: sin pi (1 - f) = sin pi f, cos and tan change sign
         w10_sub(n, d, n);
         w10_shl1(n2, n);
-        if (fn != WIDE_SIN) neg = !neg;
+        if (fn != TRIG_FUNCTION_SIN) neg = !neg;
     }
     w10_shl1(n4, n2);
     bool near = !w10_less(d, n4); // f at most 1/4
-    WideTrigPi kn;
+    TrigPiFunction kn;
     switch (fn) {
-    case WIDE_SIN: kn = near ? WIDE_SIN_PI : WIDE_COS_PI; break;
-    case WIDE_COS: kn = near ? WIDE_COS_PI : WIDE_SIN_PI; break;
-    default: kn = near ? WIDE_TAN_PI : WIDE_COT_PI; break;
+    case TRIG_FUNCTION_SIN: kn = near ? TRIG_PI_FUNCTION_SIN : TRIG_PI_FUNCTION_COS; break;
+    case TRIG_FUNCTION_COS: kn = near ? TRIG_PI_FUNCTION_COS : TRIG_PI_FUNCTION_SIN; break;
+    default: kn = near ? TRIG_PI_FUNCTION_TAN : TRIG_PI_FUNCTION_COT; break;
     }
     if (near) return trigPiOfFraction(kn, neg, n, 0, k, rnd_mode, pfpsf, res);
     w10_sub(g, d, n2); // 1/2 - f, times 2
     return trigPiOfFraction(kn, neg, g, 1, k, rnd_mode, pfpsf, res);
 }
 
-bool d128bid_fixed_trig_near_zero(WideTrig fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+bool d128bid_fixed_trig_near_zero(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
     // The series in x itself, each 4-word step within 2^-252 of it: R above 244, so the window
     // can be 130, as for the hyperbolic functions near 0. It must be that wide for a short x,
     // whose first terms can be exact in 34 digits: cos 1E-15 = 1 - 5E-31 + 4.2E-62.
-    bf x = X(pow10)(X(of128)(c), q), x2 = X(sqr)(x), v;
+    Base2Float x = W(pow10)(W(of128)(c), q), x2 = W(sqr)(x), v;
     switch (fn) {
-    case WIDE_SIN: v = X(mul)(x, sinOverT(x2)); break;
-    case WIDE_COS: v = cosSeries(x2); break;
-    default: v = X(div)(X(mul)(x, sinOverT(x2)), cosSeries(x2)); break;
+    case TRIG_FUNCTION_SIN: v = W(mul)(x, sinOverT(x2)); break;
+    case TRIG_FUNCTION_COS: v = cosSeries(x2); break;
+    default: v = W(div)(W(mul)(x, sinOverT(x2)), cosSeries(x2)); break;
     }
-    return roundValue(v, 0, 130, (fn == WIDE_COS) ? false : xneg, rnd_mode, pfpsf, res);
+    return roundValue(v, 0, 130, (fn == TRIG_FUNCTION_COS) ? false : xneg, rnd_mode, pfpsf, res);
 }
 
 // ---- The inverse functions: the angle of a point (x, y), from atan((2j + 1)/128) and one division.
@@ -476,16 +476,16 @@ bool d128bid_fixed_arc_near_zero(bool asin, bool neg, u128 yc, u128 xc, int q, _
     // be exact in 34 digits (asin 6E-16 = 6E-16 + 3.6E-47 + ...). t below 10^-3: 13 terms leave out
     // below t^28 < 2^-279 of it; each 4-word step is within 2^-252, so R is above 244 and the window
     // 130.
-    bf t = X(div)(X(pow10)(X(of128)(yc), q), X(of128)(xc)), t2 = X(sqr)(t), one = X(of)(1), s;
+    Base2Float t = W(div)(W(pow10)(W(of128)(yc), q), W(of128)(xc)), t2 = W(sqr)(t), one = W(of)(1), s;
     if (asin) { // asin t = t (1 + t^2/6 (1 + 9 t^2/20 (1 + ...))), the ratios (2k - 1)^2 / (2k (2k + 1))
         s = one;
-        for (uint64_t k = 13; k >= 1; k--) s = X(add)(one, X(divw)(X(mulw)(X(mul)(t2, s), (2 * k - 1) * (2 * k - 1)), (2 * k) * (2 * k + 1)));
+        for (uint64_t k = 13; k >= 1; k--) s = W(add)(one, W(divw)(W(mulw)(W(mul)(t2, s), (2 * k - 1) * (2 * k - 1)), (2 * k) * (2 * k + 1)));
     } else { // atan t = t (1 - t^2/3 + t^4/5 - ...)
-        s = X(divw)(one, 27);
+        s = W(divw)(one, 27);
         for (uint64_t k = 12;; k--) {
-            s = X(sub)(X(divw)(one, 2 * k + 1), X(mul)(t2, s));
+            s = W(sub)(W(divw)(one, 2 * k + 1), W(mul)(t2, s));
             if (k == 0) break;
         }
     }
-    return roundValue(X(mul)(t, s), 0, 130, neg, rnd_mode, pfpsf, res);
+    return roundValue(W(mul)(t, s), 0, 130, neg, rnd_mode, pfpsf, res);
 }
