@@ -6,7 +6,7 @@
 #include "CalcBitLenDigitLen.h" // bitLen_int_256
 #include "Quot64Rem64.h"
 #include "Quot256Rem64.h"
-#include "PrimitiveTables.h" // pow5_64, BARRETT_POW5_MU, MASK54L
+#include "PrimitiveTables.h" // pow5_64, D128_BARRETT_POW5_MU, MASK54L
 #include "Residue.h"     // residueFromRemainderPow10_64
 #include "Tier0.h"  // lo32_64, hi32_64, ushr_64_64
 #include "U128Arith.h"   // shr_128_128, isZero_bool_128
@@ -55,7 +55,7 @@ Quot128Rem64 divPow10_q128r64_128_barrett(int64_t xDw0, int64_t xDw1, int pow10)
 static inline Quot128Rem64 barrett_128_pow5_q128r64(U128 x, int pow5) {
     verify("", (pow5 >= 1) && (pow5 <= BARRETT_POW10_MAX));
     int64_t denom = pow5_64(pow5);
-    int64_t mu = BARRETT_POW5_MU[pow5];
+    int64_t mu = D128_BARRETT_POW5_MU[pow5];
     return barrett_128_32_mu_q128r64(x.dw0, x.dw1, denom, mu);
 }
 
@@ -122,7 +122,7 @@ Quot256Rem64 divPow10_q256r64_256_barrett(
 static Quot256Rem64 barrett_256_pow5_q256r64(U256 x, int pow5) {
     verify("", (pow5 >= 1) && (pow5 <= BARRETT_POW10_MAX));
     int64_t denom = pow5_64(pow5);
-    int64_t mu = BARRETT_POW5_MU[pow5];
+    int64_t mu = D128_BARRETT_POW5_MU[pow5];
     int xBitLen = bitLen_int_256(x.dw0, x.dw1, x.dw2, x.dw3);
 
     if (xBitLen <= 64) {

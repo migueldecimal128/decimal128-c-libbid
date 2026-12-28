@@ -10,7 +10,7 @@
 // u128_pack() inline).
 #define U128C(hi, lo) (((unsigned __int128)(uint64_t)(hi) << 64) | (uint64_t)(lo))
 
-const unsigned __int128 POW10[128] = {
+const unsigned __int128 D128_POW10[128] = {
     // Region A: 10^0..10^38, one unsigned __int128 per value at index p
     U128C(0x0000000000000000ULL, 0x0000000000000001ULL),  // 10^0
     U128C(0x0000000000000000ULL, 0x000000000000000AULL),  // 10^1
@@ -100,9 +100,9 @@ const unsigned __int128 POW10[128] = {
 
 // Synthesize-from-limbs storage (MSVC has no __int128): the 128 native
 // entries as ONE interleaved int64 array (D50) -- element [2n]/[2n+1] are
-// the lo/hi dwords of native POW10[n]. The pow10_* accessors in
+// the lo/hi dwords of native D128_POW10[n]. The pow10_* accessors in
 // PrimitiveTables.h index this (byte image of the native table).
-const int64_t POW10[256] = {
+const int64_t D128_POW10[256] = {
     (int64_t)0x0000000000000001ULL, (int64_t)0x0000000000000000ULL,
     (int64_t)0x000000000000000AULL, (int64_t)0x0000000000000000ULL,
     (int64_t)0x0000000000000064ULL, (int64_t)0x0000000000000000ULL,
@@ -235,7 +235,7 @@ const int64_t POW10[256] = {
 
 #endif
 
-const int64_t POW5_64[16] = {
+const int64_t D128_POW5_64[16] = {
     1, 5, 25, 125,  // 5^0..5^3
     625, 3125, 15625, 78125,  // 5^4..5^7
     390625, 1953125, 9765625, 48828125,  // 5^8..5^11
@@ -244,13 +244,13 @@ const int64_t POW5_64[16] = {
 };
 
 // Barrett reciprocals mu[i] = floor(2^64 / 5^i) for i in 1..13; mu[0] unused.
-const int64_t BARRETT_POW5_MU[14] = {
+const int64_t D128_BARRETT_POW5_MU[14] = {
     (int64_t)0x0000000000000000ULL, (int64_t)0x3333333333333333ULL, (int64_t)0x0A3D70A3D70A3D70ULL, (int64_t)0x020C49BA5E353F7CULL, (int64_t)0x0068DB8BAC710CB2ULL, (int64_t)0x0014F8B588E368F0ULL, (int64_t)0x000431BDE82D7B63ULL, (int64_t)0x0000D6BF94D5E57AULL, (int64_t)0x00002AF31DC46118ULL, (int64_t)0x0000089705F4136BULL, (int64_t)0x000001B7CDFD9D7BULL, (int64_t)0x00000057F5FF85E5ULL, (int64_t)0x000000119799812DULL, (int64_t)0x0000000384B84D09ULL};
 
 // The ties-to-even kernels' reciprocals of 10^j (FinalizeTte.h): m = floor(2^(128+s) / 10^j),
-// lo/hi dwords at [(j<<1)+0..1], for j in [1, 76]; s at RECIP10_128_S[j]. Index 0 and the
+// lo/hi dwords at [(j<<1)+0..1], for j in [1, 76]; s at D128_RECIP10_128_S[j]. Index 0 and the
 // padding (zero) are unused. The values are those of decimal128-go finalize_tte.go.
-const int64_t RECIP10_128_M[256] = {
+const int64_t D128_RECIP10_128_M[256] = {
     INT64_C(0), INT64_C(0), INT64_C(-7378697629483820647), INT64_C(1844674407370955161), INT64_C(2951479051793528258), INT64_C(184467440737095516),
     INT64_C(-1328165573307087717), INT64_C(147573952589676412), INT64_C(-5814413732033250670), INT64_C(236118324143482260), INT64_C(-8340879800368510859), INT64_C(188894659314785808),
     INT64_C(-2983355025552898364), INT64_C(151115727451828646), INT64_C(-1084019226142727059), INT64_C(241785163922925834), INT64_C(-867215380914181648), INT64_C(193428131138340667),
@@ -279,23 +279,23 @@ const int64_t RECIP10_128_M[256] = {
     INT64_C(781423413297334328), INT64_C(260740604970814219), INT64_C(4314487545379777785), INT64_C(208592483976651375),
 };
 
-const uint8_t RECIP10_128_S[128] = {
+const uint8_t D128_RECIP10_128_S[128] = {
     0, 0, 0, 3, 7, 10, 13, 17, 20, 23, 27, 30, 33, 37, 40, 43, 47, 50, 53, 57, 60, 63, 67, 70, 73, 77, 80, 83, 87, 90, 93, 96, 100, 103, 106, 110, 113, 116, 120, 123, 126, 130, 133, 136, 140, 143, 146, 150, 153, 156, 160, 163, 166, 170, 173, 176, 180, 183, 186, 189, 193, 196, 199, 203, 206, 209, 213, 216, 219, 223, 226, 229, 233, 236, 239, 243, 246,
 };
 
-// c / 10^k = ((c >> k) * m) >> 64 >> s, with m = RECIP5_64_M[k] and s = RECIP5_64_S[k].
+// c / 10^k = ((c >> k) * m) >> 64 >> s, with m = D128_RECIP5_64_M[k] and s = D128_RECIP5_64_S[k].
 // Index 0 and the padding (zero) are unused.
-const int64_t RECIP5_64_M[32] = {
+const int64_t D128_RECIP5_64_M[32] = {
     INT64_C(0), INT64_C(-3689348814741910323), INT64_C(-6640827866535438581), INT64_C(-9002011107970261188), INT64_C(-3335171328526686932), INT64_C(-6357485877563259868), INT64_C(-8775337516792518218), INT64_C(-2972493582642298179), INT64_C(-6067343680855748867), INT64_C(-8543223759426509416), INT64_C(-2601111570856684097), INT64_C(-5770238071427257601), INT64_C(-8305539271883716404), INT64_C(-2220816390788215276), INT64_C(-5466001927372482544), INT64_C(-8062150356639896358), INT64_C(-1831394126398103204), INT64_C(-5154464115860392886), INT64_C(-7812920107430224632), INT64_C(-1432625727662628442), INT64_C(0), INT64_C(0), INT64_C(0), INT64_C(0), INT64_C(0), INT64_C(0), INT64_C(0), INT64_C(0), INT64_C(0), INT64_C(0), INT64_C(0), INT64_C(0),
 };
 
-const uint8_t RECIP5_64_S[32] = {
+const uint8_t D128_RECIP5_64_S[32] = {
     0, 2, 4, 6, 9, 11, 13, 16, 18, 20, 23, 25, 27, 30, 32, 34, 37, 39, 41, 44, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 
-// INV5POW_128[(s<<1)+0..1] is the inverse of 5^s modulo 2^128, lo/hi dwords, for s in
+// D128_INV5POW_128[(s<<1)+0..1] is the inverse of 5^s modulo 2^128, lo/hi dwords, for s in
 // [0, 34]; the rest is padding for the index mask.
-const int64_t INV5POW_128[128] = {
+const int64_t D128_INV5POW_128[128] = {
     INT64_C(1), INT64_C(0), INT64_C(-3689348814741910323), INT64_C(-3689348814741910324),
     INT64_C(-8116567392432202711), INT64_C(2951479051793528258), INT64_C(2066035336255469781), INT64_C(7968993439842526298),
     INT64_C(-3276141747490816367), INT64_C(5283147502710415582), INT64_C(6723469279985657373), INT64_C(-2632719314199827207),
@@ -316,9 +316,9 @@ const int64_t INV5POW_128[128] = {
     INT64_C(-5100674935915462487), INT64_C(-6356333781789516937), INT64_C(0), INT64_C(0),
 };
 
-// RECIP_V0[i] = floor((2^19 - 3*2^8) / (256 + i)): the 11-bit first approximation of
+// D128_RECIP_V0[i] = floor((2^19 - 3*2^8) / (256 + i)): the 11-bit first approximation of
 // Moller & Granlund Alg. 2, indexed by the top nine bits of a normalized divisor less 256.
-const uint16_t RECIP_V0[256] = {
+const uint16_t D128_RECIP_V0[256] = {
     2045, 2037, 2029, 2021, 2013, 2005, 1998, 1990, 1983, 1975, 1968, 1960, 1953, 1946, 1938, 1931,
     1924, 1917, 1910, 1903, 1896, 1889, 1883, 1876, 1869, 1863, 1856, 1849, 1843, 1836, 1830, 1824,
     1817, 1811, 1805, 1799, 1792, 1786, 1780, 1774, 1768, 1762, 1756, 1750, 1745, 1739, 1733, 1727,

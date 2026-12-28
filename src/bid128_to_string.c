@@ -4,23 +4,24 @@
 
 #include "bid_kernel.h"
 
-#include "QuadTab.h"     // quadTab: four digits of n < 10^4, decimal128-c's
-#include "Tier0.h"       // umulHi_64_64x64
+#include "Ascii4Digits.h" // ascii4Digits: four ASCII digits of n < 10^4, decimal128-c's
+#include "Tier0.h"        // umulHi_64_64x64
 
-// Eight characters are made in one word and written with one store.
+// Eight ASCII digits are made in one word and written with one store.
 
 #define M_U64_DIV_1E4_LANE UINT64_C(0x346DC5D63886594B)
 
-// v < 10^8 -> its eight digits as one word, the first in the low byte: v / 10^4 by
-// multiply-high, then one QUAD_TAB entry for each half (decimal128-c's render8Lane).
-PRIM_ALWAYS_INLINE uint64_t render8Lane(uint64_t v) {
+// v < 10^8 -> its eight ASCII digits as one word, the first in the low byte: v / 10^4
+// by multiply-high, then one D128_ASCII_4_DIGIT_TABLE entry for each half
+// (decimal128-c's ascii8Digits).
+PRIM_ALWAYS_INLINE uint64_t ascii8Digits(uint64_t v) {
     uint64_t hi = (uint64_t)umulHi_64_64x64((int64_t)v, (int64_t)M_U64_DIV_1E4_LANE) >> 11;
-    return (uint64_t)quadTab(hi) | ((uint64_t)quadTab(v - hi * 10000) << 32);
+    return (uint64_t)ascii4Digits(hi) | ((uint64_t)ascii4Digits(v - hi * 10000) << 32);
 }
 
-// The words hold the first character in the low byte, which a little-endian store
+// The words hold the first ASCII digit in the low byte, which a little-endian store
 // puts first; on a big-endian machine the bytes are reversed before the store, as
-// decimal128-c's storeQuad does.
+// decimal128-c's storeAscii4Digits does.
 PRIM_ALWAYS_INLINE void store8(char *p, uint64_t w) {
 #if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
     w = __builtin_bswap64(w);
@@ -65,7 +66,7 @@ void d128bid_to_string(char *str, BID_UINT128 x, _IDEC_flags *pfpsf) {
     if (n <= 8) {
         // One word. The zeros on the left are shifted out. What follows the digits is at
         // least four bytes, so the first store stays inside the result.
-        uint64_t w = render8Lane(lo) >> (8 * (8 - n));
+        uint64_t w = ascii8Digits(lo) >> (8 * (8 - n));
         int m = (n < 4) ? 0 : n - 4;
         store4(str, w);
         store4(str + m, w >> (8 * m));
@@ -80,13 +81,13 @@ void d128bid_to_string(char *str, BID_UINT128 x, _IDEC_flags *pfpsf) {
             divRemPow10_recip128(lo, hi, 16, &high, &zero, &low, &rem1); // high is below 10^18
             uint64_t q = high / 100000000;
             uint64_t q2 = q / 100000000;
-            word[0] = render8Lane(q2);
-            word[1] = render8Lane(q - q2 * 100000000);
-            word[2] = render8Lane(high - q * 100000000);
+            word[0] = ascii8Digits(q2);
+            word[1] = ascii8Digits(q - q2 * 100000000);
+            word[2] = ascii8Digits(high - q * 100000000);
         }
         uint64_t q = low / 100000000;
-        word[3] = render8Lane(q);
-        word[4] = render8Lane(low - q * 100000000);
+        word[3] = ascii8Digits(q);
+        word[4] = ascii8Digits(low - q * 100000000);
         int i = (40 - n) >> 3;
         int skip = (40 - n) & 7;
         store8(str, word[i] >> (8 * skip));
@@ -101,7 +102,7 @@ void d128bid_to_string(char *str, BID_UINT128 x, _IDEC_flags *pfpsf) {
     unsigned expAbs = (unsigned)((expon < 0) ? -expon : expon);
     int k = 1 + (expAbs >= 10) + (expAbs >= 100) + (expAbs >= 1000);
     uint64_t tail = (uint64_t)'E' | ((uint64_t)((expon < 0) ? '-' : '+') << 8)
-                  | (((uint64_t)quadTab(expAbs) >> (8 * (4 - k))) << 16);
+                  | (((uint64_t)ascii4Digits(expAbs) >> (8 * (4 - k))) << 16);
     store4(str, tail);
     store4(str + k - 1, tail >> (8 * (k - 1)));
 }

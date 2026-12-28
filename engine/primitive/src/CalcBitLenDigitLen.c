@@ -43,7 +43,7 @@ int digitLen_int_32(int x) {
 }
 
 // Digit length of a 64-bit value given its bit length: the (bitLen * 1233) >>
-// 12 estimate plus one unsigned POW10 compare.
+// 12 estimate plus one unsigned D128_POW10 compare.
 static inline int calcDigitLen64(int bitLen, uint64_t x) {
     int loDigitCount = (bitLen * 1233) >> 12;
     int hiDigitCount = loDigitCount + 1;

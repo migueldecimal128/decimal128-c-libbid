@@ -8,7 +8,7 @@
 // The length family (PrimitiveLayer.md D6, D22): bitLen/digitLen over 128- and 256-bit
 // magnitudes. Limb forms only (D23/D24): operands are ascending dword limbs; trailing
 // scalars (the precomputed bitLen) last. digitLen is the two-step (bitLen * 1233) >> 12
-// floor estimate plus one unsigned POW10 compare; bitLen composes from leading-zero
+// floor estimate plus one unsigned D128_POW10 compare; bitLen composes from leading-zero
 // counts. Lengths are always recomputed, never cached (D7). digitLen_int_32 is the
 // scalar (32-bit-operand) member of the contract length family (D32, narrowing D22);
 // helpers such as calcBitLenInt and calcDigitLen64 are platform-local decomposition per
@@ -28,7 +28,7 @@ int digitLen_int_256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3);
 int digitLen_int_256_withBitLen(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int bitLen);
 
 // Decimal digit length of a small non-negative scalar (qExp etc.): the same
-// (bitLen * 1233) >> 12 estimate plus one POW10 compare as the 128-bit form.
+// (bitLen * 1233) >> 12 estimate plus one D128_POW10 compare as the 128-bit form.
 int digitLen_int_32(int x);
 
 #endif

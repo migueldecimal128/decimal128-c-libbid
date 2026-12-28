@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
-#include "QuadTab.h"
+#include "Ascii4Digits.h"
 
 // Generated: entry n is "%04d" of n, byte 0 in the low byte.
-const uint32_t QUAD_TAB[10000] = {
+const uint32_t D128_ASCII_4_DIGIT_TABLE[10000] = {
     0x30303030u, 0x31303030u, 0x32303030u, 0x33303030u, 0x34303030u, 0x35303030u, 0x36303030u, 0x37303030u,
     0x38303030u, 0x39303030u, 0x30313030u, 0x31313030u, 0x32313030u, 0x33313030u, 0x34313030u, 0x35313030u,
     0x36313030u, 0x37313030u, 0x38313030u, 0x39313030u, 0x30323030u, 0x31323030u, 0x32323030u, 0x33323030u,

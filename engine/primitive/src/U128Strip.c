@@ -5,7 +5,7 @@
 #include "DivPow10Barrett.h" // divPow10_q128r64_128_barrett, BARRETT_POW10_MAX
 #include "MulPow10.h"        // mulPow10_128_128
 #include "Quot128Rem64.h"
-#include "PrimitiveTables.h" // POW10
+#include "PrimitiveTables.h" // D128_POW10
 #include "Tier0.h"           // ctz_int_64
 #include "U128Arith.h"   // add_128_128x128
 #include "Verify.h"
