@@ -18,8 +18,8 @@ BID_UINT128 d128bid_nudge(bool neg, u128 c, int q, bool above, _IDEC_round rnd_m
     c *= bid_ten(pad);
     q -= pad;
     if (above) return d128bid_wide_result(neg, c, q, RESIDUE_LT_HALF, rnd_mode, pfpsf);
-    if (c == ten33()) {
-        c = 10 * ten33();
+    if (c == fixedTen(33)) {
+        c = 10 * fixedTen(33);
         q--;
     }
     return d128bid_wide_result(neg, c - 1, q, RESIDUE_GT_HALF, rnd_mode, pfpsf);

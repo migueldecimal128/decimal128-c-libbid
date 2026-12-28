@@ -7,7 +7,7 @@
 
 #include <math.h> // floor, frexp, ldexp, sqrt (the 4-word arithmetic)
 
-#include "bid_explog.h" // F3, f3_*, words_*, FIXED_FACT
+#include "bid_explog.h" // FixedThreeWords, fixed*, words_*, FIXED_FACT
 #include "bid_trig_tables.h"
 
 #define BASE2_FLOAT_BIT_COUNT 256
@@ -40,31 +40,31 @@ static Base2Float cosSeries(Base2Float t2) {
 }
 
 // The 192-bit fraction a shifted left by 2, its top 2 bits being 0.
-static F3 f3_shl2(F3 a) {
-    return (F3){{a.w[0] << 2, (a.w[1] << 2) | (a.w[0] >> 62), (a.w[2] << 2) | (a.w[1] >> 62)}};
+static FixedThreeWords fixedShiftLeft2(FixedThreeWords a) {
+    return (FixedThreeWords){{a.w[0] << 2, (a.w[1] << 2) | (a.w[0] >> 62), (a.w[2] << 2) | (a.w[1] >> 62)}};
 }
 
-static F3 f3_shl1(F3 a) { return (F3){{a.w[0] << 1, (a.w[1] << 1) | (a.w[0] >> 63), (a.w[2] << 1) | (a.w[1] >> 63)}}; }
+static FixedThreeWords fixedShiftLeft1(FixedThreeWords a) { return (FixedThreeWords){{a.w[0] << 1, (a.w[1] << 1) | (a.w[0] >> 63), (a.w[2] << 1) | (a.w[1] >> 63)}}; }
 
 // a shifted left by z, 0 <= z < 64, its top z bits being 0.
-static F3 f3_shl(F3 a, int z) {
+static FixedThreeWords fixedShiftLeft(FixedThreeWords a, int z) {
     if (z == 0) return a;
-    return (F3){{a.w[0] << z, (a.w[1] << z) | (a.w[0] >> (64 - z)), (a.w[2] << z) | (a.w[1] >> (64 - z))}};
+    return (FixedThreeWords){{a.w[0] << z, (a.w[1] << z) | (a.w[0] >> (64 - z)), (a.w[2] << z) | (a.w[1] >> (64 - z))}};
 }
 
 // 1/(2d) for d in [0.5, 1), in (0.5, 1): two Newton steps from a double, 53 -> 106 -> 212 bits.
 // Each step is at most the true value (1/d (1 - (1 - dY)^2)), and the products are low, so Y never
 // passes 1. The result is low by below 4 last bits.
-static F3 halfReciprocal(F3 d) {
+static FixedThreeWords halfReciprocal(FixedThreeWords d) {
     double y = 0.5 / ((double)d.w[2] * 0x1p-64 + (double)d.w[1] * 0x1p-128);
-    F3 r = {{0, 0, (y >= 1) ? UINT64_MAX : (uint64_t)(y * 0x1p64)}}, half = {{0, 0, UINT64_C(1) << 63}};
+    FixedThreeWords r = {{0, 0, (y >= 1) ? UINT64_MAX : (uint64_t)(y * 0x1p64)}}, half = {{0, 0, UINT64_C(1) << 63}};
     uint64_t none;
     for (int i = 0; i < 2; i++) { // r += 2 r (1/2 - d r)
-        F3 p = f3_mul(d, r);
+        FixedThreeWords p = fixedMultiply(d, r);
         if (p.w[2] >> 63) {
-            r = f3_sub(r, f3_shl1(f3_mul(r, f3_sub(p, half))));
+            r = fixedSubtract(r, fixedShiftLeft1(fixedMultiply(r, fixedSubtract(p, half))));
         } else {
-            r = f3_add(r, f3_shl1(f3_mul(r, f3_sub(half, p))), &none);
+            r = fixedAdd(r, fixedShiftLeft1(fixedMultiply(r, fixedSubtract(half, p))), &none);
         }
     }
     return r;
@@ -73,23 +73,23 @@ static F3 halfReciprocal(F3 d) {
 // From s2 = s^2, below 2^-16.7: p = 1/3! - s^2/5! + ... + s^14/17! and q = 1/2! - s^2/4! + ... +
 // s^14/16!, so that sin s = s - s s^2 p and vers s = 1 - cos s = s^2 q. They leave out s^19/19! and
 // s^18/18!, below 2^-215 and 2^-202, and are low by below 4 last bits.
-static void sinVersSeries(F3 s2, F3 *p, F3 *q) {
-    *p = f3_load(FIXED_FACT[17]);
-    *q = f3_load(FIXED_FACT[16]);
-    for (int i = 15; i >= 3; i -= 2) *p = f3_sub(f3_load(FIXED_FACT[i]), f3_mul(s2, *p));
-    for (int i = 14; i >= 2; i -= 2) *q = f3_sub(f3_load(FIXED_FACT[i]), f3_mul(s2, *q));
+static void sinVersSeries(FixedThreeWords s2, FixedThreeWords *p, FixedThreeWords *q) {
+    *p = fixedLoad(FIXED_FACT[17]);
+    *q = fixedLoad(FIXED_FACT[16]);
+    for (int i = 15; i >= 3; i -= 2) *p = fixedSubtract(fixedLoad(FIXED_FACT[i]), fixedMultiply(s2, *p));
+    for (int i = 14; i >= 2; i -= 2) *q = fixedSubtract(fixedLoad(FIXED_FACT[i]), fixedMultiply(s2, *q));
 }
 
 // The rotation by an angle A of the table: from sin s and vers s = 1 - cos s to sin(A + s) and
 // vers(A + s), with sin A and vers A from the table.
 //   sin(A + s) = sin A - sin A vers s + sin s - vers A sin s
 //   vers(A + s) = vers A + vers s - vers A vers s + sin A sin s
-// Every term is in [0, 1), and the sums are too; F3 arithmetic wraps, so the order is free.
-static void rotate(const uint64_t sinA[3], const uint64_t versA[3], F3 *sn, F3 *vs) {
-    F3 sa = f3_load(sinA), va = f3_load(versA);
+// Every term is in [0, 1), and the sums are too; FixedThreeWords arithmetic wraps, so the order is free.
+static void rotate(const uint64_t sinA[3], const uint64_t versA[3], FixedThreeWords *sn, FixedThreeWords *vs) {
+    FixedThreeWords sa = fixedLoad(sinA), va = fixedLoad(versA);
     uint64_t none;
-    F3 s = f3_add(f3_sub(sa, f3_mul(sa, *vs)), f3_sub(*sn, f3_mul(va, *sn)), &none);
-    F3 v = f3_add(f3_sub(f3_add(va, *vs, &none), f3_mul(va, *vs)), f3_mul(sa, *sn), &none);
+    FixedThreeWords s = fixedAdd(fixedSubtract(sa, fixedMultiply(sa, *vs)), fixedSubtract(*sn, fixedMultiply(va, *sn)), &none);
+    FixedThreeWords v = fixedAdd(fixedSubtract(fixedAdd(va, *vs, &none), fixedMultiply(va, *vs)), fixedMultiply(sa, *sn), &none);
     *sn = s;
     *vs = v;
 }
@@ -98,7 +98,7 @@ static void rotate(const uint64_t sinA[3], const uint64_t versA[3], F3 *sn, F3 *
 // below m. A negative sh (from a large tan or cot) leaves m / 2^sh a whole number, with no fraction
 // bits to round by: d128bid_fixed_decimal, which cannot take that shift, would decline it, below 10^34 as
 // within any window of 0 and above it as more than 34 digits. It is declined here.
-static bool roundWords(F3 m, int sh, int e10, int window, bool neg, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+static bool roundWords(FixedThreeWords m, int sh, int e10, int window, bool neg, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
     if (sh < 0) return false;
     uint64_t w[6] = {0, 0, 0, m.w[0], m.w[1], m.w[2]};
     int top = (m.w[2] != 0) ? 128 + bitLen_u64(m.w[2]) : (m.w[1] != 0) ? 64 + bitLen_u64(m.w[1]) : bitLen_u64(m.w[0]);
@@ -115,7 +115,7 @@ static bool roundWords(F3 m, int sh, int e10, int window, bool neg, _IDEC_round 
 static bool trigPiOfWords(TrigPiFunction fn, bool neg, const uint64_t *o, int no, int sh, int rel, _IDEC_round rnd_mode,
                           _IDEC_flags *pfpsf, BID_UINT128 *res) {
     // sin pi g = sn / 2^(192 + zs), vers pi g = vs / 2^192
-    F3 sn, vs, p, q;
+    FixedThreeWords sn, vs, p, q;
     int zs;
     int top = no - 1;
     while (o[top] == 0) top--;
@@ -126,25 +126,25 @@ static bool trigPiOfWords(TrigPiFunction fn, bool neg, const uint64_t *o, int no
         return true;
     }
     if (zg >= 13) { // g below 2^-12: t = pi g = T 2^(2 - zg), T = (pi/4) G in [0.39, 0.79)
-        F3 gw;
-        words_shr(gw.w, 3, o, no, bits - 192); // G's 192 bits, low by below 1
-        F3 t = f3_mul(f3_load(TRIG_PI_OVER_4), gw), t2;
-        F3 tt = f3_sqr(t); // t^2 = tt 2^(4 - 2 zg), 2 zg - 4 at least 22
-        words_shr(t2.w, 3, tt.w, 3, 2 * zg - 4);
+        FixedThreeWords gw;
+        wordsShiftRight(gw.w, 3, o, no, bits - 192); // G's 192 bits, low by below 1
+        FixedThreeWords t = fixedMultiply(fixedLoad(TRIG_PI_OVER_4), gw), t2;
+        FixedThreeWords tt = fixedSquare(t); // t^2 = tt 2^(4 - 2 zg), 2 zg - 4 at least 22
+        wordsShiftRight(t2.w, 3, tt.w, 3, 2 * zg - 4);
         sinVersSeries(t2, &p, &q);
-        sn = f3_sub(t, f3_mul(t, f3_mul(t2, p)));
-        vs = f3_mul(t2, q);
+        sn = fixedSubtract(t, fixedMultiply(t, fixedMultiply(t2, p)));
+        vs = fixedMultiply(t2, q);
         zs = zg - 2;
     } else {
         // g = j/1024 + h, h below 2^-10, and s = pi h below 2^-8.3
         uint64_t f[4];
-        words_shr(f, 4, o, no, sh - 256); // g's 256 fraction bits
+        wordsShiftRight(f, 4, o, no, sh - 256); // g's 256 fraction bits
         unsigned j = (unsigned)(f[3] >> 54);
-        F3 h = {{f[1], f[2], f[3] & ((UINT64_C(1) << 54) - 1)}};
-        F3 s = f3_mul(f3_load(TRIG_PI_OVER_4), f3_shl2(h)), s2 = f3_sqr(s);
+        FixedThreeWords h = {{f[1], f[2], f[3] & ((UINT64_C(1) << 54) - 1)}};
+        FixedThreeWords s = fixedMultiply(fixedLoad(TRIG_PI_OVER_4), fixedShiftLeft2(h)), s2 = fixedSquare(s);
         sinVersSeries(s2, &p, &q);
-        sn = f3_sub(s, f3_mul(s, f3_mul(s2, p)));
-        vs = f3_mul(s2, q);
+        sn = fixedSubtract(s, fixedMultiply(s, fixedMultiply(s2, p)));
+        vs = fixedMultiply(s2, q);
         rotate(TRIG_SIN[j], TRIG_VERS[j], &sn, &vs);
         zs = 0;
     }
@@ -161,15 +161,15 @@ static bool trigPiOfWords(TrigPiFunction fn, bool neg, const uint64_t *o, int no
     int cap = rel - 116;
     if (cap < 20) return false;
     // 1 - vers; for a g below about 2^-96 vers is 0 in 192 bits, and 1 - 2^-192 stands for 1
-    F3 c = ((vs.w[0] | vs.w[1] | vs.w[2]) == 0) ? (F3){{UINT64_MAX, UINT64_MAX, UINT64_MAX}} : f3_sub((F3){{0, 0, 0}}, vs);
+    FixedThreeWords c = ((vs.w[0] | vs.w[1] | vs.w[2]) == 0) ? (FixedThreeWords){{UINT64_MAX, UINT64_MAX, UINT64_MAX}} : fixedSubtract((FixedThreeWords){{0, 0, 0}}, vs);
     switch (fn) {
     case TRIG_PI_FUNCTION_SIN: return roundWords(sn, 192 + zs, 0, (cap < 62) ? cap : 62, neg, rnd_mode, pfpsf, res);
     case TRIG_PI_FUNCTION_COS: return roundWords(c, 192, 0, (cap < 72) ? cap : 72, neg, rnd_mode, pfpsf, res);
     case TRIG_PI_FUNCTION_TAN: // sin / cos = 2 sin (1/(2 cos))
-        return roundWords(f3_mul(sn, halfReciprocal(c)), 191 + zs, 0, (cap < 62) ? cap : 62, neg, rnd_mode, pfpsf, res);
+        return roundWords(fixedMultiply(sn, halfReciprocal(c)), 191 + zs, 0, (cap < 62) ? cap : 62, neg, rnd_mode, pfpsf, res);
     default: { // cos / sin, sin normalized to [1/2, 1) by z
         int z = 64 - bitLen_u64(sn.w[2]);
-        return roundWords(f3_mul(c, halfReciprocal(f3_shl(sn, z))), 191 - z - zs, 0, (cap < 62) ? cap : 62, neg, rnd_mode, pfpsf, res);
+        return roundWords(fixedMultiply(c, halfReciprocal(fixedShiftLeft(sn, z))), 191 - z - zs, 0, (cap < 62) ? cap : 62, neg, rnd_mode, pfpsf, res);
     }
     }
 }
@@ -183,25 +183,25 @@ static u128 fractionOfTen(u128 c, int k, bool *odd) {
 }
 
 // Ten-word numbers, least significant word first.
-static void w10_shl1(uint64_t r[10], const uint64_t a[10]) {
+static void tenWordsShiftLeft1(uint64_t r[10], const uint64_t a[10]) {
     for (int i = 9; i > 0; i--) r[i] = (a[i] << 1) | (a[i - 1] >> 63);
     r[0] = a[0] << 1;
 }
 
-static bool w10_less(const uint64_t a[10], const uint64_t b[10]) {
+static bool tenWordsLess(const uint64_t a[10], const uint64_t b[10]) {
     for (int i = 9; i >= 0; i--) {
         if (a[i] != b[i]) return a[i] < b[i];
     }
     return false;
 }
 
-static void w10_sub(uint64_t r[10], const uint64_t a[10], const uint64_t b[10]) {
+static void tenWordsSubtract(uint64_t r[10], const uint64_t a[10], const uint64_t b[10]) {
     uint64_t borrow = 0;
     for (int i = 0; i < 10; i++) borrow = subBorrow64(borrow, a[i], b[i], &r[i]);
 }
 
 // fn of pi g for g = G / (2^(512 + a) 10^k), G of ten words, whose error is below 2^(128 + a) of
-// its last places: G scaled by 10^-k as words_decimal does (FixedPointExpLog.h), its relative
+// its last places: G scaled by 10^-k as wordsDecimal does (FixedPointExpLog.h), its relative
 // error then 2^-250 more.
 static bool trigPiOfFraction(TrigPiFunction fn, bool neg, const uint64_t g[10], int a, int k, _IDEC_round rnd_mode,
                              _IDEC_flags *pfpsf, BID_UINT128 *res) {
@@ -213,12 +213,12 @@ static bool trigPiOfFraction(TrigPiFunction fn, bool neg, const uint64_t g[10], 
     int rel = bits - 1 - 128 - a;
     if (rel > 250) rel = 250;
     uint64_t a4[4], o[9];
-    words_shr(a4, 4, g, 10, bits - 256); // the top 256 bits, low by below 2^-255 of them
+    wordsShiftRight(a4, 4, g, 10, bits - 256); // the top 256 bits, low by below 2^-255 of them
     if (k == 0) return trigPiOfWords(fn, neg, a4, 4, 768 + a - bits, rel, rnd_mode, pfpsf, res);
     int j = (15 + k) >> 4;
     uint64_t m = p10lo(16 * j - k), t5[5];
-    words_mul(t5, a4, 4, &m, 1);
-    words_mul(o, t5, 5, FIXED_P10[j], 4);
+    wordsMultiply(t5, a4, 4, &m, 1);
+    wordsMultiply(o, t5, 5, FIXED_P10[j], 4);
     return trigPiOfWords(fn, neg, o, 9, FIXED_P10_SHIFT[j] + 768 + a - bits, rel, rnd_mode, pfpsf, res);
 }
 
@@ -232,7 +232,7 @@ bool d128bid_fixed_trig(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round r
     }
     int k = (q < 0) ? -q : 0;
     uint64_t y[10], xw[2] = {(uint64_t)x, (uint64_t)(x >> 64)};
-    words_mul(y, TRIG_INV_PI, 8, xw, 2);
+    wordsMultiply(y, TRIG_INV_PI, 8, xw, 2);
     if (k > 34) { // |x| below 1/10: g = |x| / pi
         TrigPiFunction kn = (fn == TRIG_FUNCTION_SIN) ? TRIG_PI_FUNCTION_SIN : (fn == TRIG_FUNCTION_COS) ? TRIG_PI_FUNCTION_COS : TRIG_PI_FUNCTION_TAN;
         return trigPiOfFraction(kn, (fn == TRIG_FUNCTION_COS) ? false : xneg, y, 0, k, rnd_mode, pfpsf, res);
@@ -240,7 +240,7 @@ bool d128bid_fixed_trig(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round r
     // |x| / pi = m + N / D, D = 10^k 2^512, m odd or even: the integer part of y, below 2^112,
     // split exactly by 10^k
     bool odd;
-    u128 yi = u128_of(y[9], y[8]), ri = 0;
+    u128 yi = wordsToUnsigned128(y[9], y[8]), ri = 0;
     if (k == 0) {
         odd = (y[8] & 1) != 0;
     } else {
@@ -251,14 +251,14 @@ bool d128bid_fixed_trig(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round r
     uint64_t d[10] = {0, 0, 0, 0, 0, 0, 0, 0, (uint64_t)ten, (uint64_t)(ten >> 64)}, n2[10], n4[10], g[10];
     // sin pi (m + f) = (-1)^m sin pi f, cos likewise; tan has the period 1
     bool neg = (fn == TRIG_FUNCTION_SIN) ? (xneg != odd) : (fn == TRIG_FUNCTION_COS) ? odd : xneg;
-    w10_shl1(n2, n);
-    if (w10_less(d, n2)) { // f above 1/2: sin pi (1 - f) = sin pi f, cos and tan change sign
-        w10_sub(n, d, n);
-        w10_shl1(n2, n);
+    tenWordsShiftLeft1(n2, n);
+    if (tenWordsLess(d, n2)) { // f above 1/2: sin pi (1 - f) = sin pi f, cos and tan change sign
+        tenWordsSubtract(n, d, n);
+        tenWordsShiftLeft1(n2, n);
         if (fn != TRIG_FUNCTION_SIN) neg = !neg;
     }
-    w10_shl1(n4, n2);
-    bool near = !w10_less(d, n4); // f at most 1/4
+    tenWordsShiftLeft1(n4, n2);
+    bool near = !tenWordsLess(d, n4); // f at most 1/4
     TrigPiFunction kn;
     switch (fn) {
     case TRIG_FUNCTION_SIN: kn = near ? TRIG_PI_FUNCTION_SIN : TRIG_PI_FUNCTION_COS; break;
@@ -266,7 +266,7 @@ bool d128bid_fixed_trig(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round r
     default: kn = near ? TRIG_PI_FUNCTION_TAN : TRIG_PI_FUNCTION_COT; break;
     }
     if (near) return trigPiOfFraction(kn, neg, n, 0, k, rnd_mode, pfpsf, res);
-    w10_sub(g, d, n2); // 1/2 - f, times 2
+    tenWordsSubtract(g, d, n2); // 1/2 - f, times 2
     return trigPiOfFraction(kn, neg, g, 1, k, rnd_mode, pfpsf, res);
 }
 
@@ -291,83 +291,83 @@ bool d128bid_fixed_trig_near_zero(TrigFunction fn, bool xneg, u128 c, int q, _ID
 #define ATAN_SMALL_TERMS 9
 
 // atan r = r - r r^2 (1/3 - r^2/5 + ...), from r and r^2, low by below 4 last bits.
-static F3 atanSeries(F3 r, F3 r2, int terms) {
-    F3 p = f3_load(TRIG_ODD_INV[terms]);
-    for (int k = terms - 1; k >= 1; k--) p = f3_sub(f3_load(TRIG_ODD_INV[k]), f3_mul(r2, p));
-    return f3_sub(r, f3_mul(r, f3_mul(r2, p)));
+static FixedThreeWords atanSeries(FixedThreeWords r, FixedThreeWords r2, int terms) {
+    FixedThreeWords p = fixedLoad(TRIG_ODD_INV[terms]);
+    for (int k = terms - 1; k >= 1; k--) p = fixedSubtract(fixedLoad(TRIG_ODD_INV[k]), fixedMultiply(r2, p));
+    return fixedSubtract(r, fixedMultiply(r, fixedMultiply(r2, p)));
 }
 
-static F3 f3_shr(F3 a, int s) { // s at least 0
-    F3 r;
-    words_shr(r.w, 3, a.w, 3, s);
+static FixedThreeWords fixedShiftRight(FixedThreeWords a, int s) { // s at least 0
+    FixedThreeWords r;
+    wordsShiftRight(r.w, 3, a.w, 3, s);
     return r;
 }
 
 // c 10^q, c nonzero and q from -80 to 76, as m 2^(e - 192), m's top bit set: within 2^-189 of it.
-static void decimalToBinary(u128 c, int q, F3 *m, int *e) {
+static void decimalToBinary(u128 c, int q, FixedThreeWords *m, int *e) {
     if (q < 0) { // c 10^q = p / 2^sh, p at least 2^255 (c at least 1, 10^q's words normalized)
         uint64_t p[7];
-        int sh = words_decimal(p, c, q), top = 6;
+        int sh = wordsDecimal(p, c, q), top = 6;
         while (p[top] == 0) top--;
         int bits = 64 * top + bitLen_u64(p[top]);
-        words_shr(m->w, 3, p, 7, bits - 192);
+        wordsShiftRight(m->w, 3, p, 7, bits - 192);
         *e = bits - sh;
         return;
     }
     if ((q == 0) && ((uint64_t)(c >> 64) == 0) && ((uint64_t)c == 1)) { // 1, as atan's x
-        *m = (F3){{0, 0, UINT64_C(1) << 63}};
+        *m = (FixedThreeWords){{0, 0, UINT64_C(1) << 63}};
         *e = 1;
         return;
     }
     uint64_t w[9] = {0}; // the value is w / 2^192: three zero words, then c 10^q
     u128 t = bid_ten((q < 38) ? q : 38);
     uint64_t cw[2] = {(uint64_t)c, (uint64_t)(c >> 64)}, tw[2] = {(uint64_t)t, (uint64_t)(t >> 64)};
-    words_mul(w + 3, cw, 2, tw, 2);
+    wordsMultiply(w + 3, cw, 2, tw, 2);
     if (q > 38) {
         uint64_t u[4] = {w[3], w[4], w[5], w[6]};
         t = bid_ten(q - 38);
         tw[0] = (uint64_t)t;
         tw[1] = (uint64_t)(t >> 64);
-        words_mul(w + 3, u, 4, tw, 2);
+        wordsMultiply(w + 3, u, 4, tw, 2);
     }
     int top = 8;
     while (w[top] == 0) top--;
     int bits = 64 * top + bitLen_u64(w[top]);
-    words_shr(m->w, 3, w, 9, bits - 192);
+    wordsShiftRight(m->w, 3, w, 9, bits - 192);
     *e = bits - 192;
 }
 
 // atan(y/x) for y/x from 2^-12 to 1 (and a little beyond, from a rounded y or x), x in [1/4, 1/2)
 // and y at most x, in 192 fraction bits: j from the doubles of y/x, c = (2j + 1)/128 and
 // atan(y/x) = atan c + atan r, r = (y - c x)/(x + c y), |r| at most 1/128 and a little.
-static F3 atanOfTable(F3 y, F3 x) {
+static FixedThreeWords atanOfTable(FixedThreeWords y, FixedThreeWords x) {
     double t = ((double)y.w[2] + (double)y.w[1] * 0x1p-64) / ((double)x.w[2] + (double)x.w[1] * 0x1p-64);
     unsigned j = (unsigned)(t * 64);
     if (j > 63) j = 63;
-    F3 c = {{0, 0, (uint64_t)(2 * j + 1) << 57}};
-    F3 num = f3_sub(y, f3_mul(c, x));
+    FixedThreeWords c = {{0, 0, (uint64_t)(2 * j + 1) << 57}};
+    FixedThreeWords num = fixedSubtract(y, fixedMultiply(c, x));
     bool below = (num.w[2] >> 63) != 0; // y/x below c
-    if (below) { num = f3_sub((F3){{0, 0, 0}}, num); }
+    if (below) { num = fixedSubtract((FixedThreeWords){{0, 0, 0}}, num); }
     uint64_t none;
-    F3 den = f3_add(x, f3_mul(c, y), &none); // in [1/4, 1)
+    FixedThreeWords den = fixedAdd(x, fixedMultiply(c, y), &none); // in [1/4, 1)
     int s = 1;
     if ((den.w[2] >> 63) == 0) {
-        den = f3_shl1(den);
+        den = fixedShiftLeft1(den);
         s = 2;
     }
-    F3 r = f3_shl(f3_mul(num, halfReciprocal(den)), s), a = atanSeries(r, f3_sqr(r), ATAN_TABLE_TERMS);
-    return below ? f3_sub(f3_load(TRIG_ATAN_MID[j]), a) : f3_add(f3_load(TRIG_ATAN_MID[j]), a, &none);
+    FixedThreeWords r = fixedShiftLeft(fixedMultiply(num, halfReciprocal(den)), s), a = atanSeries(r, fixedSquare(r), ATAN_TABLE_TERMS);
+    return below ? fixedSubtract(fixedLoad(TRIG_ATAN_MID[j]), a) : fixedAdd(fixedLoad(TRIG_ATAN_MID[j]), a, &none);
 }
 
 // The angle of the point (x, y) or, if left, (-x, y), x = xm 2^(ex - 192) and y = ym 2^(ey - 192)
 // above 0, xm and ym with their top bits set, each within 2^-186 of it; in radians, or divided by
 // pi if pi; times 10^e10, with the sign neg, rounded.
-static bool angleRound(bool pi, bool neg, bool left, F3 ym, int ey, F3 xm, int ex, int e10, _IDEC_round rnd_mode,
+static bool angleRound(bool pi, bool neg, bool left, FixedThreeWords ym, int ey, FixedThreeWords xm, int ex, int e10, _IDEC_round rnd_mode,
                        _IDEC_flags *pfpsf, BID_UINT128 *res) {
     bool swap = (ey > ex) || ((ey == ex) && ((ym.w[2] > xm.w[2]) || ((ym.w[2] == xm.w[2]) && ((ym.w[1] > xm.w[1]) ||
                                                                       ((ym.w[1] == xm.w[1]) && (ym.w[0] > xm.w[0]))))));
     if (swap) { // the angle is pi/2 less atan(x/y)
-        F3 tm = ym;
+        FixedThreeWords tm = ym;
         ym = xm;
         xm = tm;
         int te = ey;
@@ -375,29 +375,29 @@ static bool angleRound(bool pi, bool neg, bool left, F3 ym, int ey, F3 xm, int e
         ex = te;
     }
     int d = ey - ex, zt; // y/x below 2^(d + 1)
-    F3 phi;              // atan(y/x) = phi 2^-(192 + zt)
+    FixedThreeWords phi;              // atan(y/x) = phi 2^-(192 + zt)
     if (d <= -12) {      // below 2^-11: the series alone, on y/x normalized
-        F3 t = f3_mul(ym, halfReciprocal(xm)); // ym / (2 xm) in (1/4, 1)
+        FixedThreeWords t = fixedMultiply(ym, halfReciprocal(xm)); // ym / (2 xm) in (1/4, 1)
         int s = ((t.w[2] >> 63) != 0) ? 0 : 1;
-        t = f3_shl(t, s);
+        t = fixedShiftLeft(t, s);
         zt = s - d - 1; // y/x = t 2^-zt, zt at least 11
-        phi = atanSeries(t, f3_shr(f3_sqr(t), 2 * zt), ATAN_SMALL_TERMS);
+        phi = atanSeries(t, fixedShiftRight(fixedSquare(t), 2 * zt), ATAN_SMALL_TERMS);
     } else {
-        phi = atanOfTable(f3_shr(ym, 1 - d), f3_shr(xm, 1));
+        phi = atanOfTable(fixedShiftRight(ym, 1 - d), fixedShiftRight(xm, 1));
         zt = 0;
     }
-    F3 v;
+    FixedThreeWords v;
     int sh;
     if (!swap && !left) {
         v = phi;
         sh = 192 + zt;
     } else { // 190 fraction bits: TRIG_PI_OVER_4 is pi in them
-        F3 pi190 = f3_load(TRIG_PI_OVER_4), p = f3_shr(phi, zt + 2);
-        v = swap ? f3_sub(f3_shr(pi190, 1), p) : p;
-        if (left) v = f3_sub(pi190, v);
+        FixedThreeWords pi190 = fixedLoad(TRIG_PI_OVER_4), p = fixedShiftRight(phi, zt + 2);
+        v = swap ? fixedSubtract(fixedShiftRight(pi190, 1), p) : p;
+        if (left) v = fixedSubtract(pi190, v);
         sh = 190;
     }
-    if (pi) v = f3_mul(v, f3_load(TRIG_INV_PI + 5)); // 1/pi in 192 bits, low by below 1
+    if (pi) v = fixedMultiply(v, fixedLoad(TRIG_INV_PI + 5)); // 1/pi in 192 bits, low by below 1
     // Error. y/x is within 2^-185 of it (each part within 2^-186), and atan changes relatively less
     // than its argument; the series and the reductions add below 8 last bits of 2^-192 and of the
     // table value, and phi is at least atan 2^-12 on the table: phi is within 2^-172.9 of it. After
@@ -408,7 +408,7 @@ static bool angleRound(bool pi, bool neg, bool left, F3 ym, int ey, F3 xm, int e
 
 bool d128bid_fixed_angle(bool pi, bool neg, bool left, u128 yc, u128 xc, int q, int e10, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
                      BID_UINT128 *res) {
-    F3 ym, xm;
+    FixedThreeWords ym, xm;
     int ey, ex;
     decimalToBinary(yc, q, &ym, &ey);
     decimalToBinary(xc, 0, &xm, &ex);
@@ -417,53 +417,53 @@ bool d128bid_fixed_angle(bool pi, bool neg, bool left, u128 yc, u128 xc, int q, 
 
 // 1/(2 sqrt v) for v in [1/4, 1), in (1/2, 1]: two Newton steps from a double, 53 -> 106 -> 212 bits,
 // s += 2 s (1/4 - v s^2). Within 4 last bits.
-static F3 halfRootReciprocal(F3 v) {
+static FixedThreeWords halfRootReciprocal(FixedThreeWords v) {
     double y = 0.5 / sqrt((double)v.w[2] * 0x1p-64 + (double)v.w[1] * 0x1p-128);
-    F3 s = {{0, 0, (y >= 1) ? UINT64_MAX : (uint64_t)(y * 0x1p64)}}, quarter = {{0, 0, UINT64_C(1) << 62}};
+    FixedThreeWords s = {{0, 0, (y >= 1) ? UINT64_MAX : (uint64_t)(y * 0x1p64)}}, quarter = {{0, 0, UINT64_C(1) << 62}};
     uint64_t none;
     for (int i = 0; i < 2; i++) {
-        F3 e = f3_sub(f3_mul(v, f3_sqr(s)), quarter); // v s^2 - 1/4, small
+        FixedThreeWords e = fixedSubtract(fixedMultiply(v, fixedSquare(s)), quarter); // v s^2 - 1/4, small
         if ((e.w[2] >> 63) != 0) {
-            s = f3_add(s, f3_shl1(f3_mul(s, f3_sub((F3){{0, 0, 0}}, e))), &none);
+            s = fixedAdd(s, fixedShiftLeft1(fixedMultiply(s, fixedSubtract((FixedThreeWords){{0, 0, 0}}, e))), &none);
         } else {
-            s = f3_sub(s, f3_shl1(f3_mul(s, e)));
+            s = fixedSubtract(s, fixedShiftLeft1(fixedMultiply(s, e)));
         }
     }
     return s;
 }
 
 bool d128bid_fixed_arc_sin_cos(bool acos, bool pi, bool neg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
-    F3 am, vm;
+    FixedThreeWords am, vm;
     int ea, ev;
     decimalToBinary(c, q, &am, &ea);
     // 1 - a^2 = vm 2^(ev - 192)
     if (q + bid_digits(c) == 0) { // a from 1/10 to 1: (1 - a)(1 + a), 1 - a exact
         u128 one = bid_ten(-q);
-        F3 um, wm;
+        FixedThreeWords um, wm;
         int eu, ew;
         decimalToBinary(one - c, q, &um, &eu);
         decimalToBinary(one + c, q, &wm, &ew);
-        vm = f3_mul(um, wm);
+        vm = fixedMultiply(um, wm);
         ev = eu + ew;
         if ((vm.w[2] >> 63) == 0) {
-            vm = f3_shl1(vm);
+            vm = fixedShiftLeft1(vm);
             ev--;
         }
     } else { // a below 1/10, a^2 below 1/100; for an a below about 2^-96, a^2 is 0 in 192 bits, and
              // 1 - 2^-192 stands for 1
-        F3 a2 = f3_shr(f3_sqr(am), -2 * ea);
-        vm = ((a2.w[0] | a2.w[1] | a2.w[2]) == 0) ? (F3){{UINT64_MAX, UINT64_MAX, UINT64_MAX}} : f3_sub((F3){{0, 0, 0}}, a2);
+        FixedThreeWords a2 = fixedShiftRight(fixedSquare(am), -2 * ea);
+        vm = ((a2.w[0] | a2.w[1] | a2.w[2]) == 0) ? (FixedThreeWords){{UINT64_MAX, UINT64_MAX, UINT64_MAX}} : fixedSubtract((FixedThreeWords){{0, 0, 0}}, a2);
         ev = 0;
     }
     // its root, rm 2^(er - 192): v in [1/4, 1) times 2^(an even power)
     if ((ev & 1) != 0) {
-        vm = f3_shr(vm, 1);
+        vm = fixedShiftRight(vm, 1);
         ev++;
     }
-    F3 rm = f3_shl1(f3_mul(vm, halfRootReciprocal(vm))); // 2 v / (2 sqrt v), in [1/2, 1)
+    FixedThreeWords rm = fixedShiftLeft1(fixedMultiply(vm, halfRootReciprocal(vm))); // 2 v / (2 sqrt v), in [1/2, 1)
     int er = ev / 2;
     if ((rm.w[2] >> 63) == 0) { // only for a v of 1/4 less its last bits
-        rm = f3_shl1(rm);
+        rm = fixedShiftLeft1(rm);
         er--;
     }
     // asin a = atan2(a, root), acos a = atan2(root, a)

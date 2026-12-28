@@ -265,7 +265,7 @@ static BID_UINT128 hyper(HyperbolicFunction fn, BID_UINT128 x, _IDEC_round rnd_m
     if ((fn == HYPERBOLIC_FUNCTION_TANH) && (q + n > 2)) return nudged(neg, 1, 0, false, rnd_mode, pfpsf); // 1 - 2 e^-2x
     if (fn == HYPERBOLIC_FUNCTION_COSH) neg = false;
     if (((fn == HYPERBOLIC_FUNCTION_SINH) || (fn == HYPERBOLIC_FUNCTION_COSH)) && (q + n > 5)) { // overflow
-        return d128bid_wide_result(neg, ten33(), 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
+        return d128bid_wide_result(neg, fixedTen(33), 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
     }
     BID_UINT128 r;
     if (d128bid_fixed_hyper(fn, neg, c, q, rnd_mode, pfpsf, &r)) return r;

@@ -10,12 +10,12 @@ bool d128bid_fixed_decimal(const uint64_t *m, int n, int sh, int *guess, int win
         if ((tries == 4) || (d > 33) || (d < -42)) return false;
         uint64_t t[4];
         pow10_4(33 - d, &t[0], &t[1], &t[2], &t[3]);
-        words_mul(p + 1, m, n, t, 4); // and 64 more fraction bits, so that sh + 64 >= 256
-        words_shr(o, 7, p, n + 5, sh - 192);
-        z = u128_of(o[5], o[4]);
-        if ((o[6] != 0) || (z >= 10 * ten33())) {
+        wordsMultiply(p + 1, m, n, t, 4); // and 64 more fraction bits, so that sh + 64 >= 256
+        wordsShiftRight(o, 7, p, n + 5, sh - 192);
+        z = wordsToUnsigned128(o[5], o[4]);
+        if ((o[6] != 0) || (z >= 10 * fixedTen(33))) {
             d++;
-        } else if (z < ten33()) {
+        } else if (z < fixedTen(33)) {
             d--;
         } else {
             break;
@@ -49,7 +49,7 @@ bool d128bid_fixed_round(const uint64_t *m, int n, int sh, int d, bool neg, int 
 // a = a * b / 2^512, for a with one integer word and b without
 static void mul512(uint64_t a[9], const uint64_t b[8]) {
     uint64_t p[17];
-    words_mul(p, a, 9, b, 8);
+    wordsMultiply(p, a, 9, b, 8);
     for (int i = 0; i < 9; i++) a[i] = p[i + 8];
 }
 
@@ -81,7 +81,7 @@ bool d128bid_fixed_slow(FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd, _I
     }
     if (fn == FIXED_EXP10) { // e^(x ln 10); x has no integer part
         uint64_t p[17];
-        words_mul(p, y, 8, FIXED_LN10_512, 9);
+        wordsMultiply(p, y, 8, FIXED_LN10_512, 9);
         for (int i = 0; i < 9; i++) y[i] = p[i + 8];
     }
     // |x|^13 < 2^-512. Horner, from the last term: s = 1 + s x / n, or 1/n - s x.

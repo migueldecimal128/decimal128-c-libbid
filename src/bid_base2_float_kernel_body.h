@@ -101,13 +101,13 @@ static bool W(round)(Base2Float v, int safe, _IDEC_round rnd_mode, _IDEC_flags *
         uint64_t a[BN + 2] = {0};
         for (int i = 0; i < BN; i++) a[i] = y.w[i];
         // the value is a / 2^(64 BN - y.e): the integer, and the 256 bits below it
-        words_shr(o, 6, a, BN, 64 * BN - y.e - 256 < 0 ? 0 : 64 * BN - y.e - 256);
-        u128 z = u128_of(o[5], o[4]);
-        if (z >= 10 * ten33()) {
+        wordsShiftRight(o, 6, a, BN, 64 * BN - y.e - 256 < 0 ? 0 : 64 * BN - y.e - 256);
+        u128 z = wordsToUnsigned128(o[5], o[4]);
+        if (z >= 10 * fixedTen(33)) {
             d++;
             continue;
         }
-        if (z < ten33()) {
+        if (z < fixedTen(33)) {
             d--;
             continue;
         }
@@ -187,7 +187,7 @@ static bool W(erfs)(bool complement, bool xneg, u128 c, int q, _IDEC_round rnd_m
 static Base2Float W(turns)(u128 c, int q, bool plusHalf, bool *odd, bool *above, Base2Float *toHalf) {
     uint64_t w[BASE2_FLOAT_INV_PI_WORDS + 2], cw[2] = {(uint64_t)c, (uint64_t)(c >> 64)};
     int n = BN + 7 + ((q > 0) ? q * 10 / 192 + 1 : 0); // log2(10) / 64 is below 10 / 192
-    words_mul(w, BASE2_FLOAT_INV_PI + BASE2_FLOAT_INV_PI_WORDS - n, n, cw, 2);
+    wordsMultiply(w, BASE2_FLOAT_INV_PI + BASE2_FLOAT_INV_PI_WORDS - n, n, cw, 2);
     for (; q < 0; q += 19) {
         int t = (q > -19) ? -q : 19;
         uint64_t r = 0;
@@ -205,9 +205,9 @@ static Base2Float W(turns)(u128 c, int q, bool plusHalf, bool *odd, bool *above,
     if (plusHalf) w[n] += addCarry64(0, w[n - 1], UINT64_C(1) << 63, &w[n - 1]);
     *odd = (w[n] & 1) != 0;
     *above = (w[n - 1] >> 63) != 0;
-    if (*above) words_negate(w, n);
+    if (*above) wordsNegate(w, n);
     Base2Float d = W(norm)(w, n, 0, false);
-    words_negate(w, n);
+    wordsNegate(w, n);
     w[n - 1] ^= UINT64_C(1) << 63;
     *toHalf = W(norm)(w, n, 0, false);
     return d;

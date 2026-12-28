@@ -72,20 +72,20 @@ static inline Base2Float W(load)(const uint64_t *c, int e) { // of 12 words
 
 static inline Base2Float W(mul)(Base2Float a, Base2Float b) {
     uint64_t p[2 * BN];
-    words_mul(p, a.w, BN, b.w, BN);
+    wordsMultiply(p, a.w, BN, b.w, BN);
     return W(norm)(p, 2 * BN, a.e + b.e, a.neg != b.neg);
 }
 
 // a^2, the same as W(mul)(a, a): the exact square, normalized.
 static inline Base2Float W(sqr)(Base2Float a) {
     uint64_t p[2 * BN];
-    words_sqr(p, a.w, BN);
+    wordsSquare(p, a.w, BN);
     return W(norm)(p, 2 * BN, 2 * a.e, false);
 }
 
 static inline Base2Float W(mulw)(Base2Float a, uint64_t m) {
     uint64_t p[BN + 1];
-    words_mul(p, &m, 1, a.w, BN);
+    wordsMultiply(p, &m, 1, a.w, BN);
     return W(norm)(p, BN + 1, a.e + 64, a.neg);
 }
 
@@ -131,13 +131,13 @@ static inline Base2Float W(add)(Base2Float a, Base2Float b) {
         x[i + 1] = a.w[i];
         y[i + 1] = b.w[i];
     }
-    words_shr(z, BN + 2, y, BN + 2, a.e - b.e);
+    wordsShiftRight(z, BN + 2, y, BN + 2, a.e - b.e);
     if (a.neg == b.neg) {
         for (int i = 0; i < BN + 2; i++) c = addCarry64(c, x[i], z[i], &x[i]);
         return W(norm)(x, BN + 2, a.e + 64, a.neg);
     }
     for (int i = 0; i < BN + 2; i++) c = subBorrow64(c, x[i], z[i], &x[i]);
-    if (c != 0) words_negate(x, BN + 2);
+    if (c != 0) wordsNegate(x, BN + 2);
     return W(norm)(x, BN + 2, a.e + 64, a.neg != (c != 0));
 }
 

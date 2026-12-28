@@ -21,7 +21,7 @@
 static Base2Float decimalValue(u128 c, int q) { return W(pow10)(W(of128)(c), q); }
 
 // y 10^k from expCore: y has 188 fraction bits.
-static Base2Float expValue(F3 y, int k) {
+static Base2Float expValue(FixedThreeWords y, int k) {
     uint64_t w[5] = {0, 0, y.w[0], y.w[1], y.w[2]};
     return W(pow10)(W(norm)(w, 5, 4, false), k);
 }
@@ -144,7 +144,7 @@ static bool expBased(HyperbolicFunction fn, bool neg, u128 c, int q, _IDEC_round
         // R = 184.3 + t.e.
         for (int i = 4; i > 0; i--) o[i] = (o[i] << 1) | (o[i - 1] >> 63);
         o[0] <<= 1;
-        F3 y;
+        FixedThreeWords y;
         int k;
         if (!expCore(o, false, &y, &k)) return false;
         Base2Float one = W(of)(1), t = W(sub)(one, W(scale)(W(inv)(W(add)(expValue(y, k), one)), 1));
@@ -152,7 +152,7 @@ static bool expBased(HyperbolicFunction fn, bool neg, u128 c, int q, _IDEC_round
     }
     if (o[4] >= 70) { // e^|x| / 2 = e^(|x| - ln 2): e^-|x| is below 2^-89 of a unit, and expFixed's error 2^-75
         if (o[4] >= 14200) { // e^14200 / 2 is above 10^6166: overflow
-            *res = d128bid_wide_result(neg, ten33(), 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
+            *res = d128bid_wide_result(neg, fixedTen(33), 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
             return true;
         }
         uint64_t b = 0;
@@ -163,7 +163,7 @@ static bool expBased(HyperbolicFunction fn, bool neg, u128 c, int q, _IDEC_round
     // (e^|x| -+ e^-|x|) / 2. The error of each is below 2^-185.4 of it: for the difference d and
     // the sum s, below 2^-185.4 s, so R = 184.4 - (s.e - d.e).
     uint64_t o2[5] = {o[0], o[1], o[2], o[3], o[4]};
-    F3 y1, y2;
+    FixedThreeWords y1, y2;
     int k1, k2;
     if (!expCore(o, false, &y1, &k1) || !expCore(o2, true, &y2, &k2)) return false;
     Base2Float e1 = expValue(y1, k1), e2 = expValue(y2, k2), sum = W(add)(e1, e2);

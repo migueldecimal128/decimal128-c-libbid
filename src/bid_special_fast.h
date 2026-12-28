@@ -10,32 +10,32 @@
 #include "bid_base2_float_kernel.h"
 
 typedef struct { // m 2^e, with the top bit of m set
-    F3 m;
+    FixedThreeWords m;
     int e;
 } FF;
 
-PRIM_ALWAYS_INLINE F3 f3_half(F3 a) {
-    return (F3){{(a.w[0] >> 1) | (a.w[1] << 63), (a.w[1] >> 1) | (a.w[2] << 63), a.w[2] >> 1}};
+PRIM_ALWAYS_INLINE FixedThreeWords f3_half(FixedThreeWords a) {
+    return (FixedThreeWords){{(a.w[0] >> 1) | (a.w[1] << 63), (a.w[1] >> 1) | (a.w[2] << 63), a.w[2] >> 1}};
 }
 
-PRIM_ALWAYS_INLINE F3 f3_small_shl(F3 a, int n) { // 1 to 63
-    return (F3){{a.w[0] << n, (a.w[1] << n) | (a.w[0] >> (64 - n)), (a.w[2] << n) | (a.w[1] >> (64 - n))}};
+PRIM_ALWAYS_INLINE FixedThreeWords f3_small_shl(FixedThreeWords a, int n) { // 1 to 63
+    return (FixedThreeWords){{a.w[0] << n, (a.w[1] << n) | (a.w[0] >> (64 - n)), (a.w[2] << n) | (a.w[1] >> (64 - n))}};
 }
 
-PRIM_ALWAYS_INLINE F3 f3_small_shr(F3 a, int n) { // 1 to 63
-    return (F3){{(a.w[0] >> n) | (a.w[1] << (64 - n)), (a.w[1] >> n) | (a.w[2] << (64 - n)), a.w[2] >> n}};
+PRIM_ALWAYS_INLINE FixedThreeWords f3_small_shr(FixedThreeWords a, int n) { // 1 to 63
+    return (FixedThreeWords){{(a.w[0] >> n) | (a.w[1] << (64 - n)), (a.w[1] >> n) | (a.w[2] << (64 - n)), a.w[2] >> n}};
 }
 
-PRIM_ALWAYS_INLINE F3 f3_shr(F3 a, int n) { // any n >= 0
-    F3 r;
-    words_shr(r.w, 3, a.w, 3, (n > 192) ? 192 : n);
+PRIM_ALWAYS_INLINE FixedThreeWords fixedShiftRight(FixedThreeWords a, int n) { // any n >= 0
+    FixedThreeWords r;
+    wordsShiftRight(r.w, 3, a.w, 3, (n > 192) ? 192 : n);
     return r;
 }
 
-PRIM_ALWAYS_INLINE FF ff_norm(F3 m, int e) { // m not 0
+PRIM_ALWAYS_INLINE FF ff_norm(FixedThreeWords m, int e) { // m not 0
     int n = 0;
     while (m.w[2] == 0) {
-        m = (F3){{0, m.w[0], m.w[1]}};
+        m = (FixedThreeWords){{0, m.w[0], m.w[1]}};
         n += 64;
     }
     int z = 64 - bitLen_u64(m.w[2]);
@@ -48,11 +48,11 @@ PRIM_ALWAYS_INLINE FF ff_norm(F3 m, int e) { // m not 0
 }
 
 PRIM_ALWAYS_INLINE FF ff_mul(FF a, FF b) {
-    F3 m = f3_mul(a.m, b.m);
+    FixedThreeWords m = fixedMultiply(a.m, b.m);
     int e = a.e + b.e;
     if ((m.w[2] >> 63) == 0) {
         uint64_t none;
-        m = f3_add(m, m, &none);
+        m = fixedAdd(m, m, &none);
         e--;
     }
     return (FF){m, e};
@@ -60,18 +60,18 @@ PRIM_ALWAYS_INLINE FF ff_mul(FF a, FF b) {
 
 PRIM_ALWAYS_INLINE FF ff_inv(FF a) { // 1 / m is 2 r, r in (1/2, 1], from 50 bits by two Newton steps
     double d = 0.5 / ((double)a.m.w[2] * 0x1p-64);
-    F3 r = {{0, 0, (d >= 0.99999999999999) ? ~UINT64_C(0) : (uint64_t)(d * 0x1p64)}}, half = {{0, 0, UINT64_C(1) << 63}};
+    FixedThreeWords r = {{0, 0, (d >= 0.99999999999999) ? ~UINT64_C(0) : (uint64_t)(d * 0x1p64)}}, half = {{0, 0, UINT64_C(1) << 63}};
     uint64_t none;
     for (int i = 0; i < 2; i++) {
-        F3 u = f3_mul(a.m, r);
+        FixedThreeWords u = fixedMultiply(a.m, r);
         bool low = u.w[2] < half.w[2];
-        F3 t = f3_mul(low ? f3_sub(half, u) : f3_sub(u, half), r);
-        t = f3_add(t, t, &none);
+        FixedThreeWords t = fixedMultiply(low ? fixedSubtract(half, u) : fixedSubtract(u, half), r);
+        t = fixedAdd(t, t, &none);
         if (low) {
-            F3 n = f3_add(r, t, &none);
-            r = (none != 0) ? (F3){{~UINT64_C(0), ~UINT64_C(0), ~UINT64_C(0)}} : n;
+            FixedThreeWords n = fixedAdd(r, t, &none);
+            r = (none != 0) ? (FixedThreeWords){{~UINT64_C(0), ~UINT64_C(0), ~UINT64_C(0)}} : n;
         } else {
-            r = f3_sub(r, t);
+            r = fixedSubtract(r, t);
         }
     }
     return (FF){r, 1 - a.e};
@@ -82,25 +82,25 @@ PRIM_ALWAYS_INLINE FF ff_words(const uint64_t *w, int n, int sh) { // value w / 
     int top = n - 1;
     while ((top > 2) && (w[top] == 0)) top--;
     int bl = 64 * top + bitLen_u64(w[top]), cut = bl - 192;
-    if (cut <= 0) return ff_norm(f3_load(w), 192 - sh);
+    if (cut <= 0) return ff_norm(fixedLoad(w), 192 - sh);
     uint64_t r[3];
-    words_shr(r, 3, w, n, cut);
-    return (FF){f3_load(r), bl - sh};
+    wordsShiftRight(r, 3, w, n, cut);
+    return (FF){fixedLoad(r), bl - sh};
 }
 
 PRIM_ALWAYS_INLINE FF ff_decimal(u128 c, int q) { // -80 <= q <= 40
     uint64_t p[7];
     if (q < 0) {
-        int sh = words_decimal(p, c, q);
+        int sh = wordsDecimal(p, c, q);
         return ff_words(p, 7, sh);
     }
     uint64_t cw[2] = {(uint64_t)c, (uint64_t)(c >> 64)}, t[4];
     pow10_4(q, &t[0], &t[1], &t[2], &t[3]);
-    words_mul(p, t, 4, cw, 2);
+    wordsMultiply(p, t, 4, cw, 2);
     return ff_words(p, 6, 0);
 }
 
-PRIM_ALWAYS_INLINE F3 ff_fraction(FF a) { return f3_shr(a.m, -a.e); } // e <= 0
+PRIM_ALWAYS_INLINE FixedThreeWords ff_fraction(FF a) { return fixedShiftRight(a.m, -a.e); } // e <= 0
 
 // v 10^k, of relative error below 2^-safe
 static bool fastRound(FF v, int k, bool neg, int safe, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
@@ -133,9 +133,9 @@ static bool fastRound(FF v, int k, bool neg, int safe, _IDEC_round rnd_mode, _ID
 
 // s = ln of v > 0: 192 fraction bits and a signed integer word. 8 last bits of error.
 PRIM_ALWAYS_INLINE void lnFF(uint64_t s[4], FF v) {
-    F3 m = v.m;
+    FixedThreeWords m = v.m;
     uint64_t none;
-    m = f3_add(m, m, &none);
+    m = fixedAdd(m, m, &none);
     s[0] = s[1] = s[2] = s[3] = 0;
     addMultiple(s, FIXED_LN2, 0, v.e - 1);
     lnCore(m.w, s);
@@ -155,54 +155,54 @@ PRIM_ALWAYS_INLINE void lnDecimal(uint64_t s[4], u128 c, int q) {
 
 PRIM_ALWAYS_INLINE bool makePositive(uint64_t s[4]) { // whether it was negative
     bool neg = (int64_t)s[3] < 0;
-    if (neg) words_negate(s, 4);
+    if (neg) wordsNegate(s, 4);
     return neg;
 }
 
 // a, signed with 191 fraction bits, times u, unsigned with 192
-PRIM_ALWAYS_INLINE F3 f3_muls(F3 a, F3 u) {
+PRIM_ALWAYS_INLINE FixedThreeWords f3_muls(FixedThreeWords a, FixedThreeWords u) {
     uint64_t mask = (uint64_t)((int64_t)a.w[2] >> 63);
-    F3 p = f3_mul(a, u);
-    return f3_sub(p, (F3){{u.w[0] & mask, u.w[1] & mask, u.w[2] & mask}});
+    FixedThreeWords p = fixedMultiply(a, u);
+    return fixedSubtract(p, (FixedThreeWords){{u.w[0] & mask, u.w[1] & mask, u.w[2] & mask}});
 }
 
 // (1/Gamma(1+z) - 1) / z / 2, for z = +- a, a <= 1/2. It is between 0.1 and 0.5.
-PRIM_ALWAYS_INLINE F3 invGammaHalf(F3 a, bool zneg) {
+PRIM_ALWAYS_INLINE FixedThreeWords invGammaHalf(FixedThreeWords a, bool zneg) {
     const int n = (int)(sizeof INV_GAMMA_EVEN / sizeof INV_GAMMA_EVEN[0]);
     uint64_t none;
-    F3 u = f3_mul(a, a), e = f3_load(INV_GAMMA_EVEN[n - 1]), o = f3_load(INV_GAMMA_ODD[n - 1]);
+    FixedThreeWords u = fixedMultiply(a, a), e = fixedLoad(INV_GAMMA_EVEN[n - 1]), o = fixedLoad(INV_GAMMA_ODD[n - 1]);
     for (int i = n - 2; i >= 0; i--) {
-        e = f3_add(f3_load(INV_GAMMA_EVEN[i]), f3_muls(e, u), &none);
-        o = f3_add(f3_load(INV_GAMMA_ODD[i]), f3_muls(o, u), &none);
+        e = fixedAdd(fixedLoad(INV_GAMMA_EVEN[i]), f3_muls(e, u), &none);
+        o = fixedAdd(fixedLoad(INV_GAMMA_ODD[i]), f3_muls(o, u), &none);
     }
-    F3 t = f3_muls(o, a);
-    return zneg ? f3_sub(e, t) : f3_add(e, t, &none);
+    FixedThreeWords t = f3_muls(o, a);
+    return zneg ? fixedSubtract(e, t) : fixedAdd(e, t, &none);
 }
 
 // j + z as FF, for j >= 1 and z = +- a
-PRIM_ALWAYS_INLINE FF ff_plus(unsigned j, F3 a, bool zneg) {
+PRIM_ALWAYS_INLINE FF ff_plus(unsigned j, FixedThreeWords a, bool zneg) {
     if (zneg) {
         j--;
-        words_negate(a.w, 3);
+        wordsNegate(a.w, 3);
         if ((a.w[0] | a.w[1] | a.w[2]) == 0) j++;
     }
     if (j == 0) return ff_norm(a, 0);
     int b = bitLen_u64(j);
-    F3 m = f3_shr(a, b);
+    FixedThreeWords m = fixedShiftRight(a, b);
     m.w[2] |= (uint64_t)j << (64 - b);
     return (FF){m, b};
 }
 
 // 1 - u/2 + u^2/3 - u^3/4, over 2, for u = +- a below 2^-40
-PRIM_ALWAYS_INLINE F3 ln1pHalf(F3 a, bool neg) {
+PRIM_ALWAYS_INLINE FixedThreeWords ln1pHalf(FixedThreeWords a, bool neg) {
     uint64_t none;
-    F3 quarter = f3_load(FIXED_INV[4]), third = f3_load(FIXED_INV[3]), half = f3_load(FIXED_INV[2]);
-    F3 t = f3_mul(quarter, a);
-    t = neg ? f3_add(third, t, &none) : f3_sub(third, t);
-    t = f3_mul(t, a);
-    t = neg ? f3_add(half, t, &none) : f3_sub(half, t);
-    t = f3_half(f3_mul(t, a));
-    return neg ? f3_add(half, t, &none) : f3_sub(half, t);
+    FixedThreeWords quarter = fixedLoad(FIXED_INV[4]), third = fixedLoad(FIXED_INV[3]), half = fixedLoad(FIXED_INV[2]);
+    FixedThreeWords t = fixedMultiply(quarter, a);
+    t = neg ? fixedAdd(third, t, &none) : fixedSubtract(third, t);
+    t = fixedMultiply(t, a);
+    t = neg ? fixedAdd(half, t, &none) : fixedSubtract(half, t);
+    t = f3_half(fixedMultiply(t, a));
+    return neg ? fixedAdd(half, t, &none) : fixedSubtract(half, t);
 }
 
 // s = ln Gamma(x), for x = c 10^q from 24 to 10^17. 192 fraction bits; s[3] is the integer.
@@ -214,21 +214,21 @@ PRIM_ALWAYS_INLINE void stirlingFixed(uint64_t s[4], u128 c, int q, FF *xOut) {
     FF x = ff_words(o, 5, 256);
     *xOut = x;
     // w = (24/x)^2
-    FF ix = ff_inv(x), r = ff_mul(ix, ff_norm((F3){{0, 0, 24}}, 64));
-    F3 w = ff_fraction(r.e > 0 ? (FF){{{~UINT64_C(0), ~UINT64_C(0), ~UINT64_C(0)}}, 0} : r); // x = 24
-    w = f3_mul(w, w);
-    F3 p = f3_load(STIRLING[n - 1]);
-    for (int i = n - 2; i >= 0; i--) p = f3_sub(f3_load(STIRLING[i]), f3_mul(p, w));
-    p = f3_mul(p, ff_fraction(ix));
+    FF ix = ff_inv(x), r = ff_mul(ix, ff_norm((FixedThreeWords){{0, 0, 24}}, 64));
+    FixedThreeWords w = ff_fraction(r.e > 0 ? (FF){{{~UINT64_C(0), ~UINT64_C(0), ~UINT64_C(0)}}, 0} : r); // x = 24
+    w = fixedMultiply(w, w);
+    FixedThreeWords p = fixedLoad(STIRLING[n - 1]);
+    for (int i = n - 2; i >= 0; i--) p = fixedSubtract(fixedLoad(STIRLING[i]), fixedMultiply(p, w));
+    p = fixedMultiply(p, ff_fraction(ix));
     lnDecimal(l, c, q);
     // (x - 1/2) ln x - x + ln(2 pi)/2 + p
     uint64_t h[4] = {o[1], o[2], o[3], o[4]}, t[8], b;
     b = subBorrow64(0, h[2], UINT64_C(1) << 63, &h[2]);
     h[3] -= b;
-    words_mul(t, h, 4, l, 4);
+    wordsMultiply(t, h, 4, l, 4);
     b = 0;
     for (int i = 0; i < 4; i++) b = subBorrow64(b, t[i + 3], o[i + 1], &s[i]);
-    p = f3_add(p, f3_load(HALF_LN_2PI), &none);
+    p = fixedAdd(p, fixedLoad(HALF_LN_2PI), &none);
     s[3] += none;
     addFraction(s, p.w);
 }
@@ -236,15 +236,15 @@ PRIM_ALWAYS_INLINE void stirlingFixed(uint64_t s[4], u128 c, int q, FF *xOut) {
 // f sin(pi f) / (pi f), for f <= 1/2
 PRIM_ALWAYS_INLINE FF sineFF(FF f) {
     const int n = (int)(sizeof SINE / sizeof SINE[0]);
-    F3 a = f3_shr(f.m, -f.e), one = {{0, 0, UINT64_C(1) << 63}};
+    FixedThreeWords a = fixedShiftRight(f.m, -f.e), one = {{0, 0, UINT64_C(1) << 63}};
     uint64_t none;
-    F3 u = f3_mul(a, a);
+    FixedThreeWords u = fixedMultiply(a, a);
     u = f3_small_shl(u, 1);
-    u = ((u.w[2] >> 63) != 0) ? (F3){{~UINT64_C(0), ~UINT64_C(0), ~UINT64_C(0)}} : f3_add(u, u, &none); // 4 f^2
-    F3 p = f3_load(SINE[n - 1]);
-    for (int i = n - 2; i >= 0; i--) p = f3_sub(f3_load(SINE[i]), f3_mul(p, u));
-    p = f3_half(f3_mul(p, u)); // (1 - it) / 2
-    FF t = ff_norm(f3_sub(one, p), 1);
+    u = ((u.w[2] >> 63) != 0) ? (FixedThreeWords){{~UINT64_C(0), ~UINT64_C(0), ~UINT64_C(0)}} : fixedAdd(u, u, &none); // 4 f^2
+    FixedThreeWords p = fixedLoad(SINE[n - 1]);
+    for (int i = n - 2; i >= 0; i--) p = fixedSubtract(fixedLoad(SINE[i]), fixedMultiply(p, u));
+    p = f3_half(fixedMultiply(p, u)); // (1 - it) / 2
+    FF t = ff_norm(fixedSubtract(one, p), 1);
     return ff_mul(t, f);
 }
 
@@ -265,25 +265,25 @@ static bool fastGamma(bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u
         unsigned n = (unsigned)whole; // the nearest, to |x|
         bool zneg = up != xneg;       // z = x -+ n
         FF zf = (fracC != 0) ? ff_decimal(fracC, q) : (FF){{{0, 0, 0}}, -200};
-        F3 a = f3_shr(zf.m, -zf.e);
-        F3 r = invGammaHalf(a, zneg);
+        FixedThreeWords a = fixedShiftRight(zf.m, -zf.e);
+        FixedThreeWords r = invGammaHalf(a, zneg);
         if (log && !xneg && ((n == 1) || (n == 2)) && (zf.e < -42)) {
             // z R A(zR), and for 2 z (A(z) - R A(zR)), A(u) being ln(1+u) / u
             uint64_t none;
-            F3 zr = f3_mul(a, r), t;
-            zr = f3_add(zr, zr, &none);
-            t = f3_mul(r, ln1pHalf(zr, zneg)); // over 4
+            FixedThreeWords zr = fixedMultiply(a, r), t;
+            zr = fixedAdd(zr, zr, &none);
+            t = fixedMultiply(r, ln1pHalf(zr, zneg)); // over 4
             bool neg = !zneg;
             if (n == 2) {
-                t = f3_sub(f3_half(ln1pHalf(a, zneg)), t);
+                t = fixedSubtract(f3_half(ln1pHalf(a, zneg)), t);
                 neg = zneg;
             }
             return fastRound(ff_mul(ff_norm(t, 2), zf), 0, neg, 150, rnd_mode, pfpsf, res);
         }
-        F3 t = f3_mul(a, r); // |z R| / 2
-        F3 half = {{0, 0, UINT64_C(1) << 63}};
+        FixedThreeWords t = fixedMultiply(a, r); // |z R| / 2
+        FixedThreeWords half = {{0, 0, UINT64_C(1) << 63}};
         uint64_t none;
-        FF d = ff_norm(zneg ? f3_sub(half, t) : f3_add(half, t, &none), 1); // 1/Gamma(1+z)
+        FF d = ff_norm(zneg ? fixedSubtract(half, t) : fixedAdd(half, t, &none), 1); // 1/Gamma(1+z)
         FF p = {{{0, 0, UINT64_C(1) << 63}}, 1};
         bool top = !xneg && (n >= 1);
         if (top) { // (1+z) ... (n-1+z) / d
@@ -312,11 +312,11 @@ static bool fastGamma(bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u
         if (sci <= 50) {
             if (q > 40) return false;
             uint64_t w[4], g[4] = {HALF_LN_2PI[0], HALF_LN_2PI[1], HALF_LN_2PI[2], 0};
-            words_shr(w, 4, l, 4, 1);
+            wordsShiftRight(w, 4, l, 4, 1);
             b = 0;
             for (int i = 0; i < 4; i++) b = subBorrow64(b, w[i], g[i], &w[i]);
             FF k = ff_mul(ff_words(w, 4, 192), ff_inv(ff_decimal(c, q)));
-            F3 kf = f3_shr(k.m, -k.e);
+            FixedThreeWords kf = fixedShiftRight(k.m, -k.e);
             uint64_t k4[4] = {kf.w[0], kf.w[1], kf.w[2], 0};
             b = 0;
             for (int i = 0; i < 4; i++) b = subBorrow64(b, h[i], k4[i], &h[i]);
@@ -328,7 +328,7 @@ static bool fastGamma(bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u
     stirlingFixed(s, c, q, &x);
     if (!log) {
         uint64_t o[5] = {0, s[0], s[1], s[2], s[3]};
-        F3 y;
+        FixedThreeWords y;
         int k;
         if ((s[3] > 14200) || !expCore(o, xneg, &y, &k)) return false;
         FF v = ff_norm(y, 4);
@@ -349,9 +349,9 @@ static bool fastGamma(bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u
 }
 
 // m 10^k 2^e as a fraction below 1, for -47 <= k <= 0
-PRIM_ALWAYS_INLINE F3 decimalFraction(FF v, int k) {
+PRIM_ALWAYS_INLINE FixedThreeWords decimalFraction(FF v, int k) {
     if (k != 0) v = ff_mul(v, ff_decimal(1, k));
-    return (v.e > 0) ? (F3){{0, 0, 0}} : ff_fraction(v);
+    return (v.e > 0) ? (FixedThreeWords){{0, 0, 0}} : ff_fraction(v);
 }
 
 // x = +- c 10^q; below 120, and for erf below 9
@@ -361,57 +361,57 @@ static bool fastErf(bool complement, bool xneg, u128 c, int q, int sci, _IDEC_ro
     if (sci < 0) {
         // x 2/sqrt(pi) (1 - x^2/3 + ...), over 2
         FF xf = {{{0, 0, 0}}, 0};
-        F3 a = {{0, 0, 0}};
+        FixedThreeWords a = {{0, 0, 0}};
         if (sci > -40) {
             if (q < -79) return false;
             xf = ff_decimal(c, q);
-            a = f3_shr(xf.m, -xf.e);
+            a = fixedShiftRight(xf.m, -xf.e);
         }
-        F3 u = f3_mul(a, a), p;
+        FixedThreeWords u = fixedMultiply(a, a), p;
         const int n = (int)(sizeof ERF / sizeof ERF[0]);
         int top = (sci < -8) ? 10 : n - 1;
         // 128 bits are enough from term 20 up, which is below 1/20! = 2^-61
-        u128 ut = u128_of(u.w[2], u.w[1]), h = f3_top(ERF[top]);
+        u128 ut = wordsToUnsigned128(u.w[2], u.w[1]), h = fixedTop(ERF[top]);
         int i = top - 1;
-        for (; i >= 20; i--) h = f3_top(ERF[i]) - mulhi128(h, ut);
-        p = (top > 20) ? f3_of(h) : f3_load(ERF[top]);
-        for (; i >= 0; i--) p = f3_sub(f3_load(ERF[i]), f3_mul(p, u));
+        for (; i >= 20; i--) h = fixedTop(ERF[i]) - multiplyHigh128(h, ut);
+        p = (top > 20) ? fixedOf(h) : fixedLoad(ERF[top]);
+        for (; i >= 0; i--) p = fixedSubtract(fixedLoad(ERF[i]), fixedMultiply(p, u));
         FF g = ff_norm(p, 1);
         if (!complement) {
             return (sci > -30) ? fastRound(ff_mul(g, xf), 0, xneg, 165, rnd_mode, pfpsf, res)
                                : fastRound(ff_mul(g, ff_decimal(c, -20)), q + 20, xneg, 165, rnd_mode, pfpsf, res);
         }
         if (sci <= -40) return false;
-        F3 e = f3_half(f3_mul(p, a)), half = {{0, 0, UINT64_C(1) << 63}}; // erf / 4
-        e = f3_add(e, e, &none);                                            // erf / 2
-        return fastRound(ff_norm(xneg ? f3_add(half, e, &none) : f3_sub(half, e), 1), 0, false, 165, rnd_mode, pfpsf, res);
+        FixedThreeWords e = f3_half(fixedMultiply(p, a)), half = {{0, 0, UINT64_C(1) << 63}}; // erf / 4
+        e = fixedAdd(e, e, &none);                                            // erf / 2
+        return fastRound(ff_norm(xneg ? fixedAdd(half, e, &none) : fixedSubtract(half, e), 1), 0, false, 165, rnd_mode, pfpsf, res);
     }
     // erfc(x) = (2h/pi) x e^-x^2 sum a_k / (x^2 + h^2 k^2) - 2 / (e^(2 pi x / h) - 1), h = 0.3,
     // to a relative 2^-155. The sum is p/q, with q kept as 2^-sc per factor, and p as 2^-g too
     // so that p stays below q.
     uint64_t o[5], sq[10], o2[5], t[10];
     toFixed(o, c, q);
-    words_mul(sq, o, 5, o, 5);
+    wordsMultiply(sq, o, 5, o, 5);
     for (int i = 0; i < 5; i++) o2[i] = sq[i + 4];
-    F3 y;
+    FixedThreeWords y;
     int k;
     if ((o2[4] > 14200)) return false;
     FF x = ff_words(o, 5, 256), x2 = ff_words(o2, 5, 256);
     if (!expCore(o2, true, &y, &k)) return false;
     // d = (x^2 + 0.09 k^2) 2^-sc
     int sc = (x2.e < 8) ? 8 : x2.e + 1;
-    F3 xd = f3_shr(x2.m, sc - x2.e), qn = xd;
+    FixedThreeWords xd = fixedShiftRight(x2.m, sc - x2.e), qn = xd;
     int g2 = (sc == 8) ? 10 : 5;
-    F3 pn = f3_shr(f3_load(ERFC_A[0]), g2);
+    FixedThreeWords pn = fixedShiftRight(fixedLoad(ERFC_A[0]), g2);
     uint64_t nine[3] = {UINT64_C(0x0a3d70a3d70a3d71), UINT64_C(0x70a3d70a3d70a3d7), UINT64_C(0x170a3d70a3d70a3d)}; // 0.09
-    F3 h2 = f3_shr(f3_load(nine), sc), b = {{0, 0, 0}}, step = h2, two = f3_add(h2, h2, &none);
+    FixedThreeWords h2 = fixedShiftRight(fixedLoad(nine), sc), b = {{0, 0, 0}}, step = h2, two = fixedAdd(h2, h2, &none);
     const int n = (int)(sizeof ERFC_A / sizeof ERFC_A[0]);
     for (int i = 1; i < n; i++) {
-        b = f3_add(b, step, &none);
-        step = f3_add(step, two, &none);
-        F3 d = f3_add(xd, b, &none);
-        pn = f3_add(f3_mul(pn, d), f3_small_shr(f3_mul(f3_load(ERFC_A[i]), qn), g2), &none);
-        qn = f3_mul(qn, d);
+        b = fixedAdd(b, step, &none);
+        step = fixedAdd(step, two, &none);
+        FixedThreeWords d = fixedAdd(xd, b, &none);
+        pn = fixedAdd(fixedMultiply(pn, d), f3_small_shr(fixedMultiply(fixedLoad(ERFC_A[i]), qn), g2), &none);
+        qn = fixedMultiply(qn, d);
         int z = 64 - bitLen_u64(qn.w[2]);
         if (z > 1) { // at most 9
             qn = f3_small_shl(qn, z - 1);
@@ -420,33 +420,33 @@ static bool fastErf(bool complement, bool xneg, u128 c, int q, int sci, _IDEC_ro
     }
     FF v = ff_mul(ff_norm(pn, g2 - sc), ff_inv(ff_norm(qn, 0)));
     v = ff_mul(v, ff_mul(x, ff_norm(y, 4)));
-    v = ff_mul(v, ff_norm(f3_load(ERFC_2H_PI), 0));
+    v = ff_mul(v, ff_norm(fixedLoad(ERFC_2H_PI), 0));
     // Below 2^-150 of v from 8.1, and below 2^-150 from 5
     if (o[4] < ((complement && !xneg) ? 9u : 5u)) {
         uint64_t w[5];
-        words_mul(t, o, 5, ERFC_2PI_H, 5);
+        wordsMultiply(t, o, 5, ERFC_2PI_H, 5);
         for (int i = 0; i < 5; i++) w[i] = t[i + 4];
-        F3 yw;
+        FixedThreeWords yw;
         int kw;
         if (!expCore(w, true, &yw, &kw)) return false;
         if (k - kw < 46) {
             FF g = ff_norm(yw, 4);
-            F3 e = decimalFraction(g, kw), one = {{~UINT64_C(0), ~UINT64_C(0), ~UINT64_C(0)}};
-            g = ff_mul(g, ff_inv(ff_norm(f3_sub(one, e), 0))); // w / (1 - w)
+            FixedThreeWords e = decimalFraction(g, kw), one = {{~UINT64_C(0), ~UINT64_C(0), ~UINT64_C(0)}};
+            g = ff_mul(g, ff_inv(ff_norm(fixedSubtract(one, e), 0))); // w / (1 - w)
             g.e++;
             if (kw != k) g = ff_mul(g, ff_decimal(1, kw - k));
-            v = ff_norm(f3_sub(v.m, f3_shr(g.m, v.e - g.e)), v.e);
+            v = ff_norm(fixedSubtract(v.m, fixedShiftRight(g.m, v.e - g.e)), v.e);
         }
     }
     if (complement && !xneg) return fastRound(v, k, false, 146, rnd_mode, pfpsf, res);
     // 1 - that, or 2 - that
     if (k < -60) return false;
-    F3 e = f3_half(decimalFraction(v, k)), half = {{0, 0, UINT64_C(1) << 63}};
+    FixedThreeWords e = f3_half(decimalFraction(v, k)), half = {{0, 0, UINT64_C(1) << 63}};
     if (complement) {
-        F3 m = f3_sub((F3){{0, 0, 0}}, e); // (2 - v) / 2
+        FixedThreeWords m = fixedSubtract((FixedThreeWords){{0, 0, 0}}, e); // (2 - v) / 2
         return fastRound(ff_norm(m, 1), 0, false, 146, rnd_mode, pfpsf, res);
     }
-    return fastRound(ff_norm(f3_sub(half, e), 1), 0, xneg, 146, rnd_mode, pfpsf, res);
+    return fastRound(ff_norm(fixedSubtract(half, e), 1), 0, xneg, 146, rnd_mode, pfpsf, res);
 }
 
 #endif

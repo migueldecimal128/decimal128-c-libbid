@@ -14,7 +14,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 words(uint64_t hi, uint64_t lo) {
 static BID_UINT128 whole(bool neg, unsigned v) { return words(((uint64_t)neg << 63) | (UINT64_C(6176) << 49), v); }
 
 PRIM_ALWAYS_INLINE int digits(u128 c) { return digitLen_u128((uint64_t)c, (uint64_t)(c >> 64)); }
-PRIM_ALWAYS_INLINE u128 ten(int k) { return u128_of(p10hi(k), p10lo(k)); }
+PRIM_ALWAYS_INLINE u128 ten(int k) { return wordsToUnsigned128(p10hi(k), p10lo(k)); }
 
 typedef struct {
     u128 c, fracC, whole; // |x| = c 10^q; its distance to the nearest integer, whole, fracC 10^q
@@ -24,7 +24,7 @@ typedef struct {
 
 static Arg split(BID_UINT128 x) {
     Arg a;
-    a.c = u128_of(x.w[BID_HIGH_128W] & BID_HI49, x.w[BID_LOW_128W]);
+    a.c = wordsToUnsigned128(x.w[BID_HIGH_128W] & BID_HI49, x.w[BID_LOW_128W]);
     a.q = bid_qExp(x);
     a.sci = a.q + digits(a.c) - 1;
     a.neg = (x.w[BID_HIGH_128W] >> 63) != 0;
@@ -100,8 +100,8 @@ static bool tinyGamma(const Arg *a, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BI
     } else {
         r = RESIDUE_GT_HALF;
         z--;
-        if (z < ten33()) {
-            z = 10 * ten33() - 1;
+        if (z < fixedTen(33)) {
+            z = 10 * fixedTen(33) - 1;
             e--;
         }
     }
@@ -136,7 +136,7 @@ BID_UINT128 d128bid_tgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfp
         *pfpsf |= 1;
         return words(NAN_HI, 0);
     }
-    if (a.sci > 3) return d128bid_wide_result(a.neg && !a.odd, ten33(), a.neg ? -9000 : 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
+    if (a.sci > 3) return d128bid_wide_result(a.neg && !a.odd, fixedTen(33), a.neg ? -9000 : 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
     if (a.isInt) {
         unsigned n = (a.q < 0) ? (unsigned)bid_divPow10Wide(a.c, (-a.q > 38) ? 38 : -a.q, &(bool){false})
                                : (unsigned)a.c * (unsigned)p10lo(a.q);
@@ -152,7 +152,7 @@ BID_UINT128 d128bid_tgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfp
                     e++;
                 }
             }
-            for (; (e > 0) && (m < ten33()); e--) m *= 10;
+            for (; (e > 0) && (m < fixedTen(33)); e--) m *= 10;
             return bid_make((int64_t)m, (int64_t)(((uint64_t)(e + 6176) << 49) | (uint64_t)(m >> 64)));
         }
     }
@@ -177,7 +177,7 @@ BID_UINT128 d128bid_lgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfp
         }
         if ((a.sci == 0) && atLeast(&a, 1) && !atLeast(&a, 3)) return whole(false, 0);
     }
-    if (a.sci > 6141) return d128bid_wide_result(false, ten33(), 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
+    if (a.sci > 6141) return d128bid_wide_result(false, fixedTen(33), 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
     if (fastGamma(true, a.neg, a.c, a.q, a.sci, a.fracC, a.whole, a.up, a.odd, rnd_mode, pfpsf, &res)) return res;
     return d128bid_base2FloatGamma(true, a.neg, a.c, a.q, a.fracC, a.q, a.odd, rnd_mode, pfpsf);
 }
@@ -194,7 +194,7 @@ BID_UINT128 d128bid_erf(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf)
     Arg a = split(x);
     // 1 - erf(9) is below 10^-36
     if ((a.sci > 0) || ((a.sci == 0) && atLeast(&a, 9))) {
-        return d128bid_wide_result(a.neg, 10 * ten33() - 1, -34, RESIDUE_GT_HALF, rnd_mode, pfpsf);
+        return d128bid_wide_result(a.neg, 10 * fixedTen(33) - 1, -34, RESIDUE_GT_HALF, rnd_mode, pfpsf);
     }
     if (fastErf(false, a.neg, a.c, a.q, a.sci, rnd_mode, pfpsf, &res)) return res;
     return d128bid_base2FloatErf(false, a.neg, a.c, a.q, rnd_mode, pfpsf);
@@ -208,14 +208,14 @@ BID_UINT128 d128bid_erfc(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
     BID_UINT128 res;
     Arg a = split(x);
     if (a.sci < -36) { // 1 - 1.13 x
-        return a.neg ? d128bid_wide_result(false, ten33(), -33, RESIDUE_LT_HALF, rnd_mode, pfpsf)
-                     : d128bid_wide_result(false, 10 * ten33() - 1, -34, RESIDUE_GT_HALF, rnd_mode, pfpsf);
+        return a.neg ? d128bid_wide_result(false, fixedTen(33), -33, RESIDUE_LT_HALF, rnd_mode, pfpsf)
+                     : d128bid_wide_result(false, 10 * fixedTen(33) - 1, -34, RESIDUE_GT_HALF, rnd_mode, pfpsf);
     }
     if (a.neg && ((a.sci > 0) || ((a.sci == 0) && atLeast(&a, 9)))) {
-        return d128bid_wide_result(false, 2 * ten33() - 1, -33, RESIDUE_GT_HALF, rnd_mode, pfpsf);
+        return d128bid_wide_result(false, 2 * fixedTen(33) - 1, -33, RESIDUE_GT_HALF, rnd_mode, pfpsf);
     }
     if ((a.sci > 2) || ((a.sci == 2) && !a.neg && atLeast(&a, 120))) { // below 10^-6250
-        return d128bid_wide_result(false, ten33(), -9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
+        return d128bid_wide_result(false, fixedTen(33), -9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
     }
     if (fastErf(true, a.neg, a.c, a.q, a.sci, rnd_mode, pfpsf, &res)) return res;
     return d128bid_base2FloatErf(true, a.neg, a.c, a.q, rnd_mode, pfpsf);

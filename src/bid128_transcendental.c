@@ -198,7 +198,7 @@ static BID_UINT128 exactResult(bool resultNeg, u128 coeff, int e, int q, bool yn
 }
 
 // v * 10 if v is below a tenth, and then 1 less in *e
-PRIM_ALWAYS_INLINE F3 atLeastTenth(F3 v, int *e) {
+PRIM_ALWAYS_INLINE FixedThreeWords atLeastTenth(FixedThreeWords v, int *e) {
     if (v.w[2] >= UINT64_C(0x1999999999999999)) return v;
     (*e)--;
     u128 t = (u128)v.w[0] * 10;
@@ -215,15 +215,15 @@ static PRIM_NOINLINE bool powWhole(u128 c, int q, int digits, uint64_t n, bool r
     // x = v 10^(q + digits), with v from 0.1 to 1
     c *= bid_ten(34 - digits);
     uint64_t cw[2] = {(uint64_t)c, (uint64_t)(c >> 64)}, p[5], w[5];
-    words_mul(p, FIXED_TENTH34, 3, cw, 2);
-    F3 x, v;
+    wordsMultiply(p, FIXED_TENTH34, 3, cw, 2);
+    FixedThreeWords x, v;
     for (int i = 0; i < 3; i++) x.w[i] = (p[i + 1] >> 48) | (p[i + 2] << 16);
     v = x;
     int e = 0; // the power so far, of v, is v 10^e
     for (int i = bitLen_u64(n) - 2; i >= 0; i--) {
         e *= 2;
-        v = atLeastTenth(f3_sqr(v), &e);
-        if (((n >> i) & 1) != 0) v = atLeastTenth(f3_mul(v, x), &e);
+        v = atLeastTenth(fixedSquare(v), &e);
+        if (((n >> i) & 1) != 0) v = atLeastTenth(fixedMultiply(v, x), &e);
     }
     // The relative error, in 2^-192: that of x is below 12, as it is at least a tenth. A square or
     // product drops less than 1 from a value that is at least a hundredth, so less than 101. Squaring
@@ -231,12 +231,12 @@ static PRIM_NOINLINE bool powWhole(u128 c, int q, int digits, uint64_t n, bool r
     // below 12 n + 2 101 n, which is 214 n. That is below 2^-174 for n up to 1000, and below 2^-61
     // of a unit in the last place.
     uint64_t ten[2] = {p10lo(34), p10hi(34)};
-    words_mul(w, v.w, 3, ten, 2);
-    u128 z = u128_of(w[4], w[3]), fr = u128_of(w[2], w[1]), gap = (u128)1 << (128 - 60), half = (u128)1 << 127;
+    wordsMultiply(w, v.w, 3, ten, 2);
+    u128 z = wordsToUnsigned128(w[4], w[3]), fr = wordsToUnsigned128(w[2], w[1]), gap = (u128)1 << (128 - 60), half = (u128)1 << 127;
     if ((fr + gap < 2 * gap) || (fr - half + gap < 2 * gap)) return false;
     int e10 = e + (int)n * (q + digits) - 34;
     // The last exponent in range is left out, for rounding up to the next.
-    if ((z < ten33()) || (e10 < -6176) || (e10 > 6110)) return false;
+    if ((z < fixedTen(33)) || (e10 < -6176) || (e10 > 6110)) return false;
     *res = fixed_result(z, fr >= half, resultNeg, e10, rnd_mode, pfpsf);
     return true;
 }
@@ -291,7 +291,7 @@ BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
         addMultiple(m, FIXED_LN2, 0, e);
         lnCore(v, m);
         lneg = (int64_t)m[3] < 0;
-        if (lneg) words_negate(m, 4);
+        if (lneg) wordsNegate(m, 4);
     }
     bool neg = lneg != yneg;
     double size = 0;
@@ -302,30 +302,30 @@ BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
         size = 1e9;
     }
     if (size > 14300) { // beyond the range
-        return d128bid_wide_result(resultNeg, ten33(), (neg) ? -9000 : 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
+        return d128bid_wide_result(resultNeg, fixedTen(33), (neg) ? -9000 : 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
     }
     if (size < 1e-36) return d128bid_nudge(resultNeg, 1, 0, !neg, rnd_mode, pfpsf);
     // u with 256 fraction bits. The error of ln x is below 2^-189, or 2^-172 of it as ln x is at
     // least 2^-17, and u is below 2^14, so e^u is off by less than 2^-45 of a unit in the last place.
     uint64_t p[7], w[11], o[5], ycw[2] = {(uint64_t)yc, (uint64_t)(yc >> 64)};
     p[0] = 0; // 64 more fraction bits
-    words_mul(p + 1, m, 4, ycw, 2);
+    wordsMultiply(p + 1, m, 4, ycw, 2);
     shift += 64;
     if (yq >= 0) {
         uint64_t t[4];
         pow10_4(yq, &t[0], &t[1], &t[2], &t[3]);
-        words_mul(w, p, 7, t, 4);
+        wordsMultiply(w, p, 7, t, 4);
     } else {
         int j = (15 - yq) >> 4;
         uint64_t tens = p10lo(16 * j + yq), s[7];
-        words_mul(w, p, 7, &tens, 1);
+        wordsMultiply(w, p, 7, &tens, 1);
         // The lowest word is 0, and the highest too: m yc < 2^240 2^113, and 10^15 more fits.
         for (int i = 0; i < 7; i++) s[i] = w[i + 1];
         shift -= 64;
-        words_mul(w, s, 7, FIXED_P10[j], 4);
+        wordsMultiply(w, s, 7, FIXED_P10[j], 4);
         shift += FIXED_P10_SHIFT[j];
     }
-    words_shr(o, 5, w, 11, shift - 256);
+    wordsShiftRight(o, 5, w, 11, shift - 256);
     BID_UINT128 res;
     if (expFixed(o, neg, 0, false, resultNeg, 42, rnd_mode, pfpsf, &res)) return res;
     if (powExact(c, q, yneg, yc, yq, &coeff, &e)) {
