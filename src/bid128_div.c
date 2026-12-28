@@ -21,10 +21,10 @@ static int imax3(int a, int b, int c) {
     return (m > c) ? m : c;
 }
 
-// digitLen_word is the number of decimal digits of c (0 for 0): the estimate from
+// digitLen_u64 is the number of decimal digits of c (0 for 0): the estimate from
 // the bit length is the count or one short, and it is short exactly when
 // c - 10^t does not borrow.
-static inline int digitLen_word(uint64_t c) {
+static inline int digitLen_u64(uint64_t c) {
     int t = (bitLen_u64(c) * 1233) >> 12;
     uint64_t z;
     uint64_t b = subBorrow64(0, c, (uint64_t)pow10_128_dw0(t), &z);
@@ -239,7 +239,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 divWordsBody(BID_UINT128 x, BID_UINT128 y, _IDEC_
     }
     int64_t signBit = ((int64_t)x.w[BID_HIGH_128W] ^ (int64_t)y.w[BID_HIGH_128W]) & BID_SIGN; // the quotient's sign, at bit 49
     int exp = bid_qExp(x) - bid_qExp(y);                           // the preferred exponent
-    int db = digitLen_word(b);
+    int db = digitLen_u64(b);
 
     if (b == (uint64_t)pow10_128_dw0(db - 1)) {
         // A power of ten.
@@ -290,7 +290,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 divWordsBody(BID_UINT128 x, BID_UINT128 y, _IDEC_
     if (xhi == 0) {
         // One-word dividend: whichever coefficient is shorter is scaled by the
         // difference in digits, the other by 10^0.
-        int e = db - digitLen_word(a);
+        int e = db - digitLen_u64(a);
         int ea = (e < 0) ? 0 : e;
         int eb = (-e < 0) ? 0 : -e;
         uint64_t ah, bh;

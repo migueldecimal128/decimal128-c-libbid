@@ -112,7 +112,7 @@ static bool roundWords(Fixed192 m, int sh, int e10, int window, bool neg, _IDEC_
 
 // fn of pi g, g = o / 2^sh in (0, 1/4], o of no words (at most 10) and at least 2^255, its relative
 // error below 2^-rel.
-static bool trigPiOfWords(TrigPiFunction fn, bool neg, const uint64_t *o, int no, int sh, int rel, _IDEC_round rnd_mode,
+static bool trigPiOfU64Array(TrigPiFunction fn, bool neg, const uint64_t *o, int no, int sh, int rel, _IDEC_round rnd_mode,
                           _IDEC_flags *pfpsf, BID_UINT128 *res) {
     // sin pi g = sn / 2^(192 + zs), vers pi g = vs / 2^192
     Fixed192 sn, vs, p, q;
@@ -214,12 +214,12 @@ static bool trigPiOfFraction(TrigPiFunction fn, bool neg, const uint64_t g[10], 
     if (rel > 250) rel = 250;
     uint64_t a4[4], o[9];
     shr_u64Array(a4, 4, g, 10, bits - 256); // the top 256 bits, low by below 2^-255 of them
-    if (k == 0) return trigPiOfWords(fn, neg, a4, 4, 768 + a - bits, rel, rnd_mode, pfpsf, res);
+    if (k == 0) return trigPiOfU64Array(fn, neg, a4, 4, 768 + a - bits, rel, rnd_mode, pfpsf, res);
     int j = (15 + k) >> 4;
     uint64_t m = p10lo(16 * j - k), t5[5];
     mul_u64Array(t5, a4, 4, &m, 1);
     mul_u64Array(o, t5, 5, FIXED_P10[j], 4);
-    return trigPiOfWords(fn, neg, o, 9, FIXED_P10_SHIFT[j] + 768 + a - bits, rel, rnd_mode, pfpsf, res);
+    return trigPiOfU64Array(fn, neg, o, 9, FIXED_P10_SHIFT[j] + 768 + a - bits, rel, rnd_mode, pfpsf, res);
 }
 
 bool d128bid_fixed_trig(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {

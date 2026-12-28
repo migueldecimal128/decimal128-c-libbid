@@ -11,7 +11,7 @@
 
 #include "Compiler.h"
 #include "D128ArithCompare.h"
-#include "DivPow10WordReciprocal.h" // udiv128_pow10: divides by 10^k with reciprocal multiplies
+#include "DivPow10U64Reciprocal.h" // udiv128_pow10: divides by 10^k with reciprocal multiplies
 #include "FinalizeTte.h"
 
 #define BID_SIGN INT64_MIN
