@@ -16,7 +16,7 @@ static PRIM_NOINLINE BID_UINT128 expSpecial(BID_UINT128 x, _IDEC_flags *pfpsf) {
 // The ends of the range, inputs extremely close to 0, and undecided results. Not for exact ones.
 static PRIM_NOINLINE BID_UINT128 expSlow(FixedFn fn, bool neg, u128 c, int q, int sci, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     if (sci < -35) return d128bid_nudge(false, 1, 0, !neg, rnd_mode, pfpsf);
-    if (sci > 4) return d128bid_wide_result(false, fixedTen(33), neg ? -9000 : 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
+    if (sci > 4) return d128bid_wide_result(false, powerOfTen128(33), neg ? -9000 : 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
     return d128bid_base2FloatExp(fn, neg, c, q, rnd_mode, pfpsf);
 }
 
@@ -26,12 +26,12 @@ BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
 BID_UINT128 d128bid_exp(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[BID_LOW_128W], c1 = x.w[BID_HIGH_128W] & BID_HI49;
     if (!bid_admit(x) || ((c0 | c1) == 0)) return expSpecial(x, pfpsf);
-    u128 c = wordsToUnsigned128(c1, c0);
+    u128 c = pack_128_64x64(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
     bool neg = (x.w[BID_HIGH_128W] >> 63) != 0;
     if ((sci > 4) || (sci < -35)) return expSlow(FIXED_EXP, neg, c, q, sci, rnd_mode, pfpsf);
     uint64_t o[5];
-    toFixed(o, c, q);
+    ofDecimal_fixed64_256(o, c, q);
     BID_UINT128 res;
     if (o[4] > 14200) return expSlow(FIXED_EXP, neg, c, q, sci, rnd_mode, pfpsf);
     if (expFixed(o, neg, 0, false, false, 74, rnd_mode, pfpsf, &res)) return res;
@@ -62,16 +62,16 @@ static PRIM_NOINLINE BID_UINT128 exp2Whole(int n, _IDEC_round rnd_mode, _IDEC_fl
 BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[BID_LOW_128W], c1 = x.w[BID_HIGH_128W] & BID_HI49;
     if (!bid_admit(x) || ((c0 | c1) == 0)) return expSpecial(x, pfpsf);
-    u128 c = wordsToUnsigned128(c1, c0);
+    u128 c = pack_128_64x64(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
     bool neg = (x.w[BID_HIGH_128W] >> 63) != 0;
     if (sci > 4) return expSlow(FIXED_EXP2, neg, c, q, sci, rnd_mode, pfpsf);
     if (sci < -35) { // within 10^-35 of 1, so nearer to it than to a half unit
-        return neg ? fixed_result(10 * fixedTen(33) - 1, true, false, -34, rnd_mode, pfpsf)
-                   : fixed_result(fixedTen(33), false, false, -33, rnd_mode, pfpsf);
+        return neg ? fixed_result(10 * powerOfTen128(33) - 1, true, false, -34, rnd_mode, pfpsf)
+                   : fixed_result(powerOfTen128(33), false, false, -33, rnd_mode, pfpsf);
     }
     if ((sci >= 0) && (sci <= 2) && (q >= -33)) {
-        u128 unit = wordsToUnsigned128(p10hi((q < 0) ? -q : 0), p10lo((q < 0) ? -q : 0));
+        u128 unit = pack_128_64x64(p10hi((q < 0) ? -q : 0), p10lo((q < 0) ? -q : 0));
         u128 whole = c * p10lo((q < 0) ? 0 : q);
         if (q < 0) {
             uint64_t q0, q1, r0, r1; // c is below 10^34, so the quotient is below 2^120
@@ -84,8 +84,8 @@ BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
     }
     // |x| ln 2. It is low by less than 2^-240.
     uint64_t o[5], p[9];
-    toFixed(o, c, q);
-    wordsMultiply(p, o, 5, FIXED_LN2, 4);
+    ofDecimal_fixed64_256(o, c, q);
+    mul_u64Array(p, o, 5, FIXED_LN2, 4);
     for (int i = 0; i < 5; i++) o[i] = p[i + 4];
     BID_UINT128 res;
     if (o[4] > 14200) return expSlow(FIXED_EXP2, neg, c, q, sci, rnd_mode, pfpsf);
@@ -99,13 +99,13 @@ BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
 BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[BID_LOW_128W], c1 = x.w[BID_HIGH_128W] & BID_HI49;
     if (!bid_admit(x) || ((c0 | c1) == 0)) return expSpecial(x, pfpsf);
-    u128 c = wordsToUnsigned128(c1, c0);
+    u128 c = pack_128_64x64(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
     bool neg = (x.w[BID_HIGH_128W] >> 63) != 0;
     if (sci > 3) return expSlow(FIXED_EXP10, neg, c, q, 5, rnd_mode, pfpsf);
     if (sci < -35) { // within 10^-35 ln 10 of 1, so nearer to it than to a half unit
-        return neg ? fixed_result(10 * fixedTen(33) - 1, true, false, -34, rnd_mode, pfpsf)
-                   : fixed_result(fixedTen(33), false, false, -33, rnd_mode, pfpsf);
+        return neg ? fixed_result(10 * powerOfTen128(33) - 1, true, false, -34, rnd_mode, pfpsf)
+                   : fixed_result(powerOfTen128(33), false, false, -33, rnd_mode, pfpsf);
     }
     // A whole x is the only exact one, and there is no half way.
     if ((sci >= 0) && (q >= -33)) {
@@ -114,7 +114,7 @@ BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
         if (whole) {
             w = c0 * p10lo(q);
         } else if (((unsigned)c0 & ((1u << ((-q < 31) ? -q : 31)) - 1)) == 0) { // 2^-q divides c
-            u128 unit = wordsToUnsigned128(p10hi(-q), p10lo(-q));
+            u128 unit = pack_128_64x64(p10hi(-q), p10lo(-q));
             uint64_t q1, r0, r1; // c is below 10^34, so the quotient is below 2^120
             divRemPow10_recip128((uint64_t)c, (uint64_t)(c >> 64), -q, &w, &q1, &r0, &r1);
             whole = w * unit == c;
@@ -128,16 +128,16 @@ BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
         }
     }
     uint64_t o[5], p[9];
-    toFixed(o, c, q);
+    ofDecimal_fixed64_256(o, c, q);
     // x = n + the fraction, which is then at least 0
     int n = (int)o[4];
     if (neg) {
         n = -n - ((o[0] | o[1] | o[2] | o[3]) != 0);
-        wordsNegate(o, 4);
+        neg_u64Array(o, 4);
     }
     if ((n > 6144) || (n < -6144)) return expSlow(FIXED_EXP10, neg, c, q, sci, rnd_mode, pfpsf);
     // Times ln 10. The error is below 2^-240.
-    wordsMultiply(p, o, 4, FIXED_LN10, 4);
+    mul_u64Array(p, o, 4, FIXED_LN10, 4);
     uint64_t carry = 0;
     u128 t;
     for (int i = 0; i < 4; i++) { // FIXED_LN10 is ln 10 - 2
@@ -156,21 +156,21 @@ BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
 // zeros. The error is below 2^-187 of the result.
 static PRIM_NOINLINE BID_UINT128 expm1Near0(bool neg, u128 c, int q, int sci, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t p[7], carry = 0;
-    int sh = wordsDecimal(p, c, q), top = 6;
+    int sh = ofDecimal_u64Array(p, c, q), top = 6;
     while (p[top] == 0) top--;
     int cut = 64 * top + bitLen_u64(p[top]) - 192;
-    FixedThreeWords z, f; // |x| = z / 2^(192 + g), and the same as a fraction
-    wordsShiftRight(z.w, 3, p, 7, cut);
+    Fixed192 z, f; // |x| = z / 2^(192 + g), and the same as a fraction
+    shr_u64Array(z.w, 3, p, 7, cut);
     int g = sh - cut - 192;
-    wordsShiftRight(f.w, 3, z.w, 3, g);
-    FixedThreeWords h = fixedLoad(FIXED_FACT[13]);
+    shr_u64Array(f.w, 3, z.w, 3, g);
+    Fixed192 h = load_fixed192(FIXED_FACT[13]);
     for (int n = 12; n >= 2; n--) {
-        FixedThreeWords t = fixedMultiply(h, f);
-        h = neg ? fixedSubtract(fixedLoad(FIXED_FACT[n]), t) : fixedAdd(fixedLoad(FIXED_FACT[n]), t, &carry);
+        Fixed192 t = mul_fixed192(h, f);
+        h = neg ? sub_fixed192(load_fixed192(FIXED_FACT[n]), t) : add_fixed192(load_fixed192(FIXED_FACT[n]), t, &carry);
     }
-    FixedThreeWords t = fixedMultiply(z, fixedMultiply(f, h));
+    Fixed192 t = mul_fixed192(z, mul_fixed192(f, h));
     carry = 0;
-    FixedThreeWords y = neg ? fixedSubtract(z, t) : fixedAdd(z, t, &carry);
+    Fixed192 y = neg ? sub_fixed192(z, t) : add_fixed192(z, t, &carry);
     uint64_t m[4] = {y.w[0], y.w[1], y.w[2], carry};
     BID_UINT128 res;
     if (d128bid_fixed_round(m, 4, 192 + g, sci, neg, 70, rnd_mode, pfpsf, &res)) return res;
@@ -189,7 +189,7 @@ BID_UINT128 d128bid_expm1(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
         if (bid_isInf(x) && ((x.w[BID_HIGH_128W] >> 63) != 0)) return bid_pack((uint64_t)BID_SIGN, 6176, 1);
         return bid_isInf(x) ? bid_canonical(x) : bid_pack(x.w[BID_HIGH_128W] & (uint64_t)BID_SIGN, 6176, 0);
     }
-    u128 c = wordsToUnsigned128(c1, c0);
+    u128 c = pack_128_64x64(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
     bool neg = (x.w[BID_HIGH_128W] >> 63) != 0;
     if (sci < -35) return d128bid_nudge(neg, c, q, !neg, rnd_mode, pfpsf); // x + x^2 / 2
@@ -197,7 +197,7 @@ BID_UINT128 d128bid_expm1(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
         return neg ? d128bid_nudge(true, 1, 0, false, rnd_mode, pfpsf) : expSlow(FIXED_EXPM1, neg, c, q, sci, rnd_mode, pfpsf);
     }
     uint64_t o[5];
-    toFixed(o, c, q);
+    ofDecimal_fixed64_256(o, c, q);
     if ((o[4] == 0) && ((o[3] >> 48) == 0)) return expm1Near0(neg, c, q, sci, rnd_mode, pfpsf);
     BID_UINT128 res;
     if (neg ? (o[4] >= 85) : (o[4] >= 77)) {
@@ -205,7 +205,7 @@ BID_UINT128 d128bid_expm1(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
         if ((o[4] <= 14200) && expFixed(o, false, 0, true, false, 74, rnd_mode, pfpsf, &res)) return res;
         return expSlow(FIXED_EXPM1, neg, c, q, sci, rnd_mode, pfpsf);
     }
-    FixedThreeWords y;
+    Fixed192 y;
     int k;
     if (!expCore(o, neg, &y, &k)) return expSlow(FIXED_EXPM1, neg, c, q, sci, rnd_mode, pfpsf);
     // |e^x - 1|, 192 fraction bits. The error is below 2^-185 (e^x), and |x| is at least 2^-16, so
@@ -214,18 +214,18 @@ BID_UINT128 d128bid_expm1(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
     int guess;
     if (k >= 0) {
         uint64_t ten[2] = {p10lo(k), p10hi(k)}, w[5];
-        wordsMultiply(w, y.w, 3, ten, 2);
+        mul_u64Array(w, y.w, 3, ten, 2);
         for (int i = 0; i < 6; i++) m[i] = ((i < 5) ? w[i] << 4 : 0) | ((i > 0) ? w[i - 1] >> 60 : 0);
-        u128 whole = wordsToUnsigned128(m[4], m[3]) - 1;
+        u128 whole = pack_128_64x64(m[4], m[3]) - 1;
         m[3] = (uint64_t)whole;
         m[4] = (uint64_t)(whole >> 64);
         guess = (k > 0) ? k : (sci < 0) ? sci : 0;
     } else {
         int j = (15 - k) >> 4;
         uint64_t unit = p10lo(16 * j + k), scaled[4], w[8], b = 0;
-        wordsMultiply(scaled, y.w, 3, &unit, 1);
-        wordsMultiply(w, scaled, 4, FIXED_P10[j], 4);
-        wordsShiftRight(m, 3, w, 8, 188 + FIXED_P10_SHIFT[j] - 192);
+        mul_u64Array(scaled, y.w, 3, &unit, 1);
+        mul_u64Array(w, scaled, 4, FIXED_P10[j], 4);
+        shr_u64Array(m, 3, w, 8, 188 + FIXED_P10_SHIFT[j] - 192);
         for (int i = 0; i < 3; i++) b = subBorrow64(b, 0, m[i], &m[i]);
         guess = (sci < 0) ? sci : -1;
     }

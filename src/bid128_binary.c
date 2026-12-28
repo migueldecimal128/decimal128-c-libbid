@@ -42,7 +42,7 @@ PRIM_ALWAYS_INLINE bool roundsUp(Round round, bool neg, bool odd, bool inexact, 
 
 // m * 2^e, rounded, for 2^63 <= m < 2^64.
 PRIM_ALWAYS_INLINE BID_UINT128 fromBinary(uint64_t sign, uint64_t m, int e, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    const u128 ten34 = 10 * fixedTen(33);
+    const u128 ten34 = 10 * powerOfTen128(33);
     // Exact values keep the exponent 0, or the largest one that holds them.
     int zeros = __builtin_ctzll(m);
     int a = -(e + zeros);
@@ -56,7 +56,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 fromBinary(uint64_t sign, uint64_t m, int e, _IDE
     } else if (a <= 48) {
         // 10^a is exact in the table, so 5^a is too.
         const uint64_t *p = binaryP10(a);
-        u128 five = wordsToUnsigned128(p[2], p[1]) >> (127 - (floorLog2Of10(a) - a));
+        u128 five = pack_128_64x64(p[2], p[1]) >> (127 - (floorLog2Of10(a) - a));
         u128 high = (five >> 64) * (m >> zeros);
         if ((high >> 49) == 0) {
             u128 c = (high << 64) + (u128)(uint64_t)five * (m >> zeros);
@@ -87,7 +87,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 fromBinary(uint64_t sign, uint64_t m, int e, _IDE
         int half = (rest > halfway) - (rest < halfway);
         q += roundsUp(shim_round(rnd_mode), sign != 0, (q & 1) != 0, inexact, half);
         if (q == ten34) {
-            q = fixedTen(33);
+            q = powerOfTen128(33);
             d++;
         }
         *pfpsf |= inexact ? BID_INEXACT : 0;
@@ -102,7 +102,7 @@ static BID_UINT128 fromBinarySpecial(uint64_t sign, bool isInf, bool quiet, uint
     }
     *pfpsf |= quiet ? 0 : BID_INVALID;
     u128 payload = (u128)fraction << 46; // at the top of 110 bits
-    if (payload >= fixedTen(33)) {
+    if (payload >= powerOfTen128(33)) {
         payload = 0;
     }
     return bid_make((int64_t)payload, (int64_t)(sign | BID_NAN_HI | (uint64_t)(payload >> 64)));
@@ -158,7 +158,7 @@ PRIM_ALWAYS_INLINE uint64_t toBinary(BID_UINT128 x, int bits, int emax, _IDEC_ro
         }
         *pfpsf |= bid_isSNaN(x) ? BID_INVALID : 0;
         x = bid_canonical(x);
-        u128 payload = wordsToUnsigned128(x.w[BID_HIGH_128W] & ((UINT64_C(1) << 46) - 1), x.w[BID_LOW_128W]);
+        u128 payload = pack_128_64x64(x.w[BID_HIGH_128W] & ((UINT64_C(1) << 46) - 1), x.w[BID_LOW_128W]);
         return infinity | (UINT64_C(1) << (bits - 2)) | (uint64_t)(payload >> (112 - bits));
     }
     if (bid_isZero(x)) {

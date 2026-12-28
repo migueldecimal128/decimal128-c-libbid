@@ -22,14 +22,14 @@ typedef enum { BASE_E, BASE_2, BASE_10 } Base;
 // s = s / ln 2, half as large: 1 / ln 2 < 2, taken with 255 fraction bits
 PRIM_ALWAYS_INLINE void divideByLn2(uint64_t s[4]) {
     uint64_t p[8];
-    wordsMultiply(p, s, 4, FIXED_INVLN2_511 + 4, 4);
+    mul_u64Array(p, s, 4, FIXED_INVLN2_511 + 4, 4);
     for (int i = 0; i < 4; i++) s[i] = p[i + 4];
 }
 
 // s = s / ln 10
 PRIM_ALWAYS_INLINE void divideByLn10(uint64_t s[4]) {
     uint64_t p[8];
-    wordsMultiply(p, s, 4, FIXED_INVLN10_512 + 4, 4);
+    mul_u64Array(p, s, 4, FIXED_INVLN10_512 + 4, 4);
     for (int i = 0; i < 4; i++) s[i] = p[i + 4];
 }
 
@@ -99,12 +99,12 @@ PRIM_ALWAYS_INLINE BID_UINT128 wholeResult(int n) {
 PRIM_ALWAYS_INLINE BID_UINT128 logAny(Base base, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[BID_LOW_128W], c1 = x.w[BID_HIGH_128W] & BID_HI49;
     if (!bid_admit(x) || ((c0 | c1) == 0) || ((x.w[BID_HIGH_128W] >> 63) != 0)) return logSpecial(x, pfpsf);
-    u128 c = wordsToUnsigned128(c1, c0);
+    u128 c = pack_128_64x64(c1, c0);
     int q = bid_qExp(x), n;
     BID_UINT128 res;
     if ((base == BASE_10) && powerOfTen(c, q, &n)) return wholeResult(n);
     if ((q <= 0) && (q >= -34)) {
-        u128 one = wordsToUnsigned128(p10hi(-q), p10lo(-q));
+        u128 one = pack_128_64x64(p10hi(-q), p10lo(-q));
         bool below = c < one;
         u128 d = below ? one - c : c - one;
         if (d == 0) return wholeResult(0);
@@ -123,7 +123,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 logAny(Base base, BID_UINT128 x, _IDEC_round rnd_
     // 2^-62 of a unit in the last place. For log10 both are smaller by ln 10, but for the last
     // bit lost by the division.
     bool neg = (int64_t)s[3] < 0;
-    if (neg) wordsNegate(s, 4);
+    if (neg) neg_u64Array(s, 4);
     if (base == BASE_10) divideByLn10(s);
     if (base == BASE_2) {
         divideByLn2(s);
@@ -178,7 +178,7 @@ BID_UINT128 d128bid_log1p(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
 BID_UINT128 d128bid_log1p(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t c0 = x.w[BID_LOW_128W], c1 = x.w[BID_HIGH_128W] & BID_HI49;
     if (!bid_admit(x) || ((c0 | c1) == 0)) return log1pSpecial(x, true, rnd_mode, pfpsf);
-    u128 c = wordsToUnsigned128(c1, c0);
+    u128 c = pack_128_64x64(c1, c0);
     int q = bid_qExp(x), sci = q + digitLen_u128(c0, c1) - 1;
     bool neg = (x.w[BID_HIGH_128W] >> 63) != 0;
     if (sci < -35) return d128bid_nudge(neg, c, q, neg, rnd_mode, pfpsf); // x - x^2 / 2
@@ -202,7 +202,7 @@ BID_UINT128 d128bid_log1p(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
         uint64_t t[4], b = 1;
         pow10_4(q, &t[0], &t[1], &t[2], &t[3]);
         uint64_t cw[2] = {c0, c1};
-        wordsMultiply(w, cw, 2, t, 4);
+        mul_u64Array(w, cw, 2, t, 4);
         for (int i = 0; i < 3; i++) b = addCarry64(b, w[i], 0, &w[i]);
         q = 0;
     }
@@ -211,13 +211,13 @@ BID_UINT128 d128bid_log1p(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
     while (w[top] == 0) top--;
     int e = 64 * top + bitLen_u64(w[top]) - 1;
     uint64_t v[3], wide[6] = {0, 0, 0, w[0], w[1], w[2]}, s[4] = {0};
-    wordsShiftRight(v, 3, wide, 6, e);
+    shr_u64Array(v, 3, wide, 6, e);
     addMultiple(s, FIXED_LN10, 2, q);
     addMultiple(s, FIXED_LN2, 0, e);
     lnCore(v, s);
     // The error is as for log.
     bool minus = (int64_t)s[3] < 0;
-    if (minus) wordsNegate(s, 4);
+    if (minus) neg_u64Array(s, 4);
     int guess = firstDigit(s);
     if (!d128bid_fixed_round(s, 4, 192, guess, minus, 58, rnd_mode, pfpsf, &res)) {
         d128bid_fixed_round(s, 4, 192, guess, minus, 0, rnd_mode, pfpsf, &res);

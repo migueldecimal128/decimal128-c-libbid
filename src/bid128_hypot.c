@@ -33,7 +33,7 @@ static PRIM_NOINLINE BID_UINT128 hypotSpecial(BID_UINT128 x, BID_UINT128 y, _IDE
 static void timesPow10(uint64_t r[4], u128 c, int k) { // below 2^256
     uint64_t t[4], p[6], cw[2] = {(uint64_t)c, (uint64_t)(c >> 64)};
     pow10_4(k, &t[0], &t[1], &t[2], &t[3]);
-    wordsMultiply(p, t, 4, cw, 2);
+    mul_u64Array(p, t, 4, cw, 2);
     for (int i = 0; i < 4; i++) r[i] = p[i];
 }
 
@@ -48,24 +48,24 @@ static bool rootExact(uint64_t r[3], const uint64_t n[6]) {
         uint64_t hi = (i >= ws) ? n[i - ws] : 0, lo = (i - 1 >= ws) ? n[i - ws - 1] : 0;
         m[i] = (bs == 0) ? hi : ((hi << bs) | (lo >> (64 - bs)));
     }
-    FixedThreeWords a = fixedLoad(m + 3);
+    Fixed192 a = load_fixed192(m + 3);
     // q = 1 / (2 sqrt a), in (1/2, 1]: from 50 bits by two Newton steps
     double d = 0.5 / sqrt((double)a.w[2] * 0x1p-64);
-    FixedThreeWords q = {{0, 0, (d >= 0.99999999999999) ? ~UINT64_C(0) : (uint64_t)(d * 0x1p64)}}, quarter = {{0, 0, UINT64_C(1) << 62}};
+    Fixed192 q = {{0, 0, (d >= 0.99999999999999) ? ~UINT64_C(0) : (uint64_t)(d * 0x1p64)}}, quarter = {{0, 0, UINT64_C(1) << 62}};
     uint64_t none;
     for (int i = 0; i < 2; i++) {
-        FixedThreeWords u = fixedMultiply(fixedSquare(q), a); // near 1/4
+        Fixed192 u = mul_fixed192(sqr_fixed192(q), a); // near 1/4
         bool low = u.w[2] < quarter.w[2];
-        FixedThreeWords t = low ? fixedSubtract(quarter, u) : fixedSubtract(u, quarter);
-        t = fixedMultiply(t, q);
-        t = fixedAdd(t, t, &none);
-        q = low ? fixedAdd(q, t, &none) : fixedSubtract(q, t);
+        Fixed192 t = low ? sub_fixed192(quarter, u) : sub_fixed192(u, quarter);
+        t = mul_fixed192(t, q);
+        t = add_fixed192(t, t, &none);
+        q = low ? add_fixed192(q, t, &none) : sub_fixed192(q, t);
     }
-    FixedThreeWords s = fixedMultiply(a, q); // sqrt(a) / 2, low by a few last bits
-    wordsShiftRight(r, 3, s.w, 3, sh / 2 - 1);
+    Fixed192 s = mul_fixed192(a, q); // sqrt(a) / 2, low by a few last bits
+    shr_u64Array(r, 3, s.w, 3, sh / 2 - 1);
     uint64_t p[6];
     for (;;) { // r is right, or off by one
-        wordsSquare(p, r, 3);
+        sqr_u64Array(p, r, 3);
         uint64_t b = 0, e[6], any = 0;
         for (int i = 0; i < 6; i++) {
             b = subBorrow64(b, n[i], p[i], &e[i]);
@@ -92,7 +92,7 @@ static bool rootExact(uint64_t r[3], const uint64_t n[6]) {
 BID_UINT128 d128bid_hypot(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 BID_UINT128 d128bid_hypot(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
-    u128 a = wordsToUnsigned128(x.w[BID_HIGH_128W] & BID_HI49, x.w[BID_LOW_128W]), b = wordsToUnsigned128(y.w[BID_HIGH_128W] & BID_HI49, y.w[BID_LOW_128W]);
+    u128 a = pack_128_64x64(x.w[BID_HIGH_128W] & BID_HI49, x.w[BID_LOW_128W]), b = pack_128_64x64(y.w[BID_HIGH_128W] & BID_HI49, y.w[BID_LOW_128W]);
     if (!bid_admit(x) || !bid_admit(y) || (a == 0) || (b == 0)) return hypotSpecial(x, y, pfpsf);
     int qa = bid_qExp(x), qb = bid_qExp(y);
     int sa = qa + digitLen_u128((uint64_t)a, (uint64_t)(a >> 64)), sb = qb + digitLen_u128((uint64_t)b, (uint64_t)(b >> 64));
@@ -112,7 +112,7 @@ BID_UINT128 d128bid_hypot(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _I
         u128 z = a;
         uint64_t t[4];
         timesPow10(t, a, k);
-        z = wordsToUnsigned128(t[1], t[0]);
+        z = pack_128_64x64(t[1], t[0]);
         return d128bid_wide_result(false, z, qa - k, RESIDUE_LT_HALF, rnd_mode, pfpsf);
     }
     // Both as whole numbers of 10^e, below 10^54, with at least 36 digits in the larger.
@@ -121,14 +121,14 @@ BID_UINT128 d128bid_hypot(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _I
     uint64_t u[4], v[4], p[6], s[6], r[3], c = 0;
     timesPow10(u, a, qa - e);
     timesPow10(v, b, qb - e);
-    wordsSquare(p, u, 3);
-    wordsSquare(s, v, 3);
+    sqr_u64Array(p, u, 3);
+    sqr_u64Array(s, v, 3);
     for (int i = 0; i < 6; i++) c = addCarry64(c, p[i], s[i], &s[i]);
     bool exact = rootExact(r, s);
     int drop = sa - e - 36; // the root has sa - e or sa - e + 1 digits; keep 36 or 37
     if (exact && (drop == 0)) {
         // Back to the exponent 10^low, or as near as 34 digits allow
-        u128 z = wordsToUnsigned128(r[1], r[0]);
+        u128 z = pack_128_64x64(r[1], r[0]);
         for (uint64_t r; e < low;) {
             u128 t = bid_divPow10(z, 1, &r);
             if (r != 0) break;
@@ -147,5 +147,5 @@ BID_UINT128 d128bid_hypot(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _I
         sticky |= (uint64_t)rem;
         e += (drop < 18) ? drop : 18;
     }
-    return d128bid_wide_result(false, wordsToUnsigned128(r[1], r[0]), e, sticky ? RESIDUE_LT_HALF : RESIDUE_EXACT, rnd_mode, pfpsf);
+    return d128bid_wide_result(false, pack_128_64x64(r[1], r[0]), e, sticky ? RESIDUE_LT_HALF : RESIDUE_EXACT, rnd_mode, pfpsf);
 }
