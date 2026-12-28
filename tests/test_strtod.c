@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Where the number ends, and the odd cases Q12 to Q14 in LIBBID_QUIRKS.md. readtest
 // checks only the value. Also links against Intel's libbid.a.

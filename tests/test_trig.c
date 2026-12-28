@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // sin, cos and tan: random, small and huge values, the closest to multiples of pi / 2, and
 // special values. The answers are from whole-number arithmetic with over 20,000 bits.

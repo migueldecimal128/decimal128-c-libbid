@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 """Writes bid_special_tables.h, for the fast lgamma, tgamma, erf and erfc: make_special_tables.py > bid_special_tables.h"""
 from decimal import Decimal as D, getcontext
@@ -62,7 +63,7 @@ for n in range(1, M):
 while abs(a[-1]) * D(2) ** -len(a) < D(2) ** -182:
     a.pop()
 r = a[1:] + ([D(0)] if len(a) % 2 == 0 else [])
-print("// SPDX-License-Identifier: MIT\n// Written by make_special_tables.py. Least significant word first.")
+print("// SPDX-FileCopyrightText: 2026 MiguelDecimal128\n// SPDX-License-Identifier: MIT\n// Written by make_special_tables.py. Least significant word first.")
 print("#ifndef BID_SPECIAL_TABLES_H\n#define BID_SPECIAL_TABLES_H\n#include <stdint.h>")
 array("(1/Gamma(1+z) - 1) / z, powers of z^2, signed, 191 fraction bits", "INV_GAMMA_EVEN", r[0::2], 191)
 array("and times z, powers of z^2", "INV_GAMMA_ODD", r[1::2], 191)

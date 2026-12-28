@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Written by make_dpd_table.py.
 #ifndef BID_DPD_TABLE_H

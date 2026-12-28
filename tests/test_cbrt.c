@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // cbrt: exact results, values beside a cube, and roots extremely close to one that fits, or
 // to halfway. The answers are from whole-number arithmetic.

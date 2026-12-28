@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // sin, cos and tan, and asin, acos, atan and atan2, in fixed point: decimal128-c c8ddff1, 4c4a943,
 // 853412f and e54a7fb (core/src/FixedPointTrig.c), with the half-revolution kernels that sin, cos

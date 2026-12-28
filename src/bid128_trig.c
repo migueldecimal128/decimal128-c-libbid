@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Trig and hyperbolic functions: special and tiny values. The rest is in fixed point
 // (bid_fixed_trig.c, bid_fixed_hyperbolic.c) or, when its error bound does not decide the rounding, in bid_wide_impl.h.

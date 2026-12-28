@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Minimum and maximum, remainders, fdim and modf.
 #include "bid_kernel.h"

@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 # Rewrites src/engine_names.h from a built library. Run it when the engine gains a symbol:
 #   make_engine_names.py <nm> <symbol prefix> <libbid.a> <engine_names.h>
@@ -18,7 +19,7 @@ try:
 except FileNotFoundError:
     pass
 with open(header, "w") as f:
-    f.write("// SPDX-License-Identifier: MIT\n"
+    f.write("// SPDX-FileCopyrightText: 2026 MiguelDecimal128\n// SPDX-License-Identifier: MIT\n"
             "// Made by make_engine_names.py. Gives the engine's global names a prefix, so that they\n"
             "// cannot clash with a program's own.\n")
     for n in sorted(names):

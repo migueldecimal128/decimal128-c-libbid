@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // lgamma, tgamma, erf and erfc: special, exact and nearly exact results.
 #include "bid_special_fast.h"

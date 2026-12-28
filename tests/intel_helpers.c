@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Decimal32 and decimal64 text functions that readtest uses to read and show operands.
 // Good enough for its data; not part of the library.

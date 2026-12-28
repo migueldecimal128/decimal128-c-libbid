@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Smoke test: build, link, decode, add, encode. It declares the library's symbol
 // itself, so it also links against Intel's libbid.a (configuration 000).

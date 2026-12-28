@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // exp, exp2, exp10, expm1, log, log2, log10 and log1p: exact results, the edges of the method, and inputs whose result is extremely close to
 // one that fits, or half way between two. Results are from a 160-digit reference.

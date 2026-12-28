@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // The numbers of the Rosetta harness: BID bits, read and checked without calling libbid.
 #ifndef ROSETTA_DECIMAL_H

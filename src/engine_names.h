@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Made by make_engine_names.py. Gives the engine's global names a prefix, so that they
 // cannot clash with a program's own.

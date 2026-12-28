@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Divide, on the stored BID words (see bid128_addsub.c). The kernels are the engine's
 // (D128ArithDiv.c), here for every rounding mode; ties-to-even has its own copy.

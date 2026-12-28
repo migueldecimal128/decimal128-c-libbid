@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 # Lists every function in Intel's header that involves decimal128, and whether this
 # library has it, from the header and the built library.

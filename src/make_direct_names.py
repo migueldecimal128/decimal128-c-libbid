@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 # Writes direct_names.h from entry.c's table and libbid's names in bid_conf.h.in:
 #   make_direct_names.py <entry.c> <bid_conf.h.in> <direct_names.h>
@@ -27,7 +28,7 @@ pairs.append(("fma", "bid128_fma"))
 missing = sorted(name for _, name in pairs if name not in public)
 if missing:
     sys.exit("make_direct_names.py: not in bid_conf.h.in: " + " ".join(missing))
-text = ("// SPDX-License-Identifier: MIT\n"
+text = ("// SPDX-FileCopyrightText: 2026 MiguelDecimal128\n// SPDX-License-Identifier: MIT\n"
         "// Made by make_direct_names.py. In configuration 000, each function of entry.c's table\n"
         "// has libbid's own signature, so it takes libbid's name and needs no wrapper.\n"
         "#define D128BID_DIRECT_NAMES 1\n")

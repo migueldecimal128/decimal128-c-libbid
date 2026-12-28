@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // From Intel's bid128_minmax.c, bid128_fma.c, and the NaN handling of the other operations.
 #include "libbid_rules.h"

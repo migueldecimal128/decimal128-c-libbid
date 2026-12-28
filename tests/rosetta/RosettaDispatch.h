@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 #ifndef ROSETTA_DISPATCH_H
 #define ROSETTA_DISPATCH_H

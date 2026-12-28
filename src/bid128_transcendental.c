@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // pow: x^y = e^(y ln x), in fixed point, or by squaring for whole powers up to 1000. Correctly
 // rounded, where libbid's is not always. For zeros, infinities and NaNs, as libbid, but with

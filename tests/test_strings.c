@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // What readtest does not check: the exact text from to_string, and the odd cases of
 // from_string listed in LIBBID_QUIRKS.md. Also links against Intel's libbid.a.

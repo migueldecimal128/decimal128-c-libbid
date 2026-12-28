@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 #ifndef DECIMAL128C_PRIMITIVE_U256DIVREM64_H
 #define DECIMAL128C_PRIMITIVE_U256DIVREM64_H

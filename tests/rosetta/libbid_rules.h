@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Where libbid's answer may differ from decTest's or Cairo's, the exact answer it gives.
 #ifndef ROSETTA_LIBBID_RULES_H

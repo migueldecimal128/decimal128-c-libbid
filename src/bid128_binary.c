@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Conversions between decimal128 and binary32 and binary64. Each multiplies by a power of
 // ten of 192 bits, which is always enough: make_binary_tables.py --check is the proof.

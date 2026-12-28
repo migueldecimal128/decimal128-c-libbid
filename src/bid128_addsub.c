@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Add and subtract: fast kernels for ties-to-even. The other rounding modes, and what the
 // kernels do not take, are in bid_arith.c. The kernels are decimal128-c's (AddSubTte.h),

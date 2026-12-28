@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 """Writes bid_fixed_tables.h, the constants for exp and log: make_fixed_tables.py > bid_fixed_tables.h"""
 from decimal import Decimal as D, getcontext
@@ -18,7 +19,7 @@ def array(comment, ctype, name, dims, rows):
     print("// %s\nstatic const %s %s%s = {\n    %s};" % (comment, ctype, name, dims, ",\n    ".join(rows)))
 
 
-print("// SPDX-License-Identifier: MIT\n// Written by make_fixed_tables.py. Least significant word first.")
+print("// SPDX-FileCopyrightText: 2026 MiguelDecimal128\n// SPDX-License-Identifier: MIT\n// Written by make_fixed_tables.py. Least significant word first.")
 print("#ifndef BID_FIXED_TABLES_H\n#define BID_FIXED_TABLES_H\n#include <stdint.h>")
 print("// ln 10 - 2 and ln 2, 256 fraction bits")
 print("static const uint64_t FIXED_LN10[4] = %s;" % words(fixed(D(10).ln() - 2, 256), 4))

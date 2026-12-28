@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Multiply, on the stored BID words for ties-to-even (see bid128_addsub.c).
 

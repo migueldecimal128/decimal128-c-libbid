@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 """Writes bid_trig_tables.h, the fixed-point constants of sin, cos, tan, asin, acos, atan and atan2
 (bid_fixed_trig.c), the same as decimal128-c's core/include/FixedPointTrigTables.h:
@@ -76,7 +77,7 @@ def decimal_const(name, v):
     print("#define %s_ABOVE_HALF %s" % (name, "true" if rest > 0 else "false"))
 
 
-print("// SPDX-License-Identifier: MIT")
+print("// SPDX-FileCopyrightText: 2026 MiguelDecimal128\n// SPDX-License-Identifier: MIT")
 print("// Written by make_trig_tables.py. Least significant word first, 192 fraction bits, rounded to")
 print("// nearest unless said otherwise: the constants of bid_fixed_trig.c.")
 print("#ifndef BID_TRIG_TABLES_H\n#define BID_TRIG_TABLES_H\n#include <stdint.h>")

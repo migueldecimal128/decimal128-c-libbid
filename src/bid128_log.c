@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // log, log2, log10 and log1p: x = c * 10^q and c = 2^e m, so ln x = q ln 10 + e ln 2 + ln m, in fixed
 // point. For log2 that is divided by ln 2, and for log10 by ln 10.

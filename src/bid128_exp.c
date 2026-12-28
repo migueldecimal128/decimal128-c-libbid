@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // exp, exp2, exp10 and expm1: x, or x ln 2, or the fraction of x times ln 10, is k ln 10 + r, so
 // the result is 10^k e^r, with e^r in [1, 10) found in fixed point.

@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // The global settings belong to each thread, except on macOS, where all threads share
 // them, as in libbid.

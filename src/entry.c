@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // The library's functions, in the configuration being built. Each line of the table
 // below becomes one function: its arguments follow libbid's rules for the

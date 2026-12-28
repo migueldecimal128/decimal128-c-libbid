@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // lgamma, tgamma, erf, erfc and hypot: exact results, the edges of the methods, zeros of
 // lgamma, and results extremely close to one that fits. From a high-precision reference.

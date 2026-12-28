@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 # Runs Intel's readtest on the lines of readtest.in that test the given functions.
 #   intel_run.py <readtest> <readtest.in> <functions file> [<skipped lines file>]

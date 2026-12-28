@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // The total order, and making a NaN. The checks and sign changes are in bid_small.h.
 #include "bid_kernel.h"

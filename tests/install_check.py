@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 # Installs the library, then builds a program with only what was installed.
 #   install_check.py <cmake> <build folder> <C compiler> <program.c> <work folder>

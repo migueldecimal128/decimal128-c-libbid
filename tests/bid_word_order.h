@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // The unit tests write each BID_UINT128 as {{low, high}}, and their code reads w[0] as
 // the low word. A library built with LIBBID_BIG_ENDIAN=1 (libbid's BID_BIG_ENDIAN) keeps

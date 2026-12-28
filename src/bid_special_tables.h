@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Written by make_special_tables.py. Least significant word first.
 #ifndef BID_SPECIAL_TABLES_H

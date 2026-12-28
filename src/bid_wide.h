@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 #ifndef DECIMAL128_C_LIBBID_WIDE_H
 #define DECIMAL128_C_LIBBID_WIDE_H

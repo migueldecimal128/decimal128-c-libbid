@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 """Writes bid_dpd_table.h, the value of each 10-bit DPD group and the group of each value: make_dpd_table.py > bid_dpd_table.h"""
 
@@ -25,7 +26,7 @@ def value(n):
     return 100 * d[0] + 10 * d[1] + d[2]
 
 
-print("// SPDX-License-Identifier: MIT\n// Written by make_dpd_table.py.")
+print("// SPDX-FileCopyrightText: 2026 MiguelDecimal128\n// SPDX-License-Identifier: MIT\n// Written by make_dpd_table.py.")
 print("#ifndef BID_DPD_TABLE_H\n#define BID_DPD_TABLE_H\n#include <stdint.h>")
 print("static const uint16_t DPD_VALUE[1024] = {")
 for i in range(0, 1024, 16):

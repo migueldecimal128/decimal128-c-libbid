@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 #ifndef DECIMAL128C_PRIMITIVE_VERIFY_H
 #define DECIMAL128C_PRIMITIVE_VERIFY_H

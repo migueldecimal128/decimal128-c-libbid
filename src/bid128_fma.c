@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Fused multiply-add, on the stored BID words for ties-to-even (see bid128_addsub.c).
 // The kernel is the engine's (D128ArithFma.c).

@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // pow: exact results, results half way between two, results extremely close to one that fits, and the ends of
 // the range. Results are from a 260-digit reference.

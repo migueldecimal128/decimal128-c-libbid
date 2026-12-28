@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Uses the installed headers, in every configuration, as C and as C++.
 #include "bid_conf.h"

@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // lgamma, tgamma, erf, erfc and trig functions in BN-word binary floating point: simple and slow, for what
 // the fast paths do not decide. Included by bid_wide.c once for each BN, on the arithmetic of

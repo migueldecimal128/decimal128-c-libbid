@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // sinh, cosh, tanh, asinh, acosh and atanh in fixed point: decimal128-c e8ef54e
 // (core/src/FixedPointHyperbolic.c), on this library's expCore and lnCore (bid_explog.h).

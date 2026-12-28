@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Runs decTest, fptest or Cairo vectors on the linked libbid.
 //   rosetta <dectest|fptest|cairo> [<failures file>]

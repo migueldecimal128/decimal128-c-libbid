@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // asin, acos, atan and atan2: random, small and huge values, values near 1, exact quotients, and
 // special values. The answers are from whole-number arithmetic with 1400 bits.

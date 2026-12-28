@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 # Builds and times Intel's library, this one, and decimal128-c alone.
 #   run.py <Intel's libbid.a> <decimal128-c> <decimal128-resources> [<runs> [<sessions> [<file>]]]

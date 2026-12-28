@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 # Writes a dummy for every function Intel's readtest needs that the library does not
 # have. A dummy prints MISSING and stops the program.

@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Small things readtest does not check, including Q9, Q15 to Q20 and D7 in LIBBID_QUIRKS.md. Also
 // links against Intel's libbid.a, where the D7 checks fail.

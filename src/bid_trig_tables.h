@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Written by make_trig_tables.py. Least significant word first, 192 fraction bits, rounded to
 // nearest unless said otherwise: the constants of bid_fixed_trig.c.

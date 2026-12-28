@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Conversions to and from binary32 and binary64: the values closest to a rounding boundary,
 // the ends of each format, and NaNs. The answers are from exact fractions.

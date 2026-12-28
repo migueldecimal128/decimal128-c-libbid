@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 # Prints the size table of RESULTS.md (macOS only).
 #   size.py <Intel's libbid.a> <our libbid.a>

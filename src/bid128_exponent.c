@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Functions that read or change the exponent, or step to a neighboring value.
 #include "bid_kernel.h"

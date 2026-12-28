@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Times one library: libbid's, or this one, or with -DRAW decimal128-c alone (fewer
 // cases). run.py builds and runs all three. Prints one line for each case: its group,

@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Cube root, correctly rounded: the root of a whole number in fixed point, and where that
 // does not decide, whole-number cubes that do.

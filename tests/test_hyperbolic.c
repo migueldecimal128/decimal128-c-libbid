@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // sinh, cosh, tanh, asinh, acosh and atanh: random, small and huge values, values near 1 and
 // near overflow, and special values. The answers are from arithmetic with 420 digits.

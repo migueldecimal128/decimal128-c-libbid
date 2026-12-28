@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 cmake_minimum_required(VERSION 3.20)
 project(decimal128_c_libbid C CXX)

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 """Writes bid_binary_tables.h, the powers of ten for the binary32 and binary64 conversions:
     make_binary_tables.py > bid_binary_tables.h
@@ -85,7 +86,7 @@ def check():
 if "--check" in sys.argv:
     check()
     sys.exit()
-print("// SPDX-License-Identifier: MIT\n// Written by make_binary_tables.py. Least significant word first.")
+print("// SPDX-FileCopyrightText: 2026 MiguelDecimal128\n// SPDX-License-Identifier: MIT\n// Written by make_binary_tables.py. Least significant word first.")
 print("#ifndef BID_BINARY_TABLES_H\n#define BID_BINARY_TABLES_H\n#include <stdint.h>")
 print("#define BINARY_P10_LOW (%d)\n#define BINARY_P10_HIGH %d" % (LOW, HIGH))
 print("// 10^k * 2^(191 - floor(log2 10^k)), rounded up; k starts at BINARY_P10_LOW. Exact for k from 0 to 82.")

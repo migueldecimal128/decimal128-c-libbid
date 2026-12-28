@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 # Fails if the library exports a name that is neither libbid's nor prefixed.
 #   check_symbols.py <nm> <symbol prefix> <libbid.a>

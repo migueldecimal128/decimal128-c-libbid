@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 """Writes bid_wide_tables.h, constants for lgamma, tgamma, erf, erfc, sin, cos and tan: make_wide_tables.py > bid_wide_tables.h"""
 from decimal import Decimal as D, getcontext
@@ -20,7 +21,7 @@ def arctan_inverse(n):
 
 
 PI = 4 * (4 * arctan_inverse(5) - arctan_inverse(239))
-print("// SPDX-License-Identifier: MIT\n// Written by make_wide_tables.py. Least significant word first.")
+print("// SPDX-FileCopyrightText: 2026 MiguelDecimal128\n// SPDX-License-Identifier: MIT\n// Written by make_wide_tables.py. Least significant word first.")
 print("#ifndef BID_WIDE_TABLES_H\n#define BID_WIDE_TABLES_H\n#include <stdint.h>")
 for name, x, bits in (("LN2", D(2).ln(), 768), ("PI", PI, 766), ("INV_SQRT_PI", 1 / PI.sqrt(), 768), ("HALF_LN_2PI", (2 * PI).ln() / 2, 768)):
     v = int((x * D(2) ** bits).to_integral_value())
