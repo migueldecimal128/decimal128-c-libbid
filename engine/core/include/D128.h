@@ -121,7 +121,7 @@ bool d128_isNormal(D128 x);
 // Whether x is a canonical encoding (IEEE 754-2019 Section 3.5.2).
 bool d128_isCanonical(D128 x);
 
-static inline bool bothFinite(D128 x, D128 y) { return d128_isFIN(x) && d128_isFIN(y); }
+static inline bool d128_bothFinite(D128 x, D128 y) { return d128_isFIN(x) && d128_isFIN(y); }
 
 // IEEE 754-2019 Section 5.7.2 class codes (matching Intel bid128_class 0-9).
 enum {
