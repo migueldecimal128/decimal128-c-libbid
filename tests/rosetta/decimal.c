@@ -9,8 +9,8 @@ typedef unsigned __int128 U128;
 
 enum { MAX_DIGITS = 34, Q_MIN = -6176, Q_MAX = 6111, BIAS = 6176 };
 static const uint64_t NEGATIVE = 1ull << 63;
-static const uint64_t INFINITY_HIGH = 0x7800000000000000;
-static const uint64_t QNAN_HIGH = 0x7c00000000000000, SNAN_HIGH = 0x7e00000000000000;
+static const uint64_t INFINITY_HI = 0x7800000000000000;
+static const uint64_t QNAN_HI = 0x7c00000000000000, SNAN_HI = 0x7e00000000000000;
 
 int flags_exceptionLetters(const Flags *f, char *out) {
     static const struct { char letter; Exception754 e; } all[] = {
@@ -32,7 +32,7 @@ static D128 bits(uint64_t high, U128 low) {
 
 static uint64_t high(D128 x) { return x.w[BID_HIGH_128W]; }
 
-D128 dec_nan(bool signaling) { return bits(signaling ? SNAN_HIGH : QNAN_HIGH, 0); }
+D128 dec_nan(bool signaling) { return bits(signaling ? SNAN_HI : QNAN_HI, 0); }
 
 static U128 value_of(const char *digits, int n) {
     U128 v = 0;
@@ -92,7 +92,7 @@ static D128 finish(bool negative, const char *digits, int n, long q, Context *ct
         if (ctx->round == ROUND_TOWARD_ZERO || (ctx->round == ROUND_TOWARD_POSITIVE && negative) ||
             (ctx->round == ROUND_TOWARD_NEGATIVE && !negative))
             return bits(sign | (uint64_t)(Q_MAX + BIAS) << 49, limit - 1);
-        return bits(sign | INFINITY_HIGH, 0);
+        return bits(sign | INFINITY_HI, 0);
     }
     return bits(sign | (uint64_t)(q + BIAS) << 49, c);
 }
@@ -102,7 +102,7 @@ bool dec_parse(const char *s, Context *ctx, D128 *out) {
     if (*s == '-' || *s == '+') s++;
     uint64_t sign = negative ? NEGATIVE : 0;
     if (strcasecmp(s, "inf") == 0 || strcasecmp(s, "infinity") == 0) {
-        *out = bits(sign | INFINITY_HIGH, 0);
+        *out = bits(sign | INFINITY_HI, 0);
         return true;
     }
     bool signaling = *s == 's' || *s == 'S';
@@ -112,7 +112,7 @@ bool dec_parse(const char *s, Context *ctx, D128 *out) {
         while (*nan == '0') nan++;
         int n = (int)strspn(nan, "0123456789");
         if (nan[n] || n > MAX_DIGITS - 1) return false;
-        *out = bits(sign | (signaling ? SNAN_HIGH : QNAN_HIGH), value_of(nan, n));
+        *out = bits(sign | (signaling ? SNAN_HI : QNAN_HI), value_of(nan, n));
         return true;
     }
     char digits[512];
@@ -179,11 +179,11 @@ bool dec_from_dpd_hex(const char *s, D128 *out) {
     U128 c = 0;
     for (int i = 10; i >= 0; i--) c = c * 1000 + (unsigned)declet((int)(v >> (10 * i)) & 1023);
     if (g == 30) {
-        *out = bits(sign | INFINITY_HIGH, 0);
+        *out = bits(sign | INFINITY_HI, 0);
         return true;
     }
     if (g == 31) {
-        *out = bits(sign | ((v >> 121) & 1 ? SNAN_HIGH : QNAN_HIGH), c);
+        *out = bits(sign | ((v >> 121) & 1 ? SNAN_HI : QNAN_HI), c);
         return true;
     }
     int top = g < 24 ? g >> 3 : g >> 1 & 3, lead = g < 24 ? g & 7 : 8 + (g & 1);
@@ -198,8 +198,8 @@ static U128 coefficient(D128 x) {
 }
 
 bool d128_bitwiseEQ(D128 x, D128 y) { return x.w[0] == y.w[0] && x.w[1] == y.w[1]; }
-bool d128_isFinite(D128 x) { return (high(x) & INFINITY_HIGH) != INFINITY_HIGH; }
-bool dec_is_nan(D128 x) { return (high(x) & QNAN_HIGH) == QNAN_HIGH; }
+bool d128_isFinite(D128 x) { return (high(x) & INFINITY_HI) != INFINITY_HI; }
+bool dec_is_nan(D128 x) { return (high(x) & QNAN_HI) == QNAN_HI; }
 bool dec_is_zero(D128 x) { return d128_isFinite(x) && coefficient(x) == 0; }
 bool dec_is_negative(D128 x) { return high(x) >> 63; }
 
@@ -226,7 +226,7 @@ D128 dec_scale(D128 x, int by, Context *ctx) {
     return finish(dec_is_negative(x), t, n, dec_exponent(x) + by, ctx);
 }
 
-bool dec_is_snan(D128 x) { return (high(x) & SNAN_HIGH) == SNAN_HIGH; }
+bool dec_is_snan(D128 x) { return (high(x) & SNAN_HI) == SNAN_HI; }
 bool dec_is_inf(D128 x) { return !d128_isFinite(x) && !dec_is_nan(x); }
 
 bool dec_same_magnitude(D128 x, D128 y) {

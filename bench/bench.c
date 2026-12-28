@@ -143,11 +143,11 @@ static Value random_value(double low, double high) {
     return parse(out);
 }
 
-static void fill(double low, double high, double low2, double high2) {
+static void fill(double low, double high, double lo2, double hi2) {
     n = N;
     for (int i = 0; i < n; i++) {
         a[i] = random_value(low, high);
-        b[i] = random_value(low2, high2);
+        b[i] = random_value(lo2, hi2);
     }
 }
 

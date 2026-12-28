@@ -16,7 +16,7 @@ PRIM_ALWAYS_INLINE U256 wide(bid_u128 c) {
     return r;
 }
 
-PRIM_ALWAYS_INLINE bid_u128 low128(U256 c) { return ((bid_u128)(uint64_t)c.dw1 << 64) | (uint64_t)c.dw0; }
+PRIM_ALWAYS_INLINE bid_u128 lo128(U256 c) { return ((bid_u128)(uint64_t)c.dw1 << 64) | (uint64_t)c.dw0; }
 
 PRIM_ALWAYS_INLINE int digits256(U256 c) {
     return digitLen_u256((uint64_t)c.dw0, (uint64_t)c.dw1, (uint64_t)c.dw2, (uint64_t)c.dw3);
@@ -31,7 +31,7 @@ static PRIM_NOINLINE BID_UINT128 overflow(bool neg, Round round, _IDEC_flags *pf
 BID_UINT128 d128bid_finish(bool neg, int e, U256 c, Residue residue, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     Round round = shim_round(rnd_mode);
     uint64_t sign = (uint64_t)neg << 63;
-    bid_u128 q = low128(c);
+    bid_u128 q = lo128(c);
     if ((c.dw0 | c.dw1 | c.dw2 | c.dw3) == 0) {
         int biased = e + 6176;
         return bid_pack(sign, (biased < 0) ? 0 : (biased > 12287) ? 12287 : biased, 0);
@@ -85,7 +85,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 lowered(bool neg, int e, U256 c, int low, _IDEC_r
     int room = 34 - digits256(c);
     room = (room < e - low) ? room : e - low;
     if (room > 0) {
-        c = wide(low128(c) * bid_ten(room));
+        c = wide(lo128(c) * bid_ten(room));
         e -= room;
     }
     return d128bid_finish(neg, e, c, RESIDUE_EXACT, rnd_mode, pfpsf);

@@ -103,7 +103,7 @@ static inline int64_t rmp10_192_dw1(int k) { return RMP10_192_M[k * 3 + 1]; }
 static inline int64_t rmp10_192_dw2(int k) { return RMP10_192_M[k * 3 + 2]; }
 
 // True iff any of the low `n` bits (0 <= n < 256) of x are set.
-static inline bool lowBitsNonZero_192(U256 x, int n) {
+static inline bool loBitsNonZero_192(U256 x, int n) {
     if (n <= 0) {
         return false;
     }
@@ -139,7 +139,7 @@ Quot128Residue divPow10_q128res_192_recipmul(int64_t xDw0, int64_t xDw1, int64_t
         int sh = k - 1;
         U256 a = shr_256_256(xDw0, xDw1, xDw2, xDw3, sh);
         U256 x = {.dw0 = xDw0, .dw1 = xDw1, .dw2 = xDw2, .dw3 = xDw3};
-        bool stickyAlfa = lowBitsNonZero_192(x, sh);
+        bool stickyAlfa = loBitsNonZero_192(x, sh);
 
         // P = A * M  (384-bit), A = a2:a1:a0 (a.dw3 == 0), M = m2:m1:m0.
         uint64_t r[6];
@@ -156,9 +156,9 @@ Quot128Residue divPow10_q128res_192_recipmul(int64_t xDw0, int64_t xDw1, int64_t
         // stickyBeta = (P mod 2^S192) >= M: low s192 bits of pHi nonzero
         // (fraction >= 2^192 > M), else compare the low 192 bits (pLo) against M.
         U256 pHi = {.dw0 = (int64_t)r[3], .dw1 = (int64_t)r[4], .dw2 = (int64_t)r[5], .dw3 = 0};
-        bool highFrac = lowBitsNonZero_192(pHi, s192);
+        bool hiFrac = loBitsNonZero_192(pHi, s192);
         bool pLoGeM = cmp_int_256x256((int64_t)r[0], (int64_t)r[1], (int64_t)r[2], 0, m0, m1, m2, 0) >= 0;
-        bool sticky = stickyAlfa || highFrac || pLoGeM;
+        bool sticky = stickyAlfa || hiFrac || pLoGeM;
 
         Residue residue;
         if (roundBit && sticky) {

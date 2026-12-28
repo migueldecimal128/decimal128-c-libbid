@@ -148,10 +148,10 @@ Quot128Residue divPow10_q128res_128_recipmul(int64_t xDw0, int64_t xDw1, int pow
         bool roundBit = ((uint64_t)quotPlusRound.dw0 & 1) != 0;
 
         // stickyBeta: (prod mod 2^S) >= M, without a 256-bit compare. S128 is in
-        // 2..50 (< 64), so the low-S128 fraction lives in pHigh's low dword (p.dw2).
+        // 2..50 (< 64), so the low-S128 fraction lives in pHi's low dword (p.dw2).
         uint64_t fracMask = (((uint64_t)1) << S128) - 1;
-        bool highFracNonzero = ((uint64_t)p.dw2 & fracMask) != 0;
-        bool stickyBeta = highFracNonzero || (cmp_int_128x128(p.dw0, p.dw1, mLo, mHi) >= 0);
+        bool hiFracNonzero = ((uint64_t)p.dw2 & fracMask) != 0;
+        bool stickyBeta = hiFracNonzero || (cmp_int_128x128(p.dw0, p.dw1, mLo, mHi) >= 0);
 
         bool sticky = stickyAlfa || stickyBeta;
 

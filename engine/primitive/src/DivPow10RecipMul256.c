@@ -119,7 +119,7 @@ static inline int64_t rmp10_256_dw3(int k) { return RMP10_256_M[(k << 2) | 3]; }
 
 #if !DECIMAL128_NATIVE_UINT128
 // True iff any of the low `n` bits (0 <= n < 256) of x are set.
-static inline bool lowBitsNonZero_256(U256 x, int n) {
+static inline bool loBitsNonZero_256(U256 x, int n) {
     if (n <= 0) {
         return false;
     }
@@ -195,9 +195,9 @@ Quot128Residue divPow10_q128res_256_recipmul(int64_t xDw0, int64_t xDw1, int64_t
         // stickyBeta = (P mod 2^S) >= M, without a 512-bit compare:
         //   low s256 bits of pHi nonzero  ->  fraction >= 2^256 > M
         //   else compare the low 256 bits (pLo) against M (= mHi:mLo).
-        bool highFrac = (s256 != 0) && ((pHiLo & (((unsigned __int128)1 << s256) - 1)) != 0);
+        bool hiFrac = (s256 != 0) && ((pHiLo & (((unsigned __int128)1 << s256) - 1)) != 0);
         bool pLoGeM = (pLoHi > mHi) || (pLoHi == mHi && pLoLo >= mLo);
-        bool sticky = stickyAlfa || highFrac || pLoGeM;
+        bool sticky = stickyAlfa || hiFrac || pLoGeM;
 
         Residue residue;
         if (roundBit && sticky) {
@@ -222,7 +222,7 @@ Quot128Residue divPow10_q128res_256_recipmul(int64_t xDw0, int64_t xDw1, int64_t
         int sh = k - 1;
         U256 a = shr_256_256(xDw0, xDw1, xDw2, xDw3, sh);
         U256 x = {.dw0 = xDw0, .dw1 = xDw1, .dw2 = xDw2, .dw3 = xDw3};
-        bool stickyAlfa = lowBitsNonZero_256(x, sh);
+        bool stickyAlfa = loBitsNonZero_256(x, sh);
 
         // P = A * M  (512-bit), A = a (4 dwords), M = (mLo, mHi) limbs.
         uint64_t r[8];
@@ -238,10 +238,10 @@ Quot128Residue divPow10_q128res_256_recipmul(int64_t xDw0, int64_t xDw1, int64_t
         // stickyBeta = (P mod 2^S) >= M: low s256 bits of pHi-low (r[4],r[5])
         // nonzero, else compare the low 256 bits (pLo = r[0..3]) against M.
         U256 pHi = {.dw0 = (int64_t)r[4], .dw1 = (int64_t)r[5], .dw2 = (int64_t)r[6], .dw3 = (int64_t)r[7]};
-        bool highFrac = lowBitsNonZero_256(pHi, s256);
+        bool hiFrac = loBitsNonZero_256(pHi, s256);
         bool pLoGeM = cmp_int_256x256((int64_t)r[0], (int64_t)r[1], (int64_t)r[2], (int64_t)r[3],
                                       mLo0, mLo1, mHi0, mHi1) >= 0;
-        bool sticky = stickyAlfa || highFrac || pLoGeM;
+        bool sticky = stickyAlfa || hiFrac || pLoGeM;
 
         Residue residue;
         if (roundBit && sticky) {
