@@ -39,23 +39,23 @@
 #include "Tier0.h"           // clz_int_64
 
 // a * b as (hi, lo): Go's bits.Mul64.
-PRIM_ALWAYS_INLINE uint64_t mul64(uint64_t a, uint64_t b, uint64_t *lo) {
+PRIM_ALWAYS_INLINE uint64_t mul64(uint64_t *lo, uint64_t a, uint64_t b) {
     uint64_t hi;
-    *lo = umulFull_64_64x64(a, b, &hi);
+    *lo = umulFull_64_64x64(&hi, a, b);
     return hi;
 }
 
 // a + b + c and its carry: Go's bits.Add64, c in {0, 1}.
-PRIM_ALWAYS_INLINE uint64_t add64(uint64_t a, uint64_t b, uint64_t c, uint64_t *carry) {
+PRIM_ALWAYS_INLINE uint64_t add64(uint64_t *carry, uint64_t a, uint64_t b, uint64_t c) {
     uint64_t v;
-    *carry = addCarry64(c, a, b, &v);
+    *carry = addCarry64(&v, c, a, b);
     return v;
 }
 
 // a - b - c and its borrow: Go's bits.Sub64, c in {0, 1}.
-PRIM_ALWAYS_INLINE uint64_t sub64(uint64_t a, uint64_t b, uint64_t c, uint64_t *borrow) {
+PRIM_ALWAYS_INLINE uint64_t sub64(uint64_t *borrow, uint64_t a, uint64_t b, uint64_t c) {
     uint64_t v;
-    *borrow = subBorrow64(c, a, b, &v);
+    *borrow = subBorrow64(&v, c, a, b);
     return v;
 }
 
@@ -73,7 +73,7 @@ PRIM_ALWAYS_INLINE uint64_t p10lo(int p) { return (uint64_t)pow10_128_dw0(p); }
 PRIM_ALWAYS_INLINE uint64_t p10hi(int p) { return (uint64_t)pow10_128_dw1(p); }
 
 // pow10_4 returns 10^t, t in [0, 77], as four words.
-PRIM_ALWAYS_INLINE void pow10_4(int t, uint64_t *w0, uint64_t *w1, uint64_t *w2, uint64_t *w3) {
+PRIM_ALWAYS_INLINE void pow10_4(uint64_t *w0, uint64_t *w1, uint64_t *w2, uint64_t *w3, int t) {
     if (t <= 38) {
         *w0 = p10lo(t);
         *w1 = p10hi(t);
@@ -94,8 +94,8 @@ PRIM_ALWAYS_INLINE int digitLen_u128(uint64_t lo, uint64_t hi) {
     int n = (hi != 0) ? 64 + bitLen_u64(hi) : bitLen_u64(lo);
     int t = (n * 1233) >> 12;
     uint64_t b0, b1;
-    sub64(lo, p10lo(t), 0, &b0);
-    sub64(hi, p10hi(t), b0, &b1);
+    sub64(&b0, lo, p10lo(t), 0);
+    sub64(&b1, hi, p10hi(t), b0);
     return t + 1 - (int)b1;
 }
 
@@ -110,18 +110,18 @@ PRIM_ALWAYS_INLINE int digitLen_u256(uint64_t p0, uint64_t p1, uint64_t p2, uint
     n = (p3 != 0) ? 192 + bitLen_u64(p3) : n;
     int t = (n * 1233) >> 12;
     uint64_t w0, w1, w2, w3, b;
-    pow10_4(t, &w0, &w1, &w2, &w3);
-    sub64(p0, w0, 0, &b);
-    sub64(p1, w1, b, &b);
-    sub64(p2, w2, b, &b);
-    sub64(p3, w3, b, &b);
+    pow10_4(&w0, &w1, &w2, &w3, t);
+    sub64(&b, p0, w0, 0);
+    sub64(&b, p1, w1, b);
+    sub64(&b, p2, w2, b);
+    sub64(&b, p3, w3, b);
     return t + 1 - (int)b;
 }
 
 // divRemPow10_recip128 returns (hi:lo) / 10^j and its remainder, for j in [1, 34]
 // and a quotient below 2^120, by the reciprocal above and one correction.
-PRIM_ALWAYS_INLINE void divRemPow10_recip128(uint64_t lo, uint64_t hi, int j,
-                                             uint64_t *q0, uint64_t *q1, uint64_t *r0, uint64_t *r1) {
+PRIM_ALWAYS_INLINE void divRemPow10_recip128(uint64_t *q0, uint64_t *q1, uint64_t *r0,
+                                             uint64_t *r1, uint64_t lo, uint64_t hi, int j) {
     uint64_t d0 = p10lo(j), d1 = p10hi(j);
     int s = recip10_128_s(j & 63);
     unsigned sh = (unsigned)s & 63;
@@ -134,28 +134,28 @@ PRIM_ALWAYS_INLINE void divRemPow10_recip128(uint64_t lo, uint64_t hi, int j,
     uint64_t m0 = recip10_128_m((j << 1) & 127);
     uint64_t m1 = recip10_128_m(((j << 1) | 1) & 127);
     uint64_t h00lo, h01lo, h10lo, h11lo;
-    uint64_t h00hi = mul64(a0, m0, &h00lo), h01hi = mul64(a0, m1, &h01lo);
-    uint64_t h10hi = mul64(a1, m0, &h10lo), h11hi = mul64(a1, m1, &h11lo);
+    uint64_t h00hi = mul64(&h00lo, a0, m0), h01hi = mul64(&h01lo, a0, m1);
+    uint64_t h10hi = mul64(&h10lo, a1, m0), h11hi = mul64(&h11lo, a1, m1);
     uint64_t midc, c2, qac, qbc;
-    uint64_t mid = add64(h00hi, h01lo, 0, &midc);
-    add64(mid, h10lo, 0, &c2);
-    uint64_t qa = add64(h01hi, h10hi, midc, &qac);
-    uint64_t qb = add64(qa, h11lo, c2, &qbc);
+    uint64_t mid = add64(&midc, h00hi, h01lo, 0);
+    add64(&c2, mid, h10lo, 0);
+    uint64_t qa = add64(&qac, h01hi, h10hi, midc);
+    uint64_t qb = add64(&qbc, qa, h11lo, c2);
     uint64_t qv0 = qb;
     uint64_t qv1 = h11hi + qac + qbc;
     uint64_t rplo;
-    uint64_t rphi = mul64(qv0, d0, &rplo);
+    uint64_t rphi = mul64(&rplo, qv0, d0);
     uint64_t rh = rphi + qv0 * d1 + qv1 * d0;
     uint64_t r0c, r1c, lt0, lt, qcc;
-    uint64_t rv0 = sub64(lo, rplo, 0, &r0c);
-    uint64_t rv1 = sub64(hi, rh, r0c, &r1c);
-    sub64(rv0, d0, 0, &lt0);
-    sub64(rv1, d1, lt0, &lt);
+    uint64_t rv0 = sub64(&r0c, lo, rplo, 0);
+    uint64_t rv1 = sub64(&r1c, hi, rh, r0c);
+    sub64(&lt0, rv0, d0, 0);
+    sub64(&lt, rv1, d1, lt0);
     uint64_t ge = lt ^ 1; // 1 when the remainder reaches d
-    qv0 = add64(qv0, ge, 0, &qcc);
+    qv0 = add64(&qcc, qv0, ge, 0);
     qv1 = qv1 + qcc;
-    rv0 = sub64(rv0, d0 & (0 - ge), 0, &r0c);
-    rv1 = sub64(rv1, d1 & (0 - ge), r0c, &r1c);
+    rv0 = sub64(&r0c, rv0, d0 & (0 - ge), 0);
+    rv1 = sub64(&r1c, rv1, d1 & (0 - ge), r0c);
     *q0 = qv0;
     *q1 = qv1;
     *r0 = rv0;
@@ -165,11 +165,11 @@ PRIM_ALWAYS_INLINE void divRemPow10_recip128(uint64_t lo, uint64_t hi, int j,
 // divRemPow10_256 returns (p3:p2:p1:p0) / 10^j and the remainder, for j in [1, 76] and
 // a quotient below 2^120: the reciprocal above, with the divisor and the remainder in
 // four words, and one correction.
-PRIM_ALWAYS_INLINE void divRemPow10_256(uint64_t p0, uint64_t p1, uint64_t p2, uint64_t p3, int j,
-                                        uint64_t *q0, uint64_t *q1, uint64_t *r0, uint64_t *r1,
-                                        uint64_t *r2, uint64_t *r3) {
+PRIM_ALWAYS_INLINE void divRemPow10_256(uint64_t *q0, uint64_t *q1, uint64_t *r0, uint64_t *r1, uint64_t *r2,
+                                        uint64_t *r3, uint64_t p0, uint64_t p1, uint64_t p2,
+                                        uint64_t p3, int j) {
     uint64_t d0, d1, d2, d3;
-    pow10_4(j, &d0, &d1, &d2, &d3);
+    pow10_4(&d0, &d1, &d2, &d3, j);
     // a = p >> s, below 2^127: words w and w + 1 of p shifted by sh (s < 248, so
     // w <= 3; the words past p3 are zero).
     int s = recip10_128_s(j & 127);
@@ -182,45 +182,45 @@ PRIM_ALWAYS_INLINE void divRemPow10_256(uint64_t p0, uint64_t p1, uint64_t p2, u
     uint64_t m0 = recip10_128_m((j << 1) & 255);
     uint64_t m1 = recip10_128_m(((j << 1) | 1) & 255);
     uint64_t h00lo, h01lo, h10lo, h11lo;
-    uint64_t h00hi = mul64(a0, m0, &h00lo), h01hi = mul64(a0, m1, &h01lo);
-    uint64_t h10hi = mul64(a1, m0, &h10lo), h11hi = mul64(a1, m1, &h11lo);
+    uint64_t h00hi = mul64(&h00lo, a0, m0), h01hi = mul64(&h01lo, a0, m1);
+    uint64_t h10hi = mul64(&h10lo, a1, m0), h11hi = mul64(&h11lo, a1, m1);
     uint64_t midc, c2, qac, qbc;
-    uint64_t mid = add64(h00hi, h01lo, 0, &midc);
-    add64(mid, h10lo, 0, &c2);
-    uint64_t qa = add64(h01hi, h10hi, midc, &qac);
-    uint64_t qb = add64(qa, h11lo, c2, &qbc);
+    uint64_t mid = add64(&midc, h00hi, h01lo, 0);
+    add64(&c2, mid, h10lo, 0);
+    uint64_t qa = add64(&qac, h01hi, h10hi, midc);
+    uint64_t qb = add64(&qbc, qa, h11lo, c2);
     uint64_t qv0 = qb;
     uint64_t qv1 = h11hi + qac + qbc;
     // r = p - q * d, modulo 2^256.
     uint64_t tlo, g1lo, g2lo, e1lo, e2lo;
-    uint64_t thi = mul64(qv0, d0, &tlo), g1hi = mul64(qv0, d1, &g1lo), g2hi = mul64(qv0, d2, &g2lo);
-    uint64_t e1hi = mul64(qv1, d0, &e1lo), e2hi = mul64(qv1, d1, &e2lo);
+    uint64_t thi = mul64(&tlo, qv0, d0), g1hi = mul64(&g1lo, qv0, d1), g2hi = mul64(&g2lo, qv0, d2);
+    uint64_t e1hi = mul64(&e1lo, qv1, d0), e2hi = mul64(&e2lo, qv1, d1);
     uint64_t x1c, x2c;
-    uint64_t x1 = add64(thi, g1lo, 0, &x1c);
-    uint64_t x2 = add64(g1hi, g2lo, x1c, &x2c);
+    uint64_t x1 = add64(&x1c, thi, g1lo, 0);
+    uint64_t x2 = add64(&x2c, g1hi, g2lo, x1c);
     uint64_t x3 = g2hi + qv0 * d3 + x2c;
-    x1 = add64(x1, e1lo, 0, &x1c);
-    x2 = add64(x2, e1hi, x1c, &x2c);
+    x1 = add64(&x1c, x1, e1lo, 0);
+    x2 = add64(&x2c, x2, e1hi, x1c);
     x3 = x3 + x2c;
-    x2 = add64(x2, e2lo, 0, &x2c);
+    x2 = add64(&x2c, x2, e2lo, 0);
     x3 = x3 + e2hi + qv1 * d2 + x2c;
     uint64_t r0c, r1c, r2c, r3c, lt, qcc;
-    uint64_t rv0 = sub64(p0, tlo, 0, &r0c);
-    uint64_t rv1 = sub64(p1, x1, r0c, &r1c);
-    uint64_t rv2 = sub64(p2, x2, r1c, &r2c);
-    uint64_t rv3 = sub64(p3, x3, r2c, &r3c);
-    sub64(rv0, d0, 0, &lt);
-    sub64(rv1, d1, lt, &lt);
-    sub64(rv2, d2, lt, &lt);
-    sub64(rv3, d3, lt, &lt);
+    uint64_t rv0 = sub64(&r0c, p0, tlo, 0);
+    uint64_t rv1 = sub64(&r1c, p1, x1, r0c);
+    uint64_t rv2 = sub64(&r2c, p2, x2, r1c);
+    uint64_t rv3 = sub64(&r3c, p3, x3, r2c);
+    sub64(&lt, rv0, d0, 0);
+    sub64(&lt, rv1, d1, lt);
+    sub64(&lt, rv2, d2, lt);
+    sub64(&lt, rv3, d3, lt);
     uint64_t ge = lt ^ 1; // 1 when the remainder reaches d
-    qv0 = add64(qv0, ge, 0, &qcc);
+    qv0 = add64(&qcc, qv0, ge, 0);
     qv1 = qv1 + qcc;
     uint64_t mask = 0 - ge;
-    rv0 = sub64(rv0, d0 & mask, 0, &r0c);
-    rv1 = sub64(rv1, d1 & mask, r0c, &r1c);
-    rv2 = sub64(rv2, d2 & mask, r1c, &r2c);
-    rv3 = sub64(rv3, d3 & mask, r2c, &r3c);
+    rv0 = sub64(&r0c, rv0, d0 & mask, 0);
+    rv1 = sub64(&r1c, rv1, d1 & mask, r0c);
+    rv2 = sub64(&r2c, rv2, d2 & mask, r1c);
+    rv3 = sub64(&r3c, rv3, d3 & mask, r2c);
     *q0 = qv0;
     *q1 = qv1;
     *r0 = rv0;

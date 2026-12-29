@@ -25,10 +25,10 @@ U256 mul_256_128x64(int64_t xDw0, int64_t xDw1, int64_t y) {
     return r;
 #else
     uint64_t h0, h1;
-    uint64_t r0 = umulFull_64_64x64(a0, b, &h0);
-    uint64_t l1 = umulFull_64_64x64(a1, b, &h1);
+    uint64_t r0 = umulFull_64_64x64(&h0, a0, b);
+    uint64_t l1 = umulFull_64_64x64(&h1, a1, b);
     uint64_t r1;
-    uint64_t cc = addCarry64(0, l1, h0, &r1);
+    uint64_t cc = addCarry64(&r1, 0, l1, h0);
     uint64_t r2 = h1 + cc;
     U256 r = {(int64_t)r0, (int64_t)r1, (int64_t)r2, 0};
     return r;
@@ -59,23 +59,23 @@ U256 mul_256_128x128(int64_t xDw0, int64_t xDw1, int64_t yDw0, int64_t yDw1) {
     return r;
 #else
     uint64_t p00h, p01h, p10h, p11h;
-    uint64_t p00l = umulFull_64_64x64(a0, b0, &p00h);
-    uint64_t p01l = umulFull_64_64x64(a0, b1, &p01h);
-    uint64_t p10l = umulFull_64_64x64(a1, b0, &p10h);
-    uint64_t p11l = umulFull_64_64x64(a1, b1, &p11h);
+    uint64_t p00l = umulFull_64_64x64(&p00h, a0, b0);
+    uint64_t p01l = umulFull_64_64x64(&p01h, a0, b1);
+    uint64_t p10l = umulFull_64_64x64(&p10h, a1, b0);
+    uint64_t p11l = umulFull_64_64x64(&p11h, a1, b1);
 
     uint64_t r0 = p00l;
     // c1 = p00h + p01l + p10l (carry-out 0..2)
     uint64_t c1lo;
-    uint64_t k1a = addCarry64(0, p00h, p01l, &c1lo);
-    uint64_t k1b = addCarry64(0, c1lo, p10l, &c1lo);
+    uint64_t k1a = addCarry64(&c1lo, 0, p00h, p01l);
+    uint64_t k1b = addCarry64(&c1lo, 0, c1lo, p10l);
     uint64_t c1carry = k1a + k1b;
     uint64_t r1 = c1lo;
     // c2 = c1carry + p01h + p10h + p11l (carry-out 0..3)
     uint64_t c2lo = c1carry;
-    uint64_t k2a = addCarry64(0, c2lo, p01h, &c2lo);
-    uint64_t k2b = addCarry64(0, c2lo, p10h, &c2lo);
-    uint64_t k2c = addCarry64(0, c2lo, p11l, &c2lo);
+    uint64_t k2a = addCarry64(&c2lo, 0, c2lo, p01h);
+    uint64_t k2b = addCarry64(&c2lo, 0, c2lo, p10h);
+    uint64_t k2c = addCarry64(&c2lo, 0, c2lo, p11l);
     uint64_t c2carry = k2a + k2b + k2c;
     uint64_t r2 = c2lo;
     // c3 = c2carry + p11h (top limb of a 256-bit product: no further carry)
@@ -105,17 +105,17 @@ U256 mul_256_256x64(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int6
     return r;
 #else
     uint64_t h, lo, cc;
-    uint64_t r0 = umulFull_64_64x64(a0, b, &h);
+    uint64_t r0 = umulFull_64_64x64(&h, a0, b);
     uint64_t carry = h;
     uint64_t r1, r2, r3;
-    lo = umulFull_64_64x64(a1, b, &h);
-    cc = addCarry64(0, lo, carry, &r1);
+    lo = umulFull_64_64x64(&h, a1, b);
+    cc = addCarry64(&r1, 0, lo, carry);
     carry = h + cc;
-    lo = umulFull_64_64x64(a2, b, &h);
-    cc = addCarry64(0, lo, carry, &r2);
+    lo = umulFull_64_64x64(&h, a2, b);
+    cc = addCarry64(&r2, 0, lo, carry);
     carry = h + cc;
-    lo = umulFull_64_64x64(a3, b, &h);
-    cc = addCarry64(0, lo, carry, &r3);
+    lo = umulFull_64_64x64(&h, a3, b);
+    cc = addCarry64(&r3, 0, lo, carry);
     carry = h + cc;
     if (carry != 0) {
         impossible("mul_256_256x64 overflow");
@@ -145,8 +145,8 @@ U256 mul_256_256x128(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
     return r;
 #else
     uint64_t s0, s1, c;
-    c = addCarry64(0, (uint64_t)lo.dw2, (uint64_t)hi.dw0, &s0);
-    c = addCarry64(c, (uint64_t)lo.dw3, (uint64_t)hi.dw1, &s1);
+    c = addCarry64(&s0, 0, (uint64_t)lo.dw2, (uint64_t)hi.dw0);
+    c = addCarry64(&s1, c, (uint64_t)lo.dw3, (uint64_t)hi.dw1);
     if (c) {
         impossible("mul_256_256x128 overflow");
     }
@@ -170,7 +170,7 @@ U256 mul_256_256x256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
     acc[1] = (uint64_t)(p >> 64);
 #else
     uint64_t p0h;
-    acc[0] = umulFull_64_64x64(a0, b0, &p0h);
+    acc[0] = umulFull_64_64x64(&p0h, a0, b0);
     acc[1] = p0h;
 #endif
     uint64_t r0 = acc[0];
@@ -220,10 +220,10 @@ static void addProduct(uint64_t acc[3], uint64_t a, uint64_t b) {
     acc[2] |= (uint64_t)(hi >> 64);
 #else
     uint64_t ph;
-    uint64_t pl = umulFull_64_64x64(a, b, &ph);
-    uint64_t cLo = addCarry64(0, acc[0], pl, &acc[0]);
-    uint64_t cHi1 = addCarry64(0, acc[1], ph, &acc[1]);
-    uint64_t cHi2 = addCarry64(0, acc[1], cLo, &acc[1]);
+    uint64_t pl = umulFull_64_64x64(&ph, a, b);
+    uint64_t cLo = addCarry64(&acc[0], 0, acc[0], pl);
+    uint64_t cHi1 = addCarry64(&acc[1], 0, acc[1], ph);
+    uint64_t cHi2 = addCarry64(&acc[1], 0, acc[1], cLo);
     acc[2] |= (cHi1 | cHi2);
 #endif
 }

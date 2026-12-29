@@ -96,7 +96,7 @@ static BID_UINT128 underflow(uint64_t sign, int expon, u128 coeff, _IDEC_round r
     }
     u128 ten = pow10_128(-expon);
     uint64_t q0, q1, r0, r1; // -expon from 1 to 34, coeff below 10^35: the quotient is below 2^120
-    divRemPow10_recip128((uint64_t)coeff, (uint64_t)(coeff >> 64), -expon, &q0, &q1, &r0, &r1);
+    divRemPow10_recip128(&q0, &q1, &r0, &r1, (uint64_t)coeff, (uint64_t)(coeff >> 64), -expon);
     u128 rem = ((u128)r1 << 64) | r0;
     u128 q = ((u128)q1 << 64) | q0;
     if (up) {
@@ -308,7 +308,7 @@ BID_UINT128 d128bid_from_string(char *ps, _IDEC_round rnd_mode, _IDEC_flags *pfp
     }
     if (expon < 0) {
         // One more digit is kept, so that the carry only marks the result inexact.
-        uint64_t rem17, high = udiv128_pow10((uint64_t)(coeff >> 64), (uint64_t)coeff, 17, &rem17);
+        uint64_t rem17, high = udiv128_pow10(&rem17, (uint64_t)(coeff >> 64), (uint64_t)coeff, 17);
         if (expon > -DIGITS) {
             coeff *= 10;
             expon--;

@@ -40,7 +40,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 integral(BID_UINT128 x, Round round, bool signalI
     bool above = false, tie = false;
     if (k <= 19) {
         uint64_t d = p10lo(k), lo;
-        q = mul64(c >> k, recip5_64_m(k), &lo) >> recip5_64_s(k);
+        q = mul64(&lo, c >> k, recip5_64_m(k)) >> recip5_64_s(k);
         r = c - q * d;
         above = r > (d >> 1);
         tie = r == (d >> 1);

@@ -25,7 +25,7 @@ static inline int64_t umulHi_64_64x64(int64_t a, int64_t b) {
     return (int64_t)(((unsigned __int128)(uint64_t)a * (uint64_t)b) >> 64);
 #else
     uint64_t hi;
-    umulFull_64_64x64((uint64_t)a, (uint64_t)b, &hi);
+    umulFull_64_64x64(&hi, (uint64_t)a, (uint64_t)b);
     return (int64_t)hi;
 #endif
 }

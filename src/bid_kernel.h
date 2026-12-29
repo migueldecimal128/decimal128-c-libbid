@@ -103,7 +103,7 @@ PRIM_ALWAYS_INLINE int bid_compareMag(BID_UINT128 x, BID_UINT128 y) {
             return above;
         }
         uint64_t lo;
-        uint64_t hi = mul64(a, p10lo((gap < 19) ? gap : 19), &lo);
+        uint64_t hi = mul64(&lo, a, p10lo((gap < 19) ? gap : 19));
         return ((hi != 0) || (lo > b)) ? above : (lo < b) ? below : CMP754_EQ;
     }
     return d128bid_compareScaled(x0, x1, bid_qExp(x), y0, y1, bid_qExp(y));
@@ -136,7 +136,7 @@ PRIM_ALWAYS_INLINE bid_u128 bid_ten(int k) { return ((bid_u128)p10hi(k) << 64) |
 // c / 10^k, k from 0 to 19, with c mod 10^k in *rem: reciprocal multiplies, no divide.
 PRIM_ALWAYS_INLINE bid_u128 bid_divPow10(bid_u128 c, int k, uint64_t *rem) {
     uint64_t hi, lo;
-    udiv128by64_pow10((uint64_t)(c >> 64), (uint64_t)c, k, &hi, &lo, rem);
+    udiv128by64_pow10(&hi, &lo, rem, (uint64_t)(c >> 64), (uint64_t)c, k);
     return ((bid_u128)hi << 64) | lo;
 }
 
@@ -197,13 +197,13 @@ PRIM_ALWAYS_INLINE bid_u128 bid_dropDigits(bid_u128 c, int k, bool negative, Rou
     if (((uint64_t)(c >> 64) == 0) && (k <= 19)) {
         // One word: one reciprocal multiply, as decimal128-c's inline quantize divides.
         uint64_t c0 = (uint64_t)c, d = p10lo(k), lo;
-        q0 = mul64(c0 >> k, recip5_64_m(k), &lo) >> recip5_64_s(k);
+        q0 = mul64(&lo, c0 >> k, recip5_64_m(k)) >> recip5_64_s(k);
         uint64_t r = c0 - q0 * d;
         *inexact = r != 0;
         half = (r == (d >> 1)) ? 0 : (r > (d >> 1)) ? 1 : -1;
     } else if (k <= 34) {
         uint64_t r0, r1;
-        divRemPow10_recip128((uint64_t)c, (uint64_t)(c >> 64), k, &q0, &q1, &r0, &r1);
+        divRemPow10_recip128(&q0, &q1, &r0, &r1, (uint64_t)c, (uint64_t)(c >> 64), k);
         uint64_t d0 = p10lo(k), d1 = p10hi(k);
         uint64_t h0 = (d0 >> 1) | (d1 << 63), h1 = d1 >> 1;
         *inexact = (r0 | r1) != 0;

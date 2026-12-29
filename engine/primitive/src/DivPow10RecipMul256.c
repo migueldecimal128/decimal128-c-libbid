@@ -31,8 +31,8 @@
 // Full 256x256 -> 512 product, M supplied as its two 128-bit limbs. A comba
 // whose column accumulator never loses the carry of up to four 64x64 products:
 // columns 0..3 of a 4-limb M = A*Mlo, columns 4..7 = A*Mhi, summed in place.
-static inline void mul512_256x256(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t m0,
-                                  uint64_t m1, uint64_t m2, uint64_t m3, uint64_t r[8]) {
+static inline void mul512_256x256(uint64_t r[8], uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
+                                  uint64_t m0, uint64_t m1, uint64_t m2, uint64_t m3) {
     // C returns the product as eight 64-bit limbs (r[0] least significant).
 #if DECIMAL128_NATIVE_UINT128
     unsigned __int128 accLo = 0;
@@ -72,9 +72,9 @@ static inline void mul512_256x256(uint64_t a0, uint64_t a1, uint64_t a2, uint64_
 #define MAC(a, b)                                          \
     do {                                                   \
         uint64_t ph;                                       \
-        uint64_t pl = umulFull_64_64x64((a), (b), &ph);    \
-        uint64_t c1 = addCarry64(0, accLo0, pl, &accLo0);  \
-        uint64_t c2 = addCarry64(c1, accLo1, ph, &accLo1); \
+        uint64_t pl = umulFull_64_64x64(&ph, (a), (b));    \
+        uint64_t c1 = addCarry64(&accLo0, 0, accLo0, pl);  \
+        uint64_t c2 = addCarry64(&accLo1, c1, accLo1, ph); \
         accHi += c2;                                       \
     } while (0)
 #define EMIT(idx)        \
@@ -172,8 +172,8 @@ Quot128Residue divPow10_q128res_256_recipmul(int64_t xDw0, int64_t xDw1, int64_t
 
         // P = A * M  (512-bit), A = aHi:aLo, M = mHi:mLo.
         uint64_t r[8];
-        mul512_256x256((uint64_t)aLo, (uint64_t)(aLo >> 64), (uint64_t)aHi, (uint64_t)(aHi >> 64),
-                       (uint64_t)mLo, (uint64_t)(mLo >> 64), (uint64_t)mHi, (uint64_t)(mHi >> 64), r);
+        mul512_256x256(r, (uint64_t)aLo, (uint64_t)(aLo >> 64), (uint64_t)aHi,
+                       (uint64_t)(aHi >> 64), (uint64_t)mLo, (uint64_t)(mLo >> 64), (uint64_t)mHi, (uint64_t)(mHi >> 64));
         unsigned __int128 pLoLo = (unsigned __int128)r[0] | ((unsigned __int128)r[1] << 64);
         unsigned __int128 pLoHi = (unsigned __int128)r[2] | ((unsigned __int128)r[3] << 64);
         unsigned __int128 pHiLo = (unsigned __int128)r[4] | ((unsigned __int128)r[5] << 64);
@@ -226,8 +226,8 @@ Quot128Residue divPow10_q128res_256_recipmul(int64_t xDw0, int64_t xDw1, int64_t
 
         // P = A * M  (512-bit), A = a (4 dwords), M = (mLo, mHi) limbs.
         uint64_t r[8];
-        mul512_256x256((uint64_t)a.dw0, (uint64_t)a.dw1, (uint64_t)a.dw2, (uint64_t)a.dw3,
-                       (uint64_t)mLo0, (uint64_t)mLo1, (uint64_t)mHi0, (uint64_t)mHi1, r);
+        mul512_256x256(r, (uint64_t)a.dw0, (uint64_t)a.dw1, (uint64_t)a.dw2,
+                       (uint64_t)a.dw3, (uint64_t)mLo0, (uint64_t)mLo1, (uint64_t)mHi0, (uint64_t)mHi1);
 
         // quotPlusRound = P >> S = pHi(r[4..7]) >> s256.
         U256 qpr = shr_256_256((int64_t)r[4], (int64_t)r[5], (int64_t)r[6], (int64_t)r[7], s256);

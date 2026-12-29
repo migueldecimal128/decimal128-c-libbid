@@ -27,7 +27,7 @@ static void init(void) {
 
 static Value parse(char *s) {
     Value v;
-    if (!d128_parse(s, &v)) {
+    if (!d128_parse(&v, s)) {
         puts("bad number");
         exit(1);
     }

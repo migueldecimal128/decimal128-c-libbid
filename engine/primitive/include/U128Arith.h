@@ -27,8 +27,8 @@ static inline U128 add_128_128x128(int64_t xDw0, int64_t xDw1, int64_t yDw0, int
     return u128_unpack(u128_pack(xDw0, xDw1) + u128_pack(yDw0, yDw1));
 #else
     uint64_t lo, hi;
-    uint64_t c = addCarry64(0, (uint64_t)xDw0, (uint64_t)yDw0, &lo);
-    addCarry64(c, (uint64_t)xDw1, (uint64_t)yDw1, &hi);
+    uint64_t c = addCarry64(&lo, 0, (uint64_t)xDw0, (uint64_t)yDw0);
+    addCarry64(&hi, c, (uint64_t)xDw1, (uint64_t)yDw1);
     U128 r = {.dw0 = (int64_t)lo, .dw1 = (int64_t)hi};
     return r;
 #endif
@@ -39,8 +39,8 @@ static inline U128 sub_128_128x128(int64_t xDw0, int64_t xDw1, int64_t yDw0, int
     return u128_unpack(u128_pack(xDw0, xDw1) - u128_pack(yDw0, yDw1));
 #else
     uint64_t lo, hi;
-    uint64_t b = subBorrow64(0, (uint64_t)xDw0, (uint64_t)yDw0, &lo);
-    subBorrow64(b, (uint64_t)xDw1, (uint64_t)yDw1, &hi);
+    uint64_t b = subBorrow64(&lo, 0, (uint64_t)xDw0, (uint64_t)yDw0);
+    subBorrow64(&hi, b, (uint64_t)xDw1, (uint64_t)yDw1);
     U128 r = {.dw0 = (int64_t)lo, .dw1 = (int64_t)hi};
     return r;
 #endif
@@ -52,7 +52,7 @@ static inline U128 mul_128_128x128(int64_t xDw0, int64_t xDw1, int64_t yDw0, int
 #else
     // Low 128 bits: full low*low product, plus the two cross terms (low 64 only).
     uint64_t hi;
-    uint64_t lo = umulFull_64_64x64((uint64_t)xDw0, (uint64_t)yDw0, &hi);
+    uint64_t lo = umulFull_64_64x64(&hi, (uint64_t)xDw0, (uint64_t)yDw0);
     hi += (uint64_t)xDw0 * (uint64_t)yDw1 + (uint64_t)xDw1 * (uint64_t)yDw0; // wrapping
     U128 r = {.dw0 = (int64_t)lo, .dw1 = (int64_t)hi};
     return r;
@@ -152,7 +152,7 @@ static inline U128 mul_128_64x64(int64_t x, int64_t y) {
     return u128_unpack((unsigned __int128)(uint64_t)x * (uint64_t)y);
 #else
     uint64_t hi;
-    uint64_t lo = umulFull_64_64x64((uint64_t)x, (uint64_t)y, &hi);
+    uint64_t lo = umulFull_64_64x64(&hi, (uint64_t)x, (uint64_t)y);
     U128 r = {.dw0 = (int64_t)lo, .dw1 = (int64_t)hi};
     return r;
 #endif

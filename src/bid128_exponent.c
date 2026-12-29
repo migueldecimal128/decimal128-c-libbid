@@ -75,7 +75,7 @@ BID_UINT128 d128bid_quantize(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode,
         if ((gap < 0) && (gap >= -19)) {
             int k = -gap;
             uint64_t d = p10lo(k), lo;
-            uint64_t q = mul64(c >> k, recip5_64_m(k), &lo) >> recip5_64_s(k);
+            uint64_t q = mul64(&lo, c >> k, recip5_64_m(k)) >> recip5_64_s(k);
             uint64_t r = c - q * d, half = d >> 1;
             bool up;
             switch (shim_round(rnd_mode)) {

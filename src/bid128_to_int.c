@@ -27,7 +27,7 @@ PRIM_ALWAYS_INLINE bool magnitude(BID_UINT128 x, Round round, uint64_t *mag, boo
         if ((expon > 19) || (c1 != 0)) {
             return false;
         }
-        uint64_t hi = mul64(c0, p10lo(expon), mag);
+        uint64_t hi = mul64(mag, c0, p10lo(expon));
         return hi == 0;
     }
     bool negative = (x.w[BID_HIGH_128W] >> 63) != 0;

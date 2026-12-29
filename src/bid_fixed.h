@@ -24,19 +24,19 @@ PRIM_ALWAYS_INLINE Fixed192 load_fixed192(const uint64_t *p) { return (Fixed192)
 PRIM_ALWAYS_INLINE Fixed128 top128_fixed192(const uint64_t *p) { return pack_128_64x64(p[2], p[1]); }
 PRIM_ALWAYS_INLINE Fixed192 of128_fixed192(u128 a) { return (Fixed192){{0, (uint64_t)a, (uint64_t)(a >> 64)}}; }
 
-PRIM_ALWAYS_INLINE Fixed192 add_fixed192(Fixed192 a, Fixed192 b, uint64_t *carry) {
+PRIM_ALWAYS_INLINE Fixed192 add_fixed192(uint64_t *carry, Fixed192 a, Fixed192 b) {
     Fixed192 r;
-    uint64_t c = addCarry64(0, a.w[0], b.w[0], &r.w[0]);
-    c = addCarry64(c, a.w[1], b.w[1], &r.w[1]);
-    *carry = addCarry64(c, a.w[2], b.w[2], &r.w[2]);
+    uint64_t c = addCarry64(&r.w[0], 0, a.w[0], b.w[0]);
+    c = addCarry64(&r.w[1], c, a.w[1], b.w[1]);
+    *carry = addCarry64(&r.w[2], c, a.w[2], b.w[2]);
     return r;
 }
 
 PRIM_ALWAYS_INLINE Fixed192 sub_fixed192(Fixed192 a, Fixed192 b) {
     Fixed192 r;
-    uint64_t c = subBorrow64(0, a.w[0], b.w[0], &r.w[0]);
-    c = subBorrow64(c, a.w[1], b.w[1], &r.w[1]);
-    subBorrow64(c, a.w[2], b.w[2], &r.w[2]);
+    uint64_t c = subBorrow64(&r.w[0], 0, a.w[0], b.w[0]);
+    c = subBorrow64(&r.w[1], c, a.w[1], b.w[1]);
+    subBorrow64(&r.w[2], c, a.w[2], b.w[2]);
     return r;
 }
 
@@ -78,10 +78,10 @@ PRIM_ALWAYS_INLINE Fixed192 sqr_fixed192(Fixed192 a) {
     u128 s0 = (u128)a.w[0] * a.w[0], s1 = (u128)a.w[1] * a.w[1], s2 = (u128)a.w[2] * a.w[2];
     uint64_t low;
     Fixed192 r;
-    uint64_t c = addCarry64(0, c1 << 1, (uint64_t)(s0 >> 64), &low);
-    c = addCarry64(c, (c2 << 1) | (c1 >> 63), (uint64_t)s1, &low);
-    c = addCarry64(c, (c3 << 1) | (c2 >> 63), (uint64_t)(s1 >> 64), &r.w[0]);
-    c = addCarry64(c, (c4 << 1) | (c3 >> 63), (uint64_t)s2, &r.w[1]);
+    uint64_t c = addCarry64(&low, 0, c1 << 1, (uint64_t)(s0 >> 64));
+    c = addCarry64(&low, c, (c2 << 1) | (c1 >> 63), (uint64_t)s1);
+    c = addCarry64(&r.w[0], c, (c3 << 1) | (c2 >> 63), (uint64_t)(s1 >> 64));
+    c = addCarry64(&r.w[1], c, (c4 << 1) | (c3 >> 63), (uint64_t)s2);
     r.w[2] = (uint64_t)(s2 >> 64) + (c4 >> 63) + c;
     return r;
 }
@@ -129,8 +129,8 @@ PRIM_ALWAYS_INLINE void sqr_u64Array(uint64_t *r, const uint64_t *a, int n) {
     }
     for (int i = 0; i < n; i++) {
         u128 s = (u128)a[i] * a[i];
-        c = addCarry64(c, r[2 * i], (uint64_t)s, &r[2 * i]);
-        c = addCarry64(c, r[2 * i + 1], (uint64_t)(s >> 64), &r[2 * i + 1]);
+        c = addCarry64(&r[2 * i], c, r[2 * i], (uint64_t)s);
+        c = addCarry64(&r[2 * i + 1], c, r[2 * i + 1], (uint64_t)(s >> 64));
     }
 }
 
@@ -147,7 +147,7 @@ PRIM_ALWAYS_INLINE void neg_u64Array(uint64_t *a, int n) {
     uint64_t b = 0;
     for (int i = 0; i < n; i++) {
         uint64_t v;
-        b = subBorrow64(b, 0, a[i], &v);
+        b = subBorrow64(&v, b, 0, a[i]);
         a[i] = v;
     }
 }

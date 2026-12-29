@@ -36,7 +36,7 @@ static inline int64_t vReciprocal_64_64_mg(int64_t d) {
     return (int64_t)(uint64_t)((((unsigned __int128)x << 64) | (uint64_t)-1) / ud);
 #else
     uint64_t rem;
-    return (int64_t)udiv128(x, (uint64_t)-1, ud, &rem);
+    return (int64_t)udiv128(&rem, x, (uint64_t)-1, ud);
 #endif
 }
 
@@ -54,7 +54,7 @@ static inline int64_t vReciprocal_64_128_mg(int64_t d1in, int64_t d0in) {
     v = (uint64_t)((((unsigned __int128)x << 64) | (uint64_t)-1) / d1);
 #else
     uint64_t vrem;
-    v = udiv128(x, (uint64_t)-1, d1, &vrem);
+    v = udiv128(&vrem, x, (uint64_t)-1, d1);
 #endif
     uint64_t p = d1 * v + d0;
     if (p < d0) {
@@ -68,7 +68,7 @@ static inline int64_t vReciprocal_64_128_mg(int64_t d1in, int64_t d0in) {
     t1 = (uint64_t)(t >> 64);
     t0 = (uint64_t)t;
 #else
-    t0 = umulFull_64_64x64(d0, v, &t1);
+    t0 = umulFull_64_64x64(&t1, d0, v);
 #endif
     p += t1;
     if (p < t1) {
@@ -97,9 +97,9 @@ static inline Quot64Rem64 divRem_q64r64_128x64x64_v_mg(int64_t u1in, int64_t u0i
 #else
     // (q : q0) = u1*v + (u1 : u0)
     uint64_t pHi;
-    uint64_t pLo = umulFull_64_64x64(u1, v, &pHi);
-    uint64_t cc = addCarry64(0, pLo, u0, &q0);
-    addCarry64(cc, pHi, u1, &q);
+    uint64_t pLo = umulFull_64_64x64(&pHi, u1, v);
+    uint64_t cc = addCarry64(&q0, 0, pLo, u0);
+    addCarry64(&q, cc, pHi, u1);
 #endif
     q += 1;
     uint64_t r = u0 - q * d;
@@ -144,34 +144,34 @@ static inline Quot64Rem128 divRem_q64r128_192x128x64_v_mg(int64_t n2in, int64_t 
 #else
     // (q : q0) = n2*v + (n2 : n1)
     uint64_t pHi;
-    uint64_t pLo = umulFull_64_64x64(n2, v, &pHi);
+    uint64_t pLo = umulFull_64_64x64(&pHi, n2, v);
     uint64_t q0, q;
-    uint64_t cc = addCarry64(0, pLo, n1, &q0);
-    addCarry64(cc, pHi, n2, &q);
+    uint64_t cc = addCarry64(&q0, 0, pLo, n1);
+    addCarry64(&q, cc, pHi, n2);
 
     // q*d low 128 = (q*d0) + ((q*d1 mod 2^64) << 64)
     uint64_t qd0h;
-    uint64_t qd0l = umulFull_64_64x64(q, d0, &qd0h);
+    uint64_t qd0l = umulFull_64_64x64(&qd0h, q, d0);
     uint64_t qdDw0 = qd0l;
     uint64_t qdDw1 = qd0h + q * d1; // wrapping low 64
 
     // rem = (n1 : n0) - (q*d) - (d1 : d0)
     uint64_t rem0, rem1, b;
-    b = subBorrow64(0, n0, qdDw0, &rem0);
-    subBorrow64(b, n1, qdDw1, &rem1);
-    b = subBorrow64(0, rem0, d0, &rem0);
-    subBorrow64(b, rem1, d1, &rem1);
+    b = subBorrow64(&rem0, 0, n0, qdDw0);
+    subBorrow64(&rem1, b, n1, qdDw1);
+    b = subBorrow64(&rem0, 0, rem0, d0);
+    subBorrow64(&rem1, b, rem1, d1);
     q += 1;
 
     if (rem1 >= q0) { // estimate one too large
         q -= 1;
-        uint64_t c = addCarry64(0, rem0, d0, &rem0);
-        addCarry64(c, rem1, d1, &rem1);
+        uint64_t c = addCarry64(&rem0, 0, rem0, d0);
+        addCarry64(&rem1, c, rem1, d1);
     }
     if ((rem1 > d1) || ((rem1 == d1) && (rem0 >= d0))) { // still one short (rare)
         q += 1;
-        uint64_t b2 = subBorrow64(0, rem0, d0, &rem0);
-        subBorrow64(b2, rem1, d1, &rem1);
+        uint64_t b2 = subBorrow64(&rem0, 0, rem0, d0);
+        subBorrow64(&rem1, b2, rem1, d1);
     }
     Quot64Rem128 result = {.quotDw0 = (int64_t)q, .remDw0 = (int64_t)rem0, .remDw1 = (int64_t)rem1};
     return result;
@@ -194,10 +194,10 @@ static inline uint64_t vReciprocal_64_64_mgNewton(uint64_t d) {
     uint64_t v2 = (v1 << 13) + ((v1 * ((UINT64_C(1) << 60) - v1 * d40)) >> 47);
     uint64_t e = ((v2 >> 1) & (0 - d0)) - v2 * d63; // modulo 2^64
     uint64_t h, l, z;
-    umulFull_64_64x64(v2, e, &h);
+    umulFull_64_64x64(&h, v2, e);
     uint64_t v3 = (v2 << 31) + (h >> 1);
-    l = umulFull_64_64x64(v3, d, &h);
-    uint64_t c = addCarry64(0, l, d, &z);
+    l = umulFull_64_64x64(&h, v3, d);
+    uint64_t c = addCarry64(&z, 0, l, d);
     return v3 - (h + d + c);
 }
 
@@ -215,7 +215,7 @@ static inline uint64_t vReciprocal_64_128_mgNewton(uint64_t d1, uint64_t d0) {
         p = p - d1;
     }
     uint64_t t1;
-    uint64_t t0 = umulFull_64_64x64(d0, v, &t1);
+    uint64_t t0 = umulFull_64_64x64(&t1, d0, v);
     p = p + t1;
     if (p < t1) {
         v = v - 1;

@@ -200,10 +200,10 @@ BID_UINT128 d128bid_log1p(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
         return log1pSpecial(x, (c > 1) || (q > 0), rnd_mode, pfpsf);
     } else if (sci < 57) { // and beyond that, 1 is too small to matter
         uint64_t t[4], b = 1;
-        pow10_4(q, &t[0], &t[1], &t[2], &t[3]);
+        pow10_4(&t[0], &t[1], &t[2], &t[3], q);
         uint64_t cw[2] = {c0, c1};
         mul_u64Array(w, cw, 2, t, 4);
-        for (int i = 0; i < 3; i++) b = addCarry64(b, w[i], 0, &w[i]);
+        for (int i = 0; i < 3; i++) b = addCarry64(&w[i], b, w[i], 0);
         q = 0;
     }
     // w = 2^e (1 + v), w below 2^192

@@ -313,7 +313,7 @@ BID_UINT128 d128bid_pow(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
     shift += 64;
     if (yq >= 0) {
         uint64_t t[4];
-        pow10_4(yq, &t[0], &t[1], &t[2], &t[3]);
+        pow10_4(&t[0], &t[1], &t[2], &t[3], yq);
         mul_u64Array(w, p, 7, t, 4);
     } else {
         int j = (15 - yq) >> 4;

@@ -27,14 +27,14 @@ static int imax3(int a, int b, int c) {
 static inline int digitLen_u64(uint64_t c) {
     int t = (bitLen_u64(c) * 1233) >> 12;
     uint64_t z;
-    uint64_t b = subBorrow64(0, c, (uint64_t)pow10_128_dw0(t), &z);
+    uint64_t b = subBorrow64(&z, 0, c, (uint64_t)pow10_128_dw0(t));
     return t + 1 - (int)b;
 }
 
 // factorsOf5_64 returns how many times 5 divides n (n != 0) and writes n without those
 // factors to *rest. n is a multiple of 5 exactly when n times the inverse of 5
 // modulo 2^64 is at most floor((2^64 - 1) / 5), and that product is then n / 5.
-static inline int factorsOf5_64(uint64_t n, uint64_t *rest) {
+static inline int factorsOf5_64(uint64_t *rest, uint64_t n) {
     int c = 0;
     for (;;) {
         uint64_t m = n * UINT64_C(0xCCCCCCCCCCCCCCCD);
@@ -54,7 +54,7 @@ static inline int factorsOf5UpTo_128(uint64_t lo, uint64_t hi, int limit) {
     while (c < limit) {
         // m = (hi:lo) * (2^128 inverse of 5), modulo 2^128.
         uint64_t mh;
-        uint64_t ml = umulFull_64_64x64(lo, UINT64_C(0xCCCCCCCCCCCCCCCD), &mh);
+        uint64_t ml = umulFull_64_64x64(&mh, lo, UINT64_C(0xCCCCCCCCCCCCCCCD));
         mh += lo * UINT64_C(0xCCCCCCCCCCCCCCCC) + hi * UINT64_C(0xCCCCCCCCCCCCCCCD);
         if ((mh > UINT64_C(0x3333333333333333))
             || ((mh == UINT64_C(0x3333333333333333)) && (ml > UINT64_C(0x3333333333333333)))) {
@@ -70,7 +70,7 @@ static inline int factorsOf5UpTo_128(uint64_t lo, uint64_t hi, int limit) {
 // divExactPow10_128 returns (hi:lo) / 10^s for a quotient known to be exact, s in
 // [0, 34]: the factor 2^s is a shift, and the factor 5^s a multiply by its inverse
 // modulo 2^128 (inv5pow_128, in PrimitiveTables).
-static inline void divExactPow10_128(uint64_t lo, uint64_t hi, int s, uint64_t *qlo, uint64_t *qhi) {
+static inline void divExactPow10_128(uint64_t *qlo, uint64_t *qhi, uint64_t lo, uint64_t hi, int s) {
     unsigned sh = (unsigned)s;
     // Go's shift by 64 gives 0; C's is undefined, so a zero shift keeps the word.
     lo = (lo >> sh) | ((sh != 0) ? hi << (64 - sh) : 0);
@@ -78,7 +78,7 @@ static inline void divExactPow10_128(uint64_t lo, uint64_t hi, int s, uint64_t *
     uint64_t i0 = inv5pow_128((s << 1) & 127);
     uint64_t i1 = inv5pow_128(((s << 1) | 1) & 127);
     uint64_t qh;
-    uint64_t ql = umulFull_64_64x64(lo, i0, &qh);
+    uint64_t ql = umulFull_64_64x64(&qh, lo, i0);
     qh += lo * i1 + hi * i0;
     *qlo = ql;
     *qhi = qh;
@@ -107,14 +107,14 @@ PRIM_ALWAYS_INLINE BID_UINT128 divRestBody(BID_UINT128 x, BID_UINT128 y, _IDEC_r
     int ey = (-e < 0) ? 0 : -e;
     uint64_t p0 = (uint64_t)pow10_128_dw0(ex), p1 = (uint64_t)pow10_128_dw1(ex);
     uint64_t xh, yh, z;
-    uint64_t xl = umulFull_64_64x64(a, p0, &xh);
+    uint64_t xl = umulFull_64_64x64(&xh, a, p0);
     xh += a * p1 + xhi * p0;
     p0 = (uint64_t)pow10_128_dw0(ey);
     p1 = (uint64_t)pow10_128_dw1(ey);
-    uint64_t yl = umulFull_64_64x64(b, p0, &yh);
+    uint64_t yl = umulFull_64_64x64(&yh, b, p0);
     yh += b * p1 + yhi * p0;
-    uint64_t lt = subBorrow64(0, xl, yl, &z);
-    lt = subBorrow64(lt, xh, yh, &z);
+    uint64_t lt = subBorrow64(&z, 0, xl, yl);
+    lt = subBorrow64(&z, lt, xh, yh);
     int k = 33 + e + (int)lt;
 
     // n = x * 10^k, four words. Past the last 128-bit power, x takes the excess
@@ -124,21 +124,21 @@ PRIM_ALWAYS_INLINE BID_UINT128 divRestBody(BID_UINT128 x, BID_UINT128 y, _IDEC_r
     if (k > 38) {
         p0 = (uint64_t)pow10_128_dw0(k - 38);
         p1 = (uint64_t)pow10_128_dw1(k - 38);
-        ml = umulFull_64_64x64(a, p0, &mh);
+        ml = umulFull_64_64x64(&mh, a, p0);
         mh += a * p1 + xhi * p0;
         kt = 38;
     }
     uint64_t t0 = (uint64_t)pow10_128_dw0(kt), t1 = (uint64_t)pow10_128_dw1(kt);
     uint64_t h00, h01, h10, h11;
-    uint64_t n0 = umulFull_64_64x64(ml, t0, &h00);
-    uint64_t l01 = umulFull_64_64x64(ml, t1, &h01);
-    uint64_t l10 = umulFull_64_64x64(mh, t0, &h10);
-    uint64_t l11 = umulFull_64_64x64(mh, t1, &h11);
+    uint64_t n0 = umulFull_64_64x64(&h00, ml, t0);
+    uint64_t l01 = umulFull_64_64x64(&h01, ml, t1);
+    uint64_t l10 = umulFull_64_64x64(&h10, mh, t0);
+    uint64_t l11 = umulFull_64_64x64(&h11, mh, t1);
     uint64_t n1, n2, n3;
-    uint64_t c1 = addCarry64(0, h00, l01, &n1);
-    uint64_t c2 = addCarry64(0, n1, l10, &n1);
-    c1 = addCarry64(c1, h01, h10, &n2);
-    c2 = addCarry64(c2, n2, l11, &n2);
+    uint64_t c1 = addCarry64(&n1, 0, h00, l01);
+    uint64_t c2 = addCarry64(&n1, 0, n1, l10);
+    c1 = addCarry64(&n2, c1, h01, h10);
+    c2 = addCarry64(&n2, c2, n2, l11);
     n3 = h11 + c1 + c2;
 
     // Biased by half the divisor, or as divKind says.
@@ -149,9 +149,9 @@ PRIM_ALWAYS_INLINE BID_UINT128 divRestBody(BID_UINT128 x, BID_UINT128 y, _IDEC_r
         hl = (kind == 1) ? hl : (kind == 2) ? down : 0;
         hh = (kind == 1) ? hh : (kind == 2) ? downHi : 0;
     }
-    uint64_t c = addCarry64(0, n0, hl, &n0);
-    c = addCarry64(c, n1, hh, &n1);
-    c = addCarry64(c, n2, 0, &n2);
+    uint64_t c = addCarry64(&n0, 0, n0, hl);
+    c = addCarry64(&n1, c, n1, hh);
+    c = addCarry64(&n2, c, n2, 0);
     n3 += c;
 
     // Normalized: the divisor's top bit set (s >= 15, since yhi < 2^49), the
@@ -192,7 +192,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 divRestBody(BID_UINT128 x, BID_UINT128 y, _IDEC_r
         }
         int fy = factorsOf5UpTo_128(yol, yoh, 64);
         int j = imax3(ty - tx, fy - factorsOf5UpTo_128(a, xhi, fy), 0);
-        divExactPow10_128(q0, q1, k - j, &q0, &q1);
+        divExactPow10_128(&q0, &q1, q0, q1, k - j);
         e2 = exp - j;
     } else if ((rnd == 0) && ((remLo | remHi) == 0) && ((b & 1) == 0)) {
         q0 &= ~(uint64_t)1; // a tie: the even neighbour
@@ -265,13 +265,13 @@ PRIM_ALWAYS_INLINE BID_UINT128 divWordsBody(BID_UINT128 x, BID_UINT128 y, _IDEC_
     if (xhi == 0) {
         int tb = ctz_int_64((int64_t)b);
         uint64_t g;
-        int fb = factorsOf5_64(b >> tb, &g);
+        int fb = factorsOf5_64(&g, b >> tb);
         if (a % g == 0) {
             int fa = factorsOf5UpTo_128(a, 0, fb);
             int j = imax3(tb - ctz_int_64((int64_t)a), fb - fa, 0);
             if (j <= 19) {
                 uint64_t hi;
-                uint64_t lo = umulFull_64_64x64(a, (uint64_t)pow10_128_dw0(j), &hi);
+                uint64_t lo = umulFull_64_64x64(&hi, a, (uint64_t)pow10_128_dw0(j));
                 if (hi == 0) {
                     int e = exp - j;
                     if ((e >= -6176) && (e <= 6111)) {
@@ -294,10 +294,10 @@ PRIM_ALWAYS_INLINE BID_UINT128 divWordsBody(BID_UINT128 x, BID_UINT128 y, _IDEC_
         int ea = (e < 0) ? 0 : e;
         int eb = (-e < 0) ? 0 : -e;
         uint64_t ah, bh;
-        uint64_t al = umulFull_64_64x64(a, (uint64_t)pow10_128_dw0(ea), &ah);
-        uint64_t bl = umulFull_64_64x64(b, (uint64_t)pow10_128_dw0(eb), &bh);
-        uint64_t lt = subBorrow64(0, al, bl, &z);
-        lt = subBorrow64(lt, ah, bh, &z);
+        uint64_t al = umulFull_64_64x64(&ah, a, (uint64_t)pow10_128_dw0(ea));
+        uint64_t bl = umulFull_64_64x64(&bh, b, (uint64_t)pow10_128_dw0(eb));
+        uint64_t lt = subBorrow64(&z, 0, al, bl);
+        lt = subBorrow64(&z, lt, ah, bh);
         k = 33 + e + (int)lt;
         uint64_t m = a;
         int p = k;
@@ -309,9 +309,9 @@ PRIM_ALWAYS_INLINE BID_UINT128 divWordsBody(BID_UINT128 x, BID_UINT128 y, _IDEC_
         }
         uint64_t t0 = (uint64_t)pow10_128_dw0(p), t1 = (uint64_t)pow10_128_dw1(p);
         uint64_t h0, l1;
-        n0 = umulFull_64_64x64(m, t0, &h0);
-        l1 = umulFull_64_64x64(m, t1, &n2);
-        uint64_t c = addCarry64(0, h0, l1, &n1);
+        n0 = umulFull_64_64x64(&h0, m, t0);
+        l1 = umulFull_64_64x64(&n2, m, t1);
+        uint64_t c = addCarry64(&n1, 0, h0, l1);
         n2 += c;
     } else {
         // Two-word dividend: it is the longer by e >= 0 digits, and the divisor
@@ -319,20 +319,20 @@ PRIM_ALWAYS_INLINE BID_UINT128 divWordsBody(BID_UINT128 x, BID_UINT128 y, _IDEC_
         int e = digitLen_int_128((int64_t)a, (int64_t)xhi) - db;
         uint64_t t0 = (uint64_t)pow10_128_dw0(e), t1 = (uint64_t)pow10_128_dw1(e);
         uint64_t bh;
-        uint64_t bl = umulFull_64_64x64(b, t0, &bh);
+        uint64_t bl = umulFull_64_64x64(&bh, b, t0);
         bh += b * t1;
-        uint64_t lt = subBorrow64(0, a, bl, &z);
-        lt = subBorrow64(lt, xhi, bh, &z);
+        uint64_t lt = subBorrow64(&z, 0, a, bl);
+        lt = subBorrow64(&z, lt, xhi, bh);
         k = 33 - e + (int)lt;
         t0 = (uint64_t)pow10_128_dw0(k);
         t1 = (uint64_t)pow10_128_dw1(k);
         uint64_t h00, h01, h10;
-        uint64_t l00 = umulFull_64_64x64(a, t0, &h00);
-        uint64_t l01 = umulFull_64_64x64(a, t1, &h01);
-        uint64_t l10 = umulFull_64_64x64(xhi, t0, &h10);
+        uint64_t l00 = umulFull_64_64x64(&h00, a, t0);
+        uint64_t l01 = umulFull_64_64x64(&h01, a, t1);
+        uint64_t l10 = umulFull_64_64x64(&h10, xhi, t0);
         n0 = l00;
-        uint64_t c1 = addCarry64(0, h00, l01, &n1);
-        uint64_t c2 = addCarry64(0, n1, l10, &n1);
+        uint64_t c1 = addCarry64(&n1, 0, h00, l01);
+        uint64_t c2 = addCarry64(&n1, 0, n1, l10);
         n2 = h01 + h10 + xhi * t1 + c1 + c2;
     }
     uint64_t half = b >> 1;
@@ -340,8 +340,8 @@ PRIM_ALWAYS_INLINE BID_UINT128 divWordsBody(BID_UINT128 x, BID_UINT128 y, _IDEC_
         int kind = divKind(rnd, signBit);
         half = (kind == 1) ? half : (kind == 2) ? b - 1 : 0;
     }
-    uint64_t c = addCarry64(0, n0, half, &n0);
-    c = addCarry64(c, n1, 0, &n1);
+    uint64_t c = addCarry64(&n0, 0, n0, half);
+    c = addCarry64(&n1, c, n1, 0);
     n2 += c;
 
     // The quotient is below 2^113, so n2 < b: each step's quotient is one word.
@@ -381,13 +381,13 @@ PRIM_ALWAYS_INLINE BID_UINT128 divWordsBody(BID_UINT128 x, BID_UINT128 y, _IDEC_
         // one exact division by 10^(k - j).
         int tb = ctz_int_64((int64_t)b);
         uint64_t g;
-        int fb = factorsOf5_64(b >> tb, &g);
+        int fb = factorsOf5_64(&g, b >> tb);
         int tx = ctz_int_64((int64_t)a);
         if (a == 0) {
             tx = 64 + ctz_int_64((int64_t)xhi);
         }
         int j = imax3(tb - tx, fb - factorsOf5UpTo_128(a, xhi, fb), 0);
-        divExactPow10_128(q0, q1, k - j, &q0, &q1);
+        divExactPow10_128(&q0, &q1, q0, q1, k - j);
         e = exp - j;
     } else if ((rnd == 0) && (rem == 0) && ((b & 1) == 0)) {
         q0 &= ~(uint64_t)1; // a tie: the even neighbour

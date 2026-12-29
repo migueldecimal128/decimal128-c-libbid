@@ -22,7 +22,7 @@ PRIM_ALWAYS_INLINE void ofDecimal_fixed64_256(uint64_t o[5], u128 c, int q) {
 // e^x for |x| = o, at most 14200, as y 10^k: y has 188 fraction bits, its error is below 6
 // of the last, and it is 1 or a last bit less, to 10. False, never in practice, when r is
 // not below ln 10 as computed.
-PRIM_ALWAYS_INLINE bool expCore(uint64_t o[5], bool neg, Fixed192 *yOut, int *kOut) {
+PRIM_ALWAYS_INLINE bool expCore(Fixed192 *yOut, int *kOut, uint64_t o[5], bool neg) {
     uint64_t *f = o;
     int64_t whole = (int64_t)o[4];
     if (neg) { // x, rounded down
@@ -37,21 +37,21 @@ PRIM_ALWAYS_INLINE bool expCore(uint64_t o[5], bool neg, Fixed192 *yOut, int *kO
     mul_u64Array(kl, &ak, 1, FIXED_LN10, 4);
     int64_t ki = (int64_t)(2 * ak + kl[4]);
     if (k >= 0) {
-        for (int i = 0; i < 4; i++) b = subBorrow64(b, f[i], kl[i], &r[i]);
+        for (int i = 0; i < 4; i++) b = subBorrow64(&r[i], b, f[i], kl[i]);
         whole -= ki + (int64_t)b;
     } else {
-        for (int i = 0; i < 4; i++) b = addCarry64(b, f[i], kl[i], &r[i]);
+        for (int i = 0; i < 4; i++) b = addCarry64(&r[i], b, f[i], kl[i]);
         whole += ki + (int64_t)b;
     }
     if (whole < 0) {
         k--;
         b = 0;
-        for (int i = 0; i < 4; i++) b = addCarry64(b, r[i], FIXED_LN10[i], &r[i]);
+        for (int i = 0; i < 4; i++) b = addCarry64(&r[i], b, r[i], FIXED_LN10[i]);
         whole += 2 + (int64_t)b;
     } else if ((whole > 2) || ((whole == 2) && (r[3] > FIXED_LN10[3]))) {
         k++;
         b = 0;
-        for (int i = 0; i < 4; i++) b = subBorrow64(b, r[i], FIXED_LN10[i], &r[i]);
+        for (int i = 0; i < 4; i++) b = subBorrow64(&r[i], b, r[i], FIXED_LN10[i]);
         whole -= 2 + (int64_t)b;
     }
     // r = i1/4 + i2/32 + i3/256 + s, the s < 2^-8 being low by at most 1.1 last bits
@@ -64,15 +64,15 @@ PRIM_ALWAYS_INLINE bool expCore(uint64_t o[5], bool neg, Fixed192 *yOut, int *kO
     for (int n = 19; n >= 9; n--) h = top128_fixed192(FIXED_FACT[n]) + mul_fixed128(h, s2);
     Fixed192 p = of128_fixed192(h);
     uint64_t none;
-    for (int n = 8; n >= 2; n--) p = add_fixed192(load_fixed192(FIXED_FACT[n]), mul_fixed192(p, s), &none);
-    Fixed192 e = add_fixed192(s, mul_fixed192(sqr_fixed192(s), p), &none);
+    for (int n = 8; n >= 2; n--) p = add_fixed192(&none, load_fixed192(FIXED_FACT[n]), mul_fixed192(p, s));
+    Fixed192 e = add_fixed192(&none, s, mul_fixed192(sqr_fixed192(s), p));
     // Last bits of error, all told: e below 2.7, m below 4.5 (2^-192); a below 1.9, and y
     // below 6 (2^-188). Times 10^33, that is below 2^-75 of a unit in the last place.
     Fixed192 m = load_fixed192(EXP_T3[i3]);
-    m = add_fixed192(add_fixed192(m, e, &none), mul_fixed192(m, e), &none);
+    m = add_fixed192(&none, add_fixed192(&none, m, e), mul_fixed192(m, e));
     Fixed192 a = load_fixed192(EXP_T1[i1]);
-    a = add_fixed192(a, mul_fixed192(a, load_fixed192(EXP_T2[i2])), &none);
-    *yOut = add_fixed192(a, mul_fixed192(a, m), &none);
+    a = add_fixed192(&none, a, mul_fixed192(a, load_fixed192(EXP_T2[i2])));
+    *yOut = add_fixed192(&none, a, mul_fixed192(a, m));
     *kOut = (int)k;
     return true;
 }
@@ -82,7 +82,7 @@ PRIM_ALWAYS_INLINE bool expCore(uint64_t o[5], bool neg, Fixed192 *yOut, int *kO
 PRIM_ALWAYS_INLINE bool expFixed(uint64_t o[5], bool neg, int n, bool less1, bool resultNeg, int window, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
     Fixed192 y;
     int k;
-    if (!expCore(o, neg, &y, &k)) return false;
+    if (!expCore(&y, &k, o, neg)) return false;
     uint64_t ten[2] = {p10lo(33), p10hi(33)}, w[5];
     mul_u64Array(w, y.w, 3, ten, 2);
     u128 z = pack_128_64x64((w[3] >> 60) | (w[4] << 4), (w[2] >> 60) | (w[3] << 4));
@@ -94,8 +94,8 @@ PRIM_ALWAYS_INLINE bool expFixed(uint64_t o[5], bool neg, int n, bool less1, boo
         } else if (k - 33 <= 38) {
             one = ~(u128)0; // over 10^(k - 33), 19 digits at a time
             for (int m = k - 33; m > 0; m -= 19) {
-                uint64_t r, hi = udiv128_pow10(0, (uint64_t)(one >> 64), (m < 19) ? m : 19, &r);
-                one = ((u128)hi << 64) | udiv128_pow10(r, (uint64_t)one, (m < 19) ? m : 19, &r);
+                uint64_t r, hi = udiv128_pow10(&r, 0, (uint64_t)(one >> 64), (m < 19) ? m : 19);
+                one = ((u128)hi << 64) | udiv128_pow10(&r, r, (uint64_t)one, (m < 19) ? m : 19);
             }
         }
         z -= fr < one;
@@ -113,7 +113,7 @@ PRIM_ALWAYS_INLINE bool expFixed(uint64_t o[5], bool neg, int n, bool less1, boo
 // s += f
 PRIM_ALWAYS_INLINE void addFraction(uint64_t s[4], const uint64_t f[3]) {
     uint64_t b = 0;
-    for (int i = 0; i < 3; i++) b = addCarry64(b, s[i], f[i], &s[i]);
+    for (int i = 0; i < 3; i++) b = addCarry64(&s[i], b, s[i], f[i]);
     s[3] += b;
 }
 
@@ -123,9 +123,9 @@ PRIM_ALWAYS_INLINE void addMultiple(uint64_t s[4], const uint64_t f[4], uint64_t
     mul_u64Array(p, &a, 1, f, 4);
     p[4] += whole * a;
     if (k >= 0) {
-        for (int i = 0; i < 4; i++) b = addCarry64(b, s[i], p[i + 1], &s[i]);
+        for (int i = 0; i < 4; i++) b = addCarry64(&s[i], b, s[i], p[i + 1]);
     } else {
-        for (int i = 0; i < 4; i++) b = subBorrow64(b, s[i], p[i + 1], &s[i]);
+        for (int i = 0; i < 4; i++) b = subBorrow64(&s[i], b, s[i], p[i + 1]);
     }
 }
 
@@ -173,11 +173,11 @@ PRIM_ALWAYS_INLINE int lnNear1(u128 d, int q, bool neg, uint64_t m[4]) {
     uint64_t carry = 0;
     for (int n = 12; n >= 2; n--) {
         Fixed192 t = mul_fixed192(h, f);
-        h = neg ? add_fixed192(load_fixed192(FIXED_INV[n]), t, &carry) : sub_fixed192(load_fixed192(FIXED_INV[n]), t);
+        h = neg ? add_fixed192(&carry, load_fixed192(FIXED_INV[n]), t) : sub_fixed192(load_fixed192(FIXED_INV[n]), t);
     }
     Fixed192 t = mul_fixed192(z, mul_fixed192(f, h));
     carry = 0;
-    Fixed192 y = neg ? add_fixed192(z, t, &carry) : sub_fixed192(z, t);
+    Fixed192 y = neg ? add_fixed192(&carry, z, t) : sub_fixed192(z, t);
     for (int i = 0; i < 3; i++) m[i] = y.w[i];
     m[3] = carry;
     return 192 + g;

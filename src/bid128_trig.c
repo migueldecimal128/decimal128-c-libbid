@@ -90,7 +90,7 @@ static BID_UINT128 fullPi(bool neg, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
 
 // y/x = yc 10^yq / (xc 10^xq) as z 10^e, z of 36 digits (35 if it is 10^35 less 1) and the
 // remainder: true when the quotient is exact. Long division, digit by digit.
-static bool quotient(u128 yc, int yq, u128 xc, int xq, u128 *zOut, int *eOut) {
+static bool quotient(u128 *zOut, int *eOut, u128 yc, int yq, u128 xc, int xq) {
     unsigned digits[34];
     int ny = 0;
     for (u128 t = yc; t != 0; ny++) {
@@ -140,7 +140,7 @@ static BID_UINT128 angle(bool neg, bool left, u128 yc, int yq, u128 xc, int xq, 
         // y/x less a relative 10^-78 at most: 36 digits leave it on the same side of each half
         u128 z;
         int e;
-        bool exact = quotient(yc, yq, xc, xq, &z, &e);
+        bool exact = quotient(&z, &e, yc, yq, xc, xq);
         return quotientRounded(neg, z, e, exact, rnd_mode, pfpsf);
     }
     if (d128bid_fixed_angle(false, neg, left, yc, xc, yq - xq, 0, rnd_mode, pfpsf, &r)) return r;
@@ -150,7 +150,7 @@ static BID_UINT128 angle(bool neg, bool left, u128 yc, int yq, u128 xc, int xq, 
         // too near it for the fixed-point bound; it is y/x nudged down.
         u128 z;
         int e;
-        if (quotient(yc, yq, xc, xq, &z, &e)) return quotientRounded(neg, z, e, true, rnd_mode, pfpsf);
+        if (quotient(&z, &e, yc, yq, xc, xq)) return quotientRounded(neg, z, e, true, rnd_mode, pfpsf);
     }
     return d128bid_base2FloatAngle(ARC_FUNCTION_ATAN2, neg, left, yc, yq, xc, xq, rnd_mode, pfpsf);
 }

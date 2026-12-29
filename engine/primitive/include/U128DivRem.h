@@ -37,7 +37,7 @@ static inline Quot128Rem64 divRem_q128r64_128x64(int64_t xDw0, int64_t xDw1, int
     uint64_t q1 = x1 / d;
     uint64_t r1 = x1 % d;
     uint64_t r0;
-    uint64_t q0 = udiv128(r1, x0, d, &r0); // r1 < d guaranteed
+    uint64_t q0 = udiv128(&r0, r1, x0, d); // r1 < d guaranteed
     Quot128Rem64 result = {.quotDw0 = (int64_t)q0, .quotDw1 = (int64_t)q1, .remDw0 = (int64_t)r0};
     return result;
 #endif
@@ -72,8 +72,8 @@ static inline Quot128Rem64 divRem_q128r64_192x64(int64_t xDw0, int64_t xDw1, int
     return result;
 #else
     uint64_t d = (uint64_t)y, r;
-    uint64_t q1 = udiv128((uint64_t)xDw2, (uint64_t)xDw1, d, &r);
-    uint64_t q0 = udiv128(r, (uint64_t)xDw0, d, &r);
+    uint64_t q1 = udiv128(&r, (uint64_t)xDw2, (uint64_t)xDw1, d);
+    uint64_t q0 = udiv128(&r, r, (uint64_t)xDw0, d);
     Quot128Rem64 result = {.quotDw0 = (int64_t)q0, .quotDw1 = (int64_t)q1, .remDw0 = (int64_t)r};
     return result;
 #endif

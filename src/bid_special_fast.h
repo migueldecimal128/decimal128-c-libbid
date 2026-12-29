@@ -52,7 +52,7 @@ PRIM_ALWAYS_INLINE FF ff_mul(FF a, FF b) {
     int e = a.e + b.e;
     if ((m.w[2] >> 63) == 0) {
         uint64_t none;
-        m = add_fixed192(m, m, &none);
+        m = add_fixed192(&none, m, m);
         e--;
     }
     return (FF){m, e};
@@ -66,9 +66,9 @@ PRIM_ALWAYS_INLINE FF ff_inv(FF a) { // 1 / m is 2 r, r in (1/2, 1], from 50 bit
         Fixed192 u = mul_fixed192(a.m, r);
         bool low = u.w[2] < half.w[2];
         Fixed192 t = mul_fixed192(low ? sub_fixed192(half, u) : sub_fixed192(u, half), r);
-        t = add_fixed192(t, t, &none);
+        t = add_fixed192(&none, t, t);
         if (low) {
-            Fixed192 n = add_fixed192(r, t, &none);
+            Fixed192 n = add_fixed192(&none, r, t);
             r = (none != 0) ? (Fixed192){{~UINT64_C(0), ~UINT64_C(0), ~UINT64_C(0)}} : n;
         } else {
             r = sub_fixed192(r, t);
@@ -95,7 +95,7 @@ PRIM_ALWAYS_INLINE FF ff_decimal(u128 c, int q) { // -80 <= q <= 40
         return ff_words(p, 7, sh);
     }
     uint64_t cw[2] = {(uint64_t)c, (uint64_t)(c >> 64)}, t[4];
-    pow10_4(q, &t[0], &t[1], &t[2], &t[3]);
+    pow10_4(&t[0], &t[1], &t[2], &t[3], q);
     mul_u64Array(p, t, 4, cw, 2);
     return ff_words(p, 6, 0);
 }
@@ -135,7 +135,7 @@ static bool fastRound(FF v, int k, bool neg, int safe, _IDEC_round rnd_mode, _ID
 PRIM_ALWAYS_INLINE void lnFF(uint64_t s[4], FF v) {
     Fixed192 m = v.m;
     uint64_t none;
-    m = add_fixed192(m, m, &none);
+    m = add_fixed192(&none, m, m);
     s[0] = s[1] = s[2] = s[3] = 0;
     addMultiple(s, FIXED_LN2, 0, v.e - 1);
     lnCore(m.w, s);
@@ -172,11 +172,11 @@ PRIM_ALWAYS_INLINE Fixed192 invGammaHalf(Fixed192 a, bool zneg) {
     uint64_t none;
     Fixed192 u = mul_fixed192(a, a), e = load_fixed192(INV_GAMMA_EVEN[n - 1]), o = load_fixed192(INV_GAMMA_ODD[n - 1]);
     for (int i = n - 2; i >= 0; i--) {
-        e = add_fixed192(load_fixed192(INV_GAMMA_EVEN[i]), f3_muls(e, u), &none);
-        o = add_fixed192(load_fixed192(INV_GAMMA_ODD[i]), f3_muls(o, u), &none);
+        e = add_fixed192(&none, load_fixed192(INV_GAMMA_EVEN[i]), f3_muls(e, u));
+        o = add_fixed192(&none, load_fixed192(INV_GAMMA_ODD[i]), f3_muls(o, u));
     }
     Fixed192 t = f3_muls(o, a);
-    return zneg ? sub_fixed192(e, t) : add_fixed192(e, t, &none);
+    return zneg ? sub_fixed192(e, t) : add_fixed192(&none, e, t);
 }
 
 // j + z as FF, for j >= 1 and z = +- a
@@ -198,11 +198,11 @@ PRIM_ALWAYS_INLINE Fixed192 ln1pHalf(Fixed192 a, bool neg) {
     uint64_t none;
     Fixed192 quarter = load_fixed192(FIXED_INV[4]), third = load_fixed192(FIXED_INV[3]), half = load_fixed192(FIXED_INV[2]);
     Fixed192 t = mul_fixed192(quarter, a);
-    t = neg ? add_fixed192(third, t, &none) : sub_fixed192(third, t);
+    t = neg ? add_fixed192(&none, third, t) : sub_fixed192(third, t);
     t = mul_fixed192(t, a);
-    t = neg ? add_fixed192(half, t, &none) : sub_fixed192(half, t);
+    t = neg ? add_fixed192(&none, half, t) : sub_fixed192(half, t);
     t = f3_half(mul_fixed192(t, a));
-    return neg ? add_fixed192(half, t, &none) : sub_fixed192(half, t);
+    return neg ? add_fixed192(&none, half, t) : sub_fixed192(half, t);
 }
 
 // s = ln Gamma(x), for x = c 10^q from 24 to 10^17. 192 fraction bits; s[3] is the integer.
@@ -223,12 +223,12 @@ PRIM_ALWAYS_INLINE void stirlingFixed(uint64_t s[4], u128 c, int q, FF *xOut) {
     lnDecimal(l, c, q);
     // (x - 1/2) ln x - x + ln(2 pi)/2 + p
     uint64_t h[4] = {o[1], o[2], o[3], o[4]}, t[8], b;
-    b = subBorrow64(0, h[2], UINT64_C(1) << 63, &h[2]);
+    b = subBorrow64(&h[2], 0, h[2], UINT64_C(1) << 63);
     h[3] -= b;
     mul_u64Array(t, h, 4, l, 4);
     b = 0;
-    for (int i = 0; i < 4; i++) b = subBorrow64(b, t[i + 3], o[i + 1], &s[i]);
-    p = add_fixed192(p, load_fixed192(HALF_LN_2PI), &none);
+    for (int i = 0; i < 4; i++) b = subBorrow64(&s[i], b, t[i + 3], o[i + 1]);
+    p = add_fixed192(&none, p, load_fixed192(HALF_LN_2PI));
     s[3] += none;
     addFraction(s, p.w);
 }
@@ -240,7 +240,7 @@ PRIM_ALWAYS_INLINE FF sineFF(FF f) {
     uint64_t none;
     Fixed192 u = mul_fixed192(a, a);
     u = f3_small_shl(u, 1);
-    u = ((u.w[2] >> 63) != 0) ? (Fixed192){{~UINT64_C(0), ~UINT64_C(0), ~UINT64_C(0)}} : add_fixed192(u, u, &none); // 4 f^2
+    u = ((u.w[2] >> 63) != 0) ? (Fixed192){{~UINT64_C(0), ~UINT64_C(0), ~UINT64_C(0)}} : add_fixed192(&none, u, u); // 4 f^2
     Fixed192 p = load_fixed192(SINE[n - 1]);
     for (int i = n - 2; i >= 0; i--) p = sub_fixed192(load_fixed192(SINE[i]), mul_fixed192(p, u));
     p = f3_half(mul_fixed192(p, u)); // (1 - it) / 2
@@ -271,7 +271,7 @@ static bool fastGamma(bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u
             // z R A(zR), and for 2 z (A(z) - R A(zR)), A(u) being ln(1+u) / u
             uint64_t none;
             Fixed192 zr = mul_fixed192(a, r), t;
-            zr = add_fixed192(zr, zr, &none);
+            zr = add_fixed192(&none, zr, zr);
             t = mul_fixed192(r, ln1pHalf(zr, zneg)); // over 4
             bool neg = !zneg;
             if (n == 2) {
@@ -283,7 +283,7 @@ static bool fastGamma(bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u
         Fixed192 t = mul_fixed192(a, r); // |z R| / 2
         Fixed192 half = {{0, 0, UINT64_C(1) << 63}};
         uint64_t none;
-        FF d = ff_norm(zneg ? sub_fixed192(half, t) : add_fixed192(half, t, &none), 1); // 1/Gamma(1+z)
+        FF d = ff_norm(zneg ? sub_fixed192(half, t) : add_fixed192(&none, half, t), 1); // 1/Gamma(1+z)
         FF p = {{{0, 0, UINT64_C(1) << 63}}, 1};
         bool top = !xneg && (n >= 1);
         if (top) { // (1+z) ... (n-1+z) / d
@@ -314,12 +314,12 @@ static bool fastGamma(bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u
             uint64_t w[4], g[4] = {HALF_LN_2PI[0], HALF_LN_2PI[1], HALF_LN_2PI[2], 0};
             shr_u64Array(w, 4, l, 4, 1);
             b = 0;
-            for (int i = 0; i < 4; i++) b = subBorrow64(b, w[i], g[i], &w[i]);
+            for (int i = 0; i < 4; i++) b = subBorrow64(&w[i], b, w[i], g[i]);
             FF k = ff_mul(ff_words(w, 4, 192), ff_inv(ff_decimal(c, q)));
             Fixed192 kf = shr_fixed192(k.m, -k.e);
             uint64_t k4[4] = {kf.w[0], kf.w[1], kf.w[2], 0};
             b = 0;
-            for (int i = 0; i < 4; i++) b = subBorrow64(b, h[i], k4[i], &h[i]);
+            for (int i = 0; i < 4; i++) b = subBorrow64(&h[i], b, h[i], k4[i]);
         }
         FF m = ff_mul(ff_words(h, 4, 192), ff_decimal(c, -20));
         return fastRound(m, q + 20, false, 160, rnd_mode, pfpsf, res);
@@ -330,7 +330,7 @@ static bool fastGamma(bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u
         uint64_t o[5] = {0, s[0], s[1], s[2], s[3]};
         Fixed192 y;
         int k;
-        if ((s[3] > 14200) || !expCore(o, xneg, &y, &k)) return false;
+        if ((s[3] > 14200) || !expCore(&y, &k, o, xneg)) return false;
         FF v = ff_norm(y, 4);
         if (xneg) v = ff_mul(v, ff_inv(ff_mul(x, sineFF(ff_decimal(fracC, q)))));
         return fastRound(v, k, xneg && !odd, 160, rnd_mode, pfpsf, res);
@@ -339,7 +339,7 @@ static bool fastGamma(bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u
     if (xneg) { // -ln Gamma(|x|) - ln(|x| sine)
         uint64_t t[4], b = 0;
         lnFF(t, ff_mul(x, sineFF(ff_decimal(fracC, q))));
-        for (int i = 0; i < 4; i++) b = addCarry64(b, s[i], t[i], &s[i]);
+        for (int i = 0; i < 4; i++) b = addCarry64(&s[i], b, s[i], t[i]);
         neg = !makePositive(s);
         if ((s[2] | s[3]) == 0) return false;
     }
@@ -383,8 +383,8 @@ static bool fastErf(bool complement, bool xneg, u128 c, int q, int sci, _IDEC_ro
         }
         if (sci <= -40) return false;
         Fixed192 e = f3_half(mul_fixed192(p, a)), half = {{0, 0, UINT64_C(1) << 63}}; // erf / 4
-        e = add_fixed192(e, e, &none);                                            // erf / 2
-        return fastRound(ff_norm(xneg ? add_fixed192(half, e, &none) : sub_fixed192(half, e), 1), 0, false, 165, rnd_mode, pfpsf, res);
+        e = add_fixed192(&none, e, e);                                            // erf / 2
+        return fastRound(ff_norm(xneg ? add_fixed192(&none, half, e) : sub_fixed192(half, e), 1), 0, false, 165, rnd_mode, pfpsf, res);
     }
     // erfc(x) = (2h/pi) x e^-x^2 sum a_k / (x^2 + h^2 k^2) - 2 / (e^(2 pi x / h) - 1), h = 0.3,
     // to a relative 2^-155. The sum is p/q, with q kept as 2^-sc per factor, and p as 2^-g too
@@ -397,20 +397,20 @@ static bool fastErf(bool complement, bool xneg, u128 c, int q, int sci, _IDEC_ro
     int k;
     if ((o2[4] > 14200)) return false;
     FF x = ff_words(o, 5, 256), x2 = ff_words(o2, 5, 256);
-    if (!expCore(o2, true, &y, &k)) return false;
+    if (!expCore(&y, &k, o2, true)) return false;
     // d = (x^2 + 0.09 k^2) 2^-sc
     int sc = (x2.e < 8) ? 8 : x2.e + 1;
     Fixed192 xd = shr_fixed192(x2.m, sc - x2.e), qn = xd;
     int g2 = (sc == 8) ? 10 : 5;
     Fixed192 pn = shr_fixed192(load_fixed192(ERFC_A[0]), g2);
     uint64_t nine[3] = {UINT64_C(0x0a3d70a3d70a3d71), UINT64_C(0x70a3d70a3d70a3d7), UINT64_C(0x170a3d70a3d70a3d)}; // 0.09
-    Fixed192 h2 = shr_fixed192(load_fixed192(nine), sc), b = {{0, 0, 0}}, step = h2, two = add_fixed192(h2, h2, &none);
+    Fixed192 h2 = shr_fixed192(load_fixed192(nine), sc), b = {{0, 0, 0}}, step = h2, two = add_fixed192(&none, h2, h2);
     const int n = (int)(sizeof ERFC_A / sizeof ERFC_A[0]);
     for (int i = 1; i < n; i++) {
-        b = add_fixed192(b, step, &none);
-        step = add_fixed192(step, two, &none);
-        Fixed192 d = add_fixed192(xd, b, &none);
-        pn = add_fixed192(mul_fixed192(pn, d), f3_small_shr(mul_fixed192(load_fixed192(ERFC_A[i]), qn), g2), &none);
+        b = add_fixed192(&none, b, step);
+        step = add_fixed192(&none, step, two);
+        Fixed192 d = add_fixed192(&none, xd, b);
+        pn = add_fixed192(&none, mul_fixed192(pn, d), f3_small_shr(mul_fixed192(load_fixed192(ERFC_A[i]), qn), g2));
         qn = mul_fixed192(qn, d);
         int z = 64 - bitLen_u64(qn.w[2]);
         if (z > 1) { // at most 9
@@ -428,7 +428,7 @@ static bool fastErf(bool complement, bool xneg, u128 c, int q, int sci, _IDEC_ro
         for (int i = 0; i < 5; i++) w[i] = t[i + 4];
         Fixed192 yw;
         int kw;
-        if (!expCore(w, true, &yw, &kw)) return false;
+        if (!expCore(&yw, &kw, w, true)) return false;
         if (k - kw < 46) {
             FF g = ff_norm(yw, 4);
             Fixed192 e = decimalFraction(g, kw), one = {{~UINT64_C(0), ~UINT64_C(0), ~UINT64_C(0)}};

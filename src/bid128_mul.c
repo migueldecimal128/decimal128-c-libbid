@@ -22,15 +22,15 @@ static PRIM_NOINLINE BID_UINT128 mulRest(BID_UINT128 x, BID_UINT128 y, _IDEC_fla
     uint64_t x0 = x.w[BID_LOW_128W], x1 = (x.w[BID_HIGH_128W] & BID_HI49);
     uint64_t y0 = y.w[BID_LOW_128W], y1 = (y.w[BID_HIGH_128W] & BID_HI49);
     uint64_t g00, g01, g10, g11;
-    uint64_t p0 = umulFull_64_64x64(x0, y0, &g00);
-    uint64_t f01 = umulFull_64_64x64(x0, y1, &g01);
-    uint64_t f10 = umulFull_64_64x64(x1, y0, &g10);
-    uint64_t f11 = umulFull_64_64x64(x1, y1, &g11);
+    uint64_t p0 = umulFull_64_64x64(&g00, x0, y0);
+    uint64_t f01 = umulFull_64_64x64(&g01, x0, y1);
+    uint64_t f10 = umulFull_64_64x64(&g10, x1, y0);
+    uint64_t f11 = umulFull_64_64x64(&g11, x1, y1);
     uint64_t p1, p2, p3;
-    uint64_t k1 = addCarry64(0, g00, f01, &p1);
-    uint64_t k2 = addCarry64(0, p1, f10, &p1);
-    k1 = addCarry64(k1, g01, g10, &p2);
-    k2 = addCarry64(k2, p2, f11, &p2);
+    uint64_t k1 = addCarry64(&p1, 0, g00, f01);
+    uint64_t k2 = addCarry64(&p1, 0, p1, f10);
+    k1 = addCarry64(&p2, k1, g01, g10);
+    k2 = addCarry64(&p2, k2, p2, f11);
     p3 = g11 + k1 + k2;
 
     // The digits of p, by the bit length and a borrow compare.
@@ -49,9 +49,9 @@ static PRIM_NOINLINE BID_UINT128 mulRest(BID_UINT128 x, BID_UINT128 y, _IDEC_fla
 
     // Biased by half of d = 10^j.
     uint64_t d0 = (uint64_t)pow10_128_dw0(j), d1 = (uint64_t)pow10_128_dw1(j);
-    uint64_t c = addCarry64(0, p0, (d0 >> 1) | (d1 << 63), &p0);
-    c = addCarry64(c, p1, d1 >> 1, &p1);
-    c = addCarry64(c, p2, 0, &p2);
+    uint64_t c = addCarry64(&p0, 0, p0, (d0 >> 1) | (d1 << 63));
+    c = addCarry64(&p1, c, p1, d1 >> 1);
+    c = addCarry64(&p2, c, p2, 0);
     p3 += c;
 
     // a = floor(p / 2^s), below 2^127.
@@ -71,30 +71,30 @@ static PRIM_NOINLINE BID_UINT128 mulRest(BID_UINT128 x, BID_UINT128 y, _IDEC_fla
     uint64_t m0 = recip10_128_m((j << 1) & 127);
     uint64_t m1 = recip10_128_m(((j << 1) | 1) & 127);
     uint64_t h00, h01, h10, h11, mid, z;
-    umulFull_64_64x64(a0, m0, &h00);
-    uint64_t l01 = umulFull_64_64x64(a0, m1, &h01);
-    uint64_t l10 = umulFull_64_64x64(a1, m0, &h10);
-    uint64_t l11 = umulFull_64_64x64(a1, m1, &h11);
-    uint64_t c1 = addCarry64(0, h00, l01, &mid);
-    uint64_t c2 = addCarry64(0, mid, l10, &z);
+    umulFull_64_64x64(&h00, a0, m0);
+    uint64_t l01 = umulFull_64_64x64(&h01, a0, m1);
+    uint64_t l10 = umulFull_64_64x64(&h10, a1, m0);
+    uint64_t l11 = umulFull_64_64x64(&h11, a1, m1);
+    uint64_t c1 = addCarry64(&mid, 0, h00, l01);
+    uint64_t c2 = addCarry64(&z, 0, mid, l10);
     uint64_t q0, q1;
-    c1 = addCarry64(c1, h01, h10, &q0);
-    c2 = addCarry64(c2, q0, l11, &q0);
+    c1 = addCarry64(&q0, c1, h01, h10);
+    c2 = addCarry64(&q0, c2, q0, l11);
     q1 = h11 + c1 + c2;
 
     // r = p - qe * d, exact in 128 bits; one correction when r >= d.
     uint64_t rh, rl;
-    rl = umulFull_64_64x64(q0, d0, &rh);
+    rl = umulFull_64_64x64(&rh, q0, d0);
     rh += q0 * d1 + q1 * d0;
-    c = subBorrow64(0, p0, rl, &rl);
-    subBorrow64(c, p1, rh, &rh);
-    uint64_t lt = subBorrow64(0, rl, d0, &z);
-    lt = subBorrow64(lt, rh, d1, &z);
+    c = subBorrow64(&rl, 0, p0, rl);
+    subBorrow64(&rh, c, p1, rh);
+    uint64_t lt = subBorrow64(&z, 0, rl, d0);
+    lt = subBorrow64(&z, lt, rh, d1);
     uint64_t ge = lt ^ 1; // 1 when r >= d
-    c = addCarry64(0, q0, ge, &q0);
+    c = addCarry64(&q0, 0, q0, ge);
     q1 += c;
-    c = subBorrow64(0, rl, d0 & (0 - ge), &rl);
-    subBorrow64(c, rh, d1 & (0 - ge), &rh);
+    c = subBorrow64(&rl, 0, rl, d0 & (0 - ge));
+    subBorrow64(&rh, c, rh, d1 & (0 - ge));
     if ((rl | rh) == 0) {
         q0 &= ~(uint64_t)1; // a tie: the even neighbour
     }
@@ -119,7 +119,7 @@ BID_UINT128 d128bid_mul(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _IDE
     // First, in every rounding mode: coefficients of one word, and a product below 2^112
     // in range.
     uint64_t hi;
-    uint64_t lo = umulFull_64_64x64(x.w[BID_LOW_128W], y.w[BID_LOW_128W], &hi);
+    uint64_t lo = umulFull_64_64x64(&hi, x.w[BID_LOW_128W], y.w[BID_LOW_128W]);
     int e = (int)((x.w[BID_HIGH_128W] >> 49) & 0x3fff) + (int)((y.w[BID_HIGH_128W] >> 49) & 0x3fff) - 6176;
     if ((((x.w[BID_HIGH_128W] | y.w[BID_HIGH_128W]) << 15) | (hi >> 48) | bid_special(x.w[BID_HIGH_128W]) | bid_special(y.w[BID_HIGH_128W])
          | (uint64_t)((unsigned)e > 12287u)) == 0) {

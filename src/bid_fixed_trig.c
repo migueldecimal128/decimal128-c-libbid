@@ -15,7 +15,7 @@
 
 // v times 10^e10, v at least 10^-42 and below 2^128, rounded, its relative error being below
 // 2^-(window + 114) (a 34-digit value is below 2^113 units).
-static bool roundValue(Base2Float v, int e10, int window, bool neg, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+static bool roundValue(BID_UINT128 *res, Base2Float v, int e10, int window, bool neg, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     uint64_t m[5] = {0, v.w[0], v.w[1], v.w[2], v.w[3]}; // v = m / 2^(320 - v.e)
     int guess = (int)floor(((double)v.e - 1) * 0.30102999566398120);
     u128 z;
@@ -64,7 +64,7 @@ static Fixed192 halfReciprocal(Fixed192 d) {
         if (p.w[2] >> 63) {
             r = sub_fixed192(r, shl1_fixed192(mul_fixed192(r, sub_fixed192(p, half))));
         } else {
-            r = add_fixed192(r, shl1_fixed192(mul_fixed192(r, sub_fixed192(half, p))), &none);
+            r = add_fixed192(&none, r, shl1_fixed192(mul_fixed192(r, sub_fixed192(half, p))));
         }
     }
     return r;
@@ -73,7 +73,7 @@ static Fixed192 halfReciprocal(Fixed192 d) {
 // From s2 = s^2, below 2^-16.7: p = 1/3! - s^2/5! + ... + s^14/17! and q = 1/2! - s^2/4! + ... +
 // s^14/16!, so that sin s = s - s s^2 p and vers s = 1 - cos s = s^2 q. They leave out s^19/19! and
 // s^18/18!, below 2^-215 and 2^-202, and are low by below 4 last bits.
-static void sinVersSeries(Fixed192 s2, Fixed192 *p, Fixed192 *q) {
+static void sinVersSeries(Fixed192 *p, Fixed192 *q, Fixed192 s2) {
     *p = load_fixed192(FIXED_FACT[17]);
     *q = load_fixed192(FIXED_FACT[16]);
     for (int i = 15; i >= 3; i -= 2) *p = sub_fixed192(load_fixed192(FIXED_FACT[i]), mul_fixed192(s2, *p));
@@ -88,8 +88,8 @@ static void sinVersSeries(Fixed192 s2, Fixed192 *p, Fixed192 *q) {
 static void rotate(const uint64_t sinA[3], const uint64_t versA[3], Fixed192 *sn, Fixed192 *vs) {
     Fixed192 sa = load_fixed192(sinA), va = load_fixed192(versA);
     uint64_t none;
-    Fixed192 s = add_fixed192(sub_fixed192(sa, mul_fixed192(sa, *vs)), sub_fixed192(*sn, mul_fixed192(va, *sn)), &none);
-    Fixed192 v = add_fixed192(sub_fixed192(add_fixed192(va, *vs, &none), mul_fixed192(va, *vs)), mul_fixed192(sa, *sn), &none);
+    Fixed192 s = add_fixed192(&none, sub_fixed192(sa, mul_fixed192(sa, *vs)), sub_fixed192(*sn, mul_fixed192(va, *sn)));
+    Fixed192 v = add_fixed192(&none, sub_fixed192(add_fixed192(&none, va, *vs), mul_fixed192(va, *vs)), mul_fixed192(sa, *sn));
     *sn = s;
     *vs = v;
 }
@@ -98,7 +98,7 @@ static void rotate(const uint64_t sinA[3], const uint64_t versA[3], Fixed192 *sn
 // below m. A negative sh (from a large tan or cot) leaves m / 2^sh a whole number, with no fraction
 // bits to round by: d128bid_fixed_decimal, which cannot take that shift, would decline it, below 10^34 as
 // within any window of 0 and above it as more than 34 digits. It is declined here.
-static bool roundWords(Fixed192 m, int sh, int e10, int window, bool neg, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+static bool roundWords(BID_UINT128 *res, Fixed192 m, int sh, int e10, int window, bool neg, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     if (sh < 0) return false;
     uint64_t w[6] = {0, 0, 0, m.w[0], m.w[1], m.w[2]};
     int top = (m.w[2] != 0) ? 128 + bitLen_u64(m.w[2]) : (m.w[1] != 0) ? 64 + bitLen_u64(m.w[1]) : bitLen_u64(m.w[0]);
@@ -112,8 +112,8 @@ static bool roundWords(Fixed192 m, int sh, int e10, int window, bool neg, _IDEC_
 
 // fn of pi g, g = o / 2^sh in (0, 1/4], o of no words (at most 10) and at least 2^255, its relative
 // error below 2^-rel.
-static bool trigPiOfU64Array(TrigPiFunction fn, bool neg, const uint64_t *o, int no, int sh, int rel, _IDEC_round rnd_mode,
-                          _IDEC_flags *pfpsf, BID_UINT128 *res) {
+static bool trigPiOfU64Array(BID_UINT128 *res, TrigPiFunction fn, bool neg, const uint64_t *o, int no, int sh, int rel,
+                          _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     // sin pi g = sn / 2^(192 + zs), vers pi g = vs / 2^192
     Fixed192 sn, vs, p, q;
     int zs;
@@ -131,7 +131,7 @@ static bool trigPiOfU64Array(TrigPiFunction fn, bool neg, const uint64_t *o, int
         Fixed192 t = mul_fixed192(load_fixed192(TRIG_PI_OVER_4), gw), t2;
         Fixed192 tt = sqr_fixed192(t); // t^2 = tt 2^(4 - 2 zg), 2 zg - 4 at least 22
         shr_u64Array(t2.w, 3, tt.w, 3, 2 * zg - 4);
-        sinVersSeries(t2, &p, &q);
+        sinVersSeries(&p, &q, t2);
         sn = sub_fixed192(t, mul_fixed192(t, mul_fixed192(t2, p)));
         vs = mul_fixed192(t2, q);
         zs = zg - 2;
@@ -142,7 +142,7 @@ static bool trigPiOfU64Array(TrigPiFunction fn, bool neg, const uint64_t *o, int
         unsigned j = (unsigned)(f[3] >> 54);
         Fixed192 h = {{f[1], f[2], f[3] & ((UINT64_C(1) << 54) - 1)}};
         Fixed192 s = mul_fixed192(load_fixed192(TRIG_PI_OVER_4), shl2_fixed192(h)), s2 = sqr_fixed192(s);
-        sinVersSeries(s2, &p, &q);
+        sinVersSeries(&p, &q, s2);
         sn = sub_fixed192(s, mul_fixed192(s, mul_fixed192(s2, p)));
         vs = mul_fixed192(s2, q);
         rotate(TRIG_SIN[j], TRIG_VERS[j], &sn, &vs);
@@ -163,13 +163,13 @@ static bool trigPiOfU64Array(TrigPiFunction fn, bool neg, const uint64_t *o, int
     // 1 - vers; for a g below about 2^-96 vers is 0 in 192 bits, and 1 - 2^-192 stands for 1
     Fixed192 c = ((vs.w[0] | vs.w[1] | vs.w[2]) == 0) ? (Fixed192){{UINT64_MAX, UINT64_MAX, UINT64_MAX}} : sub_fixed192((Fixed192){{0, 0, 0}}, vs);
     switch (fn) {
-    case TRIG_PI_FUNCTION_SIN: return roundWords(sn, 192 + zs, 0, (cap < 62) ? cap : 62, neg, rnd_mode, pfpsf, res);
-    case TRIG_PI_FUNCTION_COS: return roundWords(c, 192, 0, (cap < 72) ? cap : 72, neg, rnd_mode, pfpsf, res);
+    case TRIG_PI_FUNCTION_SIN: return roundWords(res, sn, 192 + zs, 0, (cap < 62) ? cap : 62, neg, rnd_mode, pfpsf);
+    case TRIG_PI_FUNCTION_COS: return roundWords(res, c, 192, 0, (cap < 72) ? cap : 72, neg, rnd_mode, pfpsf);
     case TRIG_PI_FUNCTION_TAN: // sin / cos = 2 sin (1/(2 cos))
-        return roundWords(mul_fixed192(sn, halfReciprocal(c)), 191 + zs, 0, (cap < 62) ? cap : 62, neg, rnd_mode, pfpsf, res);
+        return roundWords(res, mul_fixed192(sn, halfReciprocal(c)), 191 + zs, 0, (cap < 62) ? cap : 62, neg, rnd_mode, pfpsf);
     default: { // cos / sin, sin normalized to [1/2, 1) by z
         int z = 64 - bitLen_u64(sn.w[2]);
-        return roundWords(mul_fixed192(c, halfReciprocal(shl_fixed192(sn, z))), 191 - z - zs, 0, (cap < 62) ? cap : 62, neg, rnd_mode, pfpsf, res);
+        return roundWords(res, mul_fixed192(c, halfReciprocal(shl_fixed192(sn, z))), 191 - z - zs, 0, (cap < 62) ? cap : 62, neg, rnd_mode, pfpsf);
     }
     }
 }
@@ -177,7 +177,7 @@ static bool trigPiOfU64Array(TrigPiFunction fn, bool neg, const uint64_t *o, int
 // c mod 10^k, and whether c / 10^k, rounded down, is odd: k from 1 to 34, c below 10^34.
 static u128 fractionOfTen(u128 c, int k, bool *odd) {
     uint64_t q0, q1, r0, r1; // c is below 10^34, so the quotient is below 2^120
-    divRemPow10_recip128((uint64_t)c, (uint64_t)(c >> 64), k, &q0, &q1, &r0, &r1);
+    divRemPow10_recip128(&q0, &q1, &r0, &r1, (uint64_t)c, (uint64_t)(c >> 64), k);
     *odd = (q0 & 1) != 0;
     return ((u128)r1 << 64) | r0;
 }
@@ -197,14 +197,14 @@ static bool lt_640(const uint64_t a[10], const uint64_t b[10]) {
 
 static void sub_640(uint64_t r[10], const uint64_t a[10], const uint64_t b[10]) {
     uint64_t borrow = 0;
-    for (int i = 0; i < 10; i++) borrow = subBorrow64(borrow, a[i], b[i], &r[i]);
+    for (int i = 0; i < 10; i++) borrow = subBorrow64(&r[i], borrow, a[i], b[i]);
 }
 
 // fn of pi g for g = G / (2^(512 + a) 10^k), G of ten words, whose error is below 2^(128 + a) of
 // its last places: G scaled by 10^-k as ofDecimal_u64Array does (FixedPointExpLog.h), its relative
 // error then 2^-250 more.
-static bool trigPiOfFraction(TrigPiFunction fn, bool neg, const uint64_t g[10], int a, int k, _IDEC_round rnd_mode,
-                             _IDEC_flags *pfpsf, BID_UINT128 *res) {
+static bool trigPiOfFraction(BID_UINT128 *res, TrigPiFunction fn, bool neg, const uint64_t g[10], int a, int k,
+                             _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     int top = 9;
     while ((top >= 0) && (g[top] == 0)) top--;
     if (top < 0) return false;
@@ -214,12 +214,12 @@ static bool trigPiOfFraction(TrigPiFunction fn, bool neg, const uint64_t g[10], 
     if (rel > 250) rel = 250;
     uint64_t a4[4], o[9];
     shr_u64Array(a4, 4, g, 10, bits - 256); // the top 256 bits, low by below 2^-255 of them
-    if (k == 0) return trigPiOfU64Array(fn, neg, a4, 4, 768 + a - bits, rel, rnd_mode, pfpsf, res);
+    if (k == 0) return trigPiOfU64Array(res, fn, neg, a4, 4, 768 + a - bits, rel, rnd_mode, pfpsf);
     int j = (15 + k) >> 4;
     uint64_t m = p10lo(16 * j - k), t5[5];
     mul_u64Array(t5, a4, 4, &m, 1);
     mul_u64Array(o, t5, 5, FIXED_P10[j], 4);
-    return trigPiOfU64Array(fn, neg, o, 9, FIXED_P10_SHIFT[j] + 768 + a - bits, rel, rnd_mode, pfpsf, res);
+    return trigPiOfU64Array(res, fn, neg, o, 9, FIXED_P10_SHIFT[j] + 768 + a - bits, rel, rnd_mode, pfpsf);
 }
 
 bool d128bid_fixed_trig(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
@@ -235,7 +235,7 @@ bool d128bid_fixed_trig(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round r
     mul_u64Array(y, TRIG_INV_PI, 8, xw, 2);
     if (k > 34) { // |x| below 1/10: g = |x| / pi
         TrigPiFunction kn = (fn == TRIG_FUNCTION_SIN) ? TRIG_PI_FUNCTION_SIN : (fn == TRIG_FUNCTION_COS) ? TRIG_PI_FUNCTION_COS : TRIG_PI_FUNCTION_TAN;
-        return trigPiOfFraction(kn, (fn == TRIG_FUNCTION_COS) ? false : xneg, y, 0, k, rnd_mode, pfpsf, res);
+        return trigPiOfFraction(res, kn, (fn == TRIG_FUNCTION_COS) ? false : xneg, y, 0, k, rnd_mode, pfpsf);
     }
     // |x| / pi = m + N / D, D = 10^k 2^512, m odd or even: the integer part of y, below 2^112,
     // split exactly by 10^k
@@ -265,9 +265,9 @@ bool d128bid_fixed_trig(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round r
     case TRIG_FUNCTION_COS: kn = near ? TRIG_PI_FUNCTION_COS : TRIG_PI_FUNCTION_SIN; break;
     default: kn = near ? TRIG_PI_FUNCTION_TAN : TRIG_PI_FUNCTION_COT; break;
     }
-    if (near) return trigPiOfFraction(kn, neg, n, 0, k, rnd_mode, pfpsf, res);
+    if (near) return trigPiOfFraction(res, kn, neg, n, 0, k, rnd_mode, pfpsf);
     sub_640(g, d, n2); // 1/2 - f, times 2
-    return trigPiOfFraction(kn, neg, g, 1, k, rnd_mode, pfpsf, res);
+    return trigPiOfFraction(res, kn, neg, g, 1, k, rnd_mode, pfpsf);
 }
 
 bool d128bid_fixed_trig_near_zero(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
@@ -280,7 +280,7 @@ bool d128bid_fixed_trig_near_zero(TrigFunction fn, bool xneg, u128 c, int q, _ID
     case TRIG_FUNCTION_COS: v = cosSeries(x2); break;
     default: v = W(div)(W(mul)(x, sinOverT(x2)), cosSeries(x2)); break;
     }
-    return roundValue(v, 0, 130, (fn == TRIG_FUNCTION_COS) ? false : xneg, rnd_mode, pfpsf, res);
+    return roundValue(res, v, 0, 130, (fn == TRIG_FUNCTION_COS) ? false : xneg, rnd_mode, pfpsf);
 }
 
 // ---- The inverse functions: the angle of a point (x, y), from atan((2j + 1)/128) and one division.
@@ -304,7 +304,7 @@ static Fixed192 shr_fixed192(Fixed192 a, int s) { // s at least 0
 }
 
 // c 10^q, c nonzero and q from -80 to 76, as m 2^(e - 192), m's top bit set: within 2^-189 of it.
-static void decimalToBinary(u128 c, int q, Fixed192 *m, int *e) {
+static void decimalToBinary(Fixed192 *m, int *e, u128 c, int q) {
     if (q < 0) { // c 10^q = p / 2^sh, p at least 2^255 (c at least 1, 10^q's words normalized)
         uint64_t p[7];
         int sh = ofDecimal_u64Array(p, c, q), top = 6;
@@ -349,21 +349,21 @@ static Fixed192 atanOfTable(Fixed192 y, Fixed192 x) {
     bool below = (num.w[2] >> 63) != 0; // y/x below c
     if (below) { num = sub_fixed192((Fixed192){{0, 0, 0}}, num); }
     uint64_t none;
-    Fixed192 den = add_fixed192(x, mul_fixed192(c, y), &none); // in [1/4, 1)
+    Fixed192 den = add_fixed192(&none, x, mul_fixed192(c, y)); // in [1/4, 1)
     int s = 1;
     if ((den.w[2] >> 63) == 0) {
         den = shl1_fixed192(den);
         s = 2;
     }
     Fixed192 r = shl_fixed192(mul_fixed192(num, halfReciprocal(den)), s), a = atanSeries(r, sqr_fixed192(r), ATAN_TABLE_TERMS);
-    return below ? sub_fixed192(load_fixed192(TRIG_ATAN_MID[j]), a) : add_fixed192(load_fixed192(TRIG_ATAN_MID[j]), a, &none);
+    return below ? sub_fixed192(load_fixed192(TRIG_ATAN_MID[j]), a) : add_fixed192(&none, load_fixed192(TRIG_ATAN_MID[j]), a);
 }
 
 // The angle of the point (x, y) or, if left, (-x, y), x = xm 2^(ex - 192) and y = ym 2^(ey - 192)
 // above 0, xm and ym with their top bits set, each within 2^-186 of it; in radians, or divided by
 // pi if pi; times 10^e10, with the sign neg, rounded.
-static bool angleRound(bool pi, bool neg, bool left, Fixed192 ym, int ey, Fixed192 xm, int ex, int e10, _IDEC_round rnd_mode,
-                       _IDEC_flags *pfpsf, BID_UINT128 *res) {
+static bool angleRound(BID_UINT128 *res, bool pi, bool neg, bool left, Fixed192 ym, int ey, Fixed192 xm, int ex, int e10,
+                       _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     bool swap = (ey > ex) || ((ey == ex) && ((ym.w[2] > xm.w[2]) || ((ym.w[2] == xm.w[2]) && ((ym.w[1] > xm.w[1]) ||
                                                                       ((ym.w[1] == xm.w[1]) && (ym.w[0] > xm.w[0]))))));
     if (swap) { // the angle is pi/2 less atan(x/y)
@@ -403,16 +403,16 @@ static bool angleRound(bool pi, bool neg, bool left, Fixed192 ym, int ey, Fixed1
     // table value, and phi is at least atan 2^-12 on the table: phi is within 2^-172.9 of it. After
     // a subtraction from pi/2 or pi, at least pi/4, below 2^-185; the product by 1/pi adds 2^-189:
     // R is at least 172, and the window, R - 114, 56 leaves a margin.
-    return roundWords(v, sh, e10, 56, neg, rnd_mode, pfpsf, res);
+    return roundWords(res, v, sh, e10, 56, neg, rnd_mode, pfpsf);
 }
 
 bool d128bid_fixed_angle(bool pi, bool neg, bool left, u128 yc, u128 xc, int q, int e10, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
                      BID_UINT128 *res) {
     Fixed192 ym, xm;
     int ey, ex;
-    decimalToBinary(yc, q, &ym, &ey);
-    decimalToBinary(xc, 0, &xm, &ex);
-    return angleRound(pi, neg, left, ym, ey, xm, ex, e10, rnd_mode, pfpsf, res);
+    decimalToBinary(&ym, &ey, yc, q);
+    decimalToBinary(&xm, &ex, xc, 0);
+    return angleRound(res, pi, neg, left, ym, ey, xm, ex, e10, rnd_mode, pfpsf);
 }
 
 // 1/(2 sqrt v) for v in [1/4, 1), in (1/2, 1]: two Newton steps from a double, 53 -> 106 -> 212 bits,
@@ -424,7 +424,7 @@ static Fixed192 halfRootReciprocal(Fixed192 v) {
     for (int i = 0; i < 2; i++) {
         Fixed192 e = sub_fixed192(mul_fixed192(v, sqr_fixed192(s)), quarter); // v s^2 - 1/4, small
         if ((e.w[2] >> 63) != 0) {
-            s = add_fixed192(s, shl1_fixed192(mul_fixed192(s, sub_fixed192((Fixed192){{0, 0, 0}}, e))), &none);
+            s = add_fixed192(&none, s, shl1_fixed192(mul_fixed192(s, sub_fixed192((Fixed192){{0, 0, 0}}, e))));
         } else {
             s = sub_fixed192(s, shl1_fixed192(mul_fixed192(s, e)));
         }
@@ -435,14 +435,14 @@ static Fixed192 halfRootReciprocal(Fixed192 v) {
 bool d128bid_fixed_arc_sin_cos(bool acos, bool pi, bool neg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
     Fixed192 am, vm;
     int ea, ev;
-    decimalToBinary(c, q, &am, &ea);
+    decimalToBinary(&am, &ea, c, q);
     // 1 - a^2 = vm 2^(ev - 192)
     if (q + bid_digits(c) == 0) { // a from 1/10 to 1: (1 - a)(1 + a), 1 - a exact
         u128 one = bid_ten(-q);
         Fixed192 um, wm;
         int eu, ew;
-        decimalToBinary(one - c, q, &um, &eu);
-        decimalToBinary(one + c, q, &wm, &ew);
+        decimalToBinary(&um, &eu, one - c, q);
+        decimalToBinary(&wm, &ew, one + c, q);
         vm = mul_fixed192(um, wm);
         ev = eu + ew;
         if ((vm.w[2] >> 63) == 0) {
@@ -467,8 +467,8 @@ bool d128bid_fixed_arc_sin_cos(bool acos, bool pi, bool neg, u128 c, int q, _IDE
         er--;
     }
     // asin a = atan2(a, root), acos a = atan2(root, a)
-    if (acos) return angleRound(pi, false, neg, rm, er, am, ea, 0, rnd_mode, pfpsf, res);
-    return angleRound(pi, neg, false, am, ea, rm, er, 0, rnd_mode, pfpsf, res);
+    if (acos) return angleRound(res, pi, false, neg, rm, er, am, ea, 0, rnd_mode, pfpsf);
+    return angleRound(res, pi, neg, false, am, ea, rm, er, 0, rnd_mode, pfpsf);
 }
 
 bool d128bid_fixed_arc_near_zero(bool asin, bool neg, u128 yc, u128 xc, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
@@ -487,5 +487,5 @@ bool d128bid_fixed_arc_near_zero(bool asin, bool neg, u128 yc, u128 xc, int q, _
             if (k == 0) break;
         }
     }
-    return roundValue(W(mul)(t, s), 0, 130, neg, rnd_mode, pfpsf, res);
+    return roundValue(res, W(mul)(t, s), 0, 130, neg, rnd_mode, pfpsf);
 }

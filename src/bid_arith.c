@@ -105,10 +105,10 @@ static PRIM_NOINLINE BID_UINT128 sumWide(bool hiNeg, int he, U256 hi, bool subtr
         if (subtract) {
             // hi minus a little: hi - 1, and more than half.
             uint64_t w0 = (uint64_t)hi.dw0, w1 = (uint64_t)hi.dw1, w2 = (uint64_t)hi.dw2, w3 = (uint64_t)hi.dw3;
-            uint64_t b = subBorrow64(0, w0, 1, &w0);
-            b = subBorrow64(b, w1, 0, &w1);
-            b = subBorrow64(b, w2, 0, &w2);
-            subBorrow64(b, w3, 0, &w3);
+            uint64_t b = subBorrow64(&w0, 0, w0, 1);
+            b = subBorrow64(&w1, b, w1, 0);
+            b = subBorrow64(&w2, b, w2, 0);
+            subBorrow64(&w3, b, w3, 0);
             U256 t = {.dw0 = (int64_t)w0, .dw1 = (int64_t)w1, .dw2 = (int64_t)w2, .dw3 = (int64_t)w3};
             hi = t;
             residue = RESIDUE_GT_HALF;
@@ -129,7 +129,7 @@ static PRIM_NOINLINE BID_UINT128 sumWide(bool hiNeg, int he, U256 hi, bool subtr
     uint64_t l[7] = {(uint64_t)lo.dw0, (uint64_t)lo.dw1, (uint64_t)lo.dw2, (uint64_t)lo.dw3, 0, 0, 0};
     uint64_t c = 0;
     for (int i = 0; i < 7; i++) {
-        c = (subtract) ? subBorrow64(c, w[i], l[i], &w[i]) : addCarry64(c, w[i], l[i], &w[i]);
+        c = (subtract) ? subBorrow64(&w[i], c, w[i], l[i]) : addCarry64(&w[i], c, w[i], l[i]);
     }
     // Digits off the end, until four words hold it.
     int e = he - gap;
@@ -137,7 +137,7 @@ static PRIM_NOINLINE BID_UINT128 sumWide(bool hiNeg, int he, U256 hi, bool subtr
     while ((w[4] | w[5] | w[6]) != 0) {
         uint64_t rem = 0;
         for (int i = 6; i >= 0; i--) {
-            w[i] = udiv128_pow10(rem, w[i], 19, &rem);
+            w[i] = udiv128_pow10(&rem, rem, w[i], 19);
         }
         sticky |= (uint64_t)rem;
         e += 19;
@@ -170,20 +170,20 @@ PRIM_ALWAYS_INLINE BID_UINT128 sum(bool aNeg, int ae, U256 a, bool bNeg, int be,
     }
     uint64_t s0, s1, s2, s3, c;
     if (!subtract) {
-        c = addCarry64(0, (uint64_t)a.dw0, (uint64_t)b.dw0, &s0);
-        c = addCarry64(c, (uint64_t)a.dw1, (uint64_t)b.dw1, &s1);
-        c = addCarry64(c, (uint64_t)a.dw2, (uint64_t)b.dw2, &s2);
+        c = addCarry64(&s0, 0, (uint64_t)a.dw0, (uint64_t)b.dw0);
+        c = addCarry64(&s1, c, (uint64_t)a.dw1, (uint64_t)b.dw1);
+        c = addCarry64(&s2, c, (uint64_t)a.dw2, (uint64_t)b.dw2);
         s3 = (uint64_t)a.dw3 + (uint64_t)b.dw3 + c;
     } else {
-        c = subBorrow64(0, (uint64_t)a.dw0, (uint64_t)b.dw0, &s0);
-        c = subBorrow64(c, (uint64_t)a.dw1, (uint64_t)b.dw1, &s1);
-        c = subBorrow64(c, (uint64_t)a.dw2, (uint64_t)b.dw2, &s2);
-        c = subBorrow64(c, (uint64_t)a.dw3, (uint64_t)b.dw3, &s3);
+        c = subBorrow64(&s0, 0, (uint64_t)a.dw0, (uint64_t)b.dw0);
+        c = subBorrow64(&s1, c, (uint64_t)a.dw1, (uint64_t)b.dw1);
+        c = subBorrow64(&s2, c, (uint64_t)a.dw2, (uint64_t)b.dw2);
+        c = subBorrow64(&s3, c, (uint64_t)a.dw3, (uint64_t)b.dw3);
         if (c != 0) {
-            c = subBorrow64(0, 0, s0, &s0);
-            c = subBorrow64(c, 0, s1, &s1);
-            c = subBorrow64(c, 0, s2, &s2);
-            subBorrow64(c, 0, s3, &s3);
+            c = subBorrow64(&s0, 0, 0, s0);
+            c = subBorrow64(&s1, c, 0, s1);
+            c = subBorrow64(&s2, c, 0, s2);
+            subBorrow64(&s3, c, 0, s3);
             aNeg = !aNeg;
         }
         if ((s0 | s1 | s2 | s3) == 0) {

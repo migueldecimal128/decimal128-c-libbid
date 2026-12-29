@@ -82,9 +82,9 @@ Quot256Rem64 divRem_q256r64_256x64(int64_t xDw0, int64_t xDw1, int64_t xDw2, int
     uint64_t q0 = (uint64_t)(acc / y);
     r = (uint64_t)(acc % y);
 #else
-    uint64_t q2 = udiv128(r, (uint64_t)xDw2, y, &r);
-    uint64_t q1 = udiv128(r, (uint64_t)xDw1, y, &r);
-    uint64_t q0 = udiv128(r, (uint64_t)xDw0, y, &r);
+    uint64_t q2 = udiv128(&r, r, (uint64_t)xDw2, y);
+    uint64_t q1 = udiv128(&r, r, (uint64_t)xDw1, y);
+    uint64_t q0 = udiv128(&r, r, (uint64_t)xDw0, y);
 #endif
 
     Quot256Rem64 result = {.quotDw0 = (int64_t)q0, .quotDw1 = (int64_t)q1, .quotDw2 = (int64_t)q2,

@@ -48,7 +48,7 @@
 #endif
 
 // Full unsigned 64x64 -> 128 product: returns the low 64, writes the high 64.
-static inline uint64_t umulFull_64_64x64(uint64_t a, uint64_t b, uint64_t *hi) {
+static inline uint64_t umulFull_64_64x64(uint64_t *hi, uint64_t a, uint64_t b) {
 #if defined(_MSC_VER)
     return _umul128(a, b, hi);
 #else
@@ -59,7 +59,7 @@ static inline uint64_t umulFull_64_64x64(uint64_t a, uint64_t b, uint64_t *hi) {
 }
 
 // Add with carry: *out = a + b + cIn (mod 2^64), returns the carry-out (0 or 1).
-static inline uint64_t addCarry64(uint64_t cIn, uint64_t a, uint64_t b, uint64_t *out) {
+static inline uint64_t addCarry64(uint64_t *out, uint64_t cIn, uint64_t a, uint64_t b) {
 #if defined(_MSC_VER)
     return (uint64_t)_addcarry_u64((unsigned char)cIn, a, b, (unsigned long long *)out);
 #elif DECIMAL128C_HAS_CARRY_BUILTINS
@@ -76,7 +76,7 @@ static inline uint64_t addCarry64(uint64_t cIn, uint64_t a, uint64_t b, uint64_t
 }
 
 // Subtract with borrow: *out = a - b - bIn (mod 2^64), returns the borrow-out (0 or 1).
-static inline uint64_t subBorrow64(uint64_t bIn, uint64_t a, uint64_t b, uint64_t *out) {
+static inline uint64_t subBorrow64(uint64_t *out, uint64_t bIn, uint64_t a, uint64_t b) {
 #if defined(_MSC_VER)
     return (uint64_t)_subborrow_u64((unsigned char)bIn, a, b, (unsigned long long *)out);
 #elif DECIMAL128C_HAS_CARRY_BUILTINS
@@ -94,7 +94,7 @@ static inline uint64_t subBorrow64(uint64_t bIn, uint64_t a, uint64_t b, uint64_
 // CONTRACT: d != 0 and hi < d (so the quotient fits in 64 bits). Both backends
 // fault/UB otherwise -- callers (the MG reciprocal build, the small-divisor
 // divide arm) guarantee it. MSVC's _udiv128 is x64-only.
-static inline uint64_t udiv128(uint64_t hi, uint64_t lo, uint64_t d, uint64_t *rem) {
+static inline uint64_t udiv128(uint64_t *rem, uint64_t hi, uint64_t lo, uint64_t d) {
 #if defined(_MSC_VER)
     return _udiv128(hi, lo, d, rem);
 #else

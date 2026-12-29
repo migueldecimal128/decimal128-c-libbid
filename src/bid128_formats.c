@@ -134,7 +134,7 @@ static u128 roundOff(u128 coeff, int n, bool sign, _IDEC_round rnd, bool *exact)
     u128 q, rem;
     if ((n >= 1) && (n <= 34)) {
         uint64_t q0, q1, r0, r1;
-        divRemPow10_recip128((uint64_t)coeff, (uint64_t)(coeff >> 64), n, &q0, &q1, &r0, &r1);
+        divRemPow10_recip128(&q0, &q1, &r0, &r1, (uint64_t)coeff, (uint64_t)(coeff >> 64), n);
         q = ((u128)q1 << 64) | q0;
         rem = ((u128)r1 << 64) | r0;
     } else { // n is at most 0, or above 34
@@ -248,7 +248,7 @@ BID_UINT64 d128bid_to_bid64(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pf
     if (!bid_isFinite(x)) {
         u128 payload = ((u128)(x.w[BID_HIGH_128W] & 0x00003fffffffffffu) << 64) | x.w[BID_LOW_128W];
         *pfpsf |= bid_isSNaN(x) ? INVALID : 0;
-        return (x.w[BID_HIGH_128W] & 0xfc00000000000000u) | udiv128_pow10((uint64_t)(payload >> 64), (uint64_t)payload, 18, &(uint64_t){0});
+        return (x.w[BID_HIGH_128W] & 0xfc00000000000000u) | udiv128_pow10(&(uint64_t){0}, (uint64_t)(payload >> 64), (uint64_t)payload, 18);
     }
     int expon = bid_qExp(x) + fmt.bias;
     if (bid_coeff(x) == 0) {

@@ -65,7 +65,7 @@ static const uint8_t POW10_U64_SHIFT[32] = {
 };
 
 // (hi:lo) / 10^k with the remainder in *rem, for k in [0, 19] and hi < 10^k.
-PRIM_ALWAYS_INLINE uint64_t udiv128_pow10(uint64_t hi, uint64_t lo, int k, uint64_t *rem) {
+PRIM_ALWAYS_INLINE uint64_t udiv128_pow10(uint64_t *rem, uint64_t hi, uint64_t lo, int k) {
     int s = POW10_U64_SHIFT[k & 31];
     uint64_t u1 = (hi << s) | ((lo >> 1) >> (63 - s)), u0 = lo << s;
     Quot64Rem64 qr = divRem_q64r64_128x64x64_v_mg((int64_t)u1, (int64_t)u0,
@@ -76,11 +76,11 @@ PRIM_ALWAYS_INLINE uint64_t udiv128_pow10(uint64_t hi, uint64_t lo, int k, uint6
 }
 
 // (hi:lo) / 10^k with the remainder in *rem, for k in [0, 19]: the quotient's two words.
-PRIM_ALWAYS_INLINE void udiv128by64_pow10(uint64_t hi, uint64_t lo, int k, uint64_t *qhi, uint64_t *qlo,
-                                          uint64_t *rem) {
+PRIM_ALWAYS_INLINE void udiv128by64_pow10(uint64_t *qhi, uint64_t *qlo, uint64_t *rem, uint64_t hi, uint64_t lo,
+                                          int k) {
     uint64_t r;
-    *qhi = udiv128_pow10(0, hi, k, &r);
-    *qlo = udiv128_pow10(r, lo, k, rem);
+    *qhi = udiv128_pow10(&r, 0, hi, k);
+    *qlo = udiv128_pow10(rem, r, lo, k);
 }
 
 #endif

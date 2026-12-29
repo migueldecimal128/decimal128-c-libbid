@@ -55,7 +55,7 @@ BID_UINT128 d128bid_cbrt(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
     int m = 66 + (q - k + 3 * 6176) % 3;
     int e = (q - k - m) / 3;
     uint64_t C[2] = {(uint64_t)c, (uint64_t)(c >> 64)}, P[4], R[6], A[6];
-    pow10_4(m, &P[0], &P[1], &P[2], &P[3]);
+    pow10_4(&P[0], &P[1], &P[2], &P[3], m);
     mul_u64Array(R, P, 4, C, 2);
 
     // a = R * 2^sh / 2^384, in [1/8, 1), with sh a multiple of 3. R has 329 to 339 bits.
@@ -83,7 +83,7 @@ BID_UINT128 d128bid_cbrt(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
     u128 fix = mul_fixed128(mul_fixed128(pack_128_64x64(diff.w[1], diff.w[0]), zz) << 2, THIRD128);
     Fixed192 fix3 = {{(uint64_t)fix, (uint64_t)(fix >> 64), 0}};
     uint64_t none;
-    g = under ? add_fixed192(g, fix3, &none) : sub_fixed192(g, fix3);
+    g = under ? add_fixed192(&none, g, fix3) : sub_fixed192(g, fix3);
 
     // The root of R is g * 2^bits: its whole part, and 64 bits of fraction. The error is
     // below 2^-70, even if the 50 bits were 46.

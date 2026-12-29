@@ -191,7 +191,7 @@ static Base2Float W(turns)(u128 c, int q, bool plusHalf, bool *odd, bool *above,
     for (; q < 0; q += 19) {
         int t = (q > -19) ? -q : 19;
         uint64_t r = 0;
-        for (int i = n + 1; i >= 0; i--) w[i] = udiv128_pow10(r, w[i], t, &r);
+        for (int i = n + 1; i >= 0; i--) w[i] = udiv128_pow10(&r, r, w[i], t);
         if (q > -19) break;
     }
     for (; q > 0; q -= 19) { // only the lowest word of the integer is kept
@@ -202,7 +202,7 @@ static Base2Float W(turns)(u128 c, int q, bool plusHalf, bool *odd, bool *above,
             carry = (uint64_t)(v >> 64);
         }
     }
-    if (plusHalf) w[n] += addCarry64(0, w[n - 1], UINT64_C(1) << 63, &w[n - 1]);
+    if (plusHalf) w[n] += addCarry64(&w[n - 1], 0, w[n - 1], UINT64_C(1) << 63);
     *odd = (w[n] & 1) != 0;
     *above = (w[n - 1] >> 63) != 0;
     if (*above) neg_u64Array(w, n);

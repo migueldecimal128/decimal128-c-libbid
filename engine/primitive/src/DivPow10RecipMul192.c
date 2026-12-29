@@ -31,8 +31,8 @@
 //   r3: a2*m1 + a1*m2
 //   r4: a2*m2
 //   r5: final carry
-static inline void mul384_192x192(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t m0, uint64_t m1,
-                                  uint64_t m2, uint64_t r[6]) {
+static inline void mul384_192x192(uint64_t r[6], uint64_t a0, uint64_t a1, uint64_t a2, uint64_t m0,
+                                  uint64_t m1, uint64_t m2) {
     // C returns the product as six 64-bit limbs (r[0] least significant); the two
     // backends match mul512_256x256.
 #if DECIMAL128_NATIVE_UINT128
@@ -71,9 +71,9 @@ static inline void mul384_192x192(uint64_t a0, uint64_t a1, uint64_t a2, uint64_
 #define MAC(a, b)                                          \
     do {                                                   \
         uint64_t ph;                                       \
-        uint64_t pl = umulFull_64_64x64((a), (b), &ph);    \
-        uint64_t c1 = addCarry64(0, accLo0, pl, &accLo0);  \
-        uint64_t c2 = addCarry64(c1, accLo1, ph, &accLo1); \
+        uint64_t pl = umulFull_64_64x64(&ph, (a), (b));    \
+        uint64_t c1 = addCarry64(&accLo0, 0, accLo0, pl);  \
+        uint64_t c2 = addCarry64(&accLo1, c1, accLo1, ph); \
         accHi += c2;                                       \
     } while (0)
 #define EMIT(idx)        \
@@ -143,8 +143,8 @@ Quot128Residue divPow10_q128res_192_recipmul(int64_t xDw0, int64_t xDw1, int64_t
 
         // P = A * M  (384-bit), A = a2:a1:a0 (a.dw3 == 0), M = m2:m1:m0.
         uint64_t r[6];
-        mul384_192x192((uint64_t)a.dw0, (uint64_t)a.dw1, (uint64_t)a.dw2, (uint64_t)m0, (uint64_t)m1,
-                       (uint64_t)m2, r);
+        mul384_192x192(r, (uint64_t)a.dw0, (uint64_t)a.dw1, (uint64_t)a.dw2, (uint64_t)m0,
+                       (uint64_t)m1, (uint64_t)m2);
         // pHi = r[3..5], pLo = r[0..2], each with a zero top limb (P < 2^383).
 
         // quotPlusRound = P >> S192 = pHi >> s192  (= 2q + roundBit).

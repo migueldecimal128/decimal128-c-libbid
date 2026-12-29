@@ -78,7 +78,7 @@ void d128bid_to_string(char *str, BID_UINT128 x, _IDEC_flags *pfpsf) {
         uint64_t low = lo;
         if (n > 16) {
             uint64_t high, zero, rem1;
-            divRemPow10_recip128(lo, hi, 16, &high, &zero, &low, &rem1); // high is below 10^18
+            divRemPow10_recip128(&high, &zero, &low, &rem1, lo, hi, 16); // high is below 10^18
             uint64_t q = high / 100000000;
             uint64_t q2 = q / 100000000;
             word[0] = ascii8Digits(q2);

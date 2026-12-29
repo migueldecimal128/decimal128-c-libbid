@@ -10,7 +10,7 @@
 #include "U128Arith.h"   // add_128_128x128
 #include "Verify.h"
 
-static uint64_t u64StripTrailingZeroDigits(uint64_t dw, int maxToStrip, int *stripCount);
+static uint64_t u64StripTrailingZeroDigits(int *stripCount, uint64_t dw, int maxToStrip);
 
 Stripped128StripCount strip_s128sc_128(int64_t cDw0, int64_t cDw1, int maxToStrip) {
     verify("", (cDw0 | cDw1) != 0);
@@ -35,7 +35,7 @@ Stripped128StripCount strip_s128sc_128(int64_t cDw0, int64_t cDw1, int maxToStri
         uint64_t rem = (uint64_t)qr.remDw0;
         if (rem != 0) {
             int stripCount64;
-            uint64_t stripped64 = u64StripTrailingZeroDigits(rem, remaining, &stripCount64);
+            uint64_t stripped64 = u64StripTrailingZeroDigits(&stripCount64, rem, remaining);
             U128 scaled = mulPow10_128_128(qr.quotDw0, qr.quotDw1, chunk - stripCount64);
             U128 stripped = add_128_128x128(scaled.dw0, scaled.dw1, (int64_t)stripped64, 0);
             Stripped128StripCount r = {.strippedDw0 = stripped.dw0, .strippedDw1 = stripped.dw1,
@@ -51,7 +51,7 @@ Stripped128StripCount strip_s128sc_128(int64_t cDw0, int64_t cDw1, int maxToStri
 
 // Strips up to maxToStrip trailing zero digits from a single dword (< 10^14),
 // descending by powers of two; returns the stripped value and the count.
-static uint64_t u64StripTrailingZeroDigits(uint64_t dw, int maxToStrip, int *stripCount) {
+static uint64_t u64StripTrailingZeroDigits(int *stripCount, uint64_t dw, int maxToStrip) {
     verify("", dw != 0);
     verify("", dw < (uint64_t)pow10_128_dw0(14)); // 10^14 fits in 64 bits (dw0)
     uint64_t t = dw;

@@ -41,7 +41,7 @@ static Arg split(BID_UINT128 x) {
         } else {
             u128 one = ten((-a.q > 34) ? 34 : -a.q); // q is at least -34 here
             uint64_t q0, q1, r0, r1; // c is below 10^34, so the quotient is below 2^120
-            divRemPow10_recip128((uint64_t)a.c, (uint64_t)(a.c >> 64), (-a.q > 34) ? 34 : -a.q, &q0, &q1, &r0, &r1);
+            divRemPow10_recip128(&q0, &q1, &r0, &r1, (uint64_t)a.c, (uint64_t)(a.c >> 64), (-a.q > 34) ? 34 : -a.q);
             u128 f = ((u128)r1 << 64) | r0;
             a.whole = ((u128)q1 << 64) | q0;
             a.odd = ((uint64_t)a.whole & 1) != 0;

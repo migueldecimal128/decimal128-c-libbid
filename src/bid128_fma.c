@@ -27,15 +27,15 @@ static PRIM_NOINLINE BID_UINT128 fmaWords(BID_UINT128 x, BID_UINT128 y, BID_UINT
     uint64_t z;
     // The product, four words.
     uint64_t g00, g01, g10, g11;
-    uint64_t p0 = umulFull_64_64x64(xl, yl, &g00);
-    uint64_t f01 = umulFull_64_64x64(xl, yh, &g01);
-    uint64_t f10 = umulFull_64_64x64(xh, yl, &g10);
-    uint64_t f11 = umulFull_64_64x64(xh, yh, &g11);
+    uint64_t p0 = umulFull_64_64x64(&g00, xl, yl);
+    uint64_t f01 = umulFull_64_64x64(&g01, xl, yh);
+    uint64_t f10 = umulFull_64_64x64(&g10, xh, yl);
+    uint64_t f11 = umulFull_64_64x64(&g11, xh, yh);
     uint64_t p1, p2, p3;
-    uint64_t k1 = addCarry64(0, g00, f01, &p1);
-    uint64_t k2 = addCarry64(0, p1, f10, &p1);
-    k1 = addCarry64(k1, g01, g10, &p2);
-    k2 = addCarry64(k2, p2, f11, &p2);
+    uint64_t k1 = addCarry64(&p1, 0, g00, f01);
+    uint64_t k2 = addCarry64(&p1, 0, p1, f10);
+    k1 = addCarry64(&p2, k1, g01, g10);
+    k2 = addCarry64(&p2, k2, p2, f11);
     p3 = g11 + k1 + k2;
     int ep = bid_qExp(x) + bid_qExp(y);
     int ea = bid_qExp(a);
@@ -73,21 +73,21 @@ static PRIM_NOINLINE BID_UINT128 fmaWords(BID_UINT128 x, BID_UINT128 y, BID_UINT
         }
         sign = mSign;
         if (pSign == aSign) {
-            c = addCarry64(0, m0, n0, &s0);
-            c = addCarry64(c, m1, n1, &s1);
-            c = addCarry64(c, m2, n2, &s2);
+            c = addCarry64(&s0, 0, m0, n0);
+            c = addCarry64(&s1, c, m1, n1);
+            c = addCarry64(&s2, c, m2, n2);
             s3 = m3 + n3 + c;
         } else {
-            c = subBorrow64(0, m0, n0, &s0);
-            c = subBorrow64(c, m1, n1, &s1);
-            c = subBorrow64(c, m2, n2, &s2);
-            c = subBorrow64(c, m3, n3, &s3);
+            c = subBorrow64(&s0, 0, m0, n0);
+            c = subBorrow64(&s1, c, m1, n1);
+            c = subBorrow64(&s2, c, m2, n2);
+            c = subBorrow64(&s3, c, m3, n3);
             if (c != 0) {
                 // n was the larger: negate, take its sign.
-                c = subBorrow64(0, 0, s0, &s0);
-                c = subBorrow64(c, 0, s1, &s1);
-                c = subBorrow64(c, 0, s2, &s2);
-                subBorrow64(c, 0, s3, &s3);
+                c = subBorrow64(&s0, 0, 0, s0);
+                c = subBorrow64(&s1, c, 0, s1);
+                c = subBorrow64(&s2, c, 0, s2);
+                subBorrow64(&s3, c, 0, s3);
                 sign = nSign;
             }
             if (((s0 | s1 | s2 | s3) == 0) && (exp >= -6176) && (exp <= 6111)) {
@@ -102,17 +102,17 @@ static PRIM_NOINLINE BID_UINT128 fmaWords(BID_UINT128 x, BID_UINT128 y, BID_UINT
                 return d128bid_fmaGeneral(x, y, a, 0, pfpsf);
             }
             uint64_t h0, h1, h2, h3;
-            pow10_4(j, &h0, &h1, &h2, &h3);
+            pow10_4(&h0, &h1, &h2, &h3, j);
             h0 = (h0 >> 1) | (h1 << 63);
             h1 = (h1 >> 1) | (h2 << 63);
             h2 = (h2 >> 1) | (h3 << 63);
             h3 = h3 >> 1;
-            c = addCarry64(0, s0, h0, &s0);
-            c = addCarry64(c, s1, h1, &s1);
-            c = addCarry64(c, s2, h2, &s2);
+            c = addCarry64(&s0, 0, s0, h0);
+            c = addCarry64(&s1, c, s1, h1);
+            c = addCarry64(&s2, c, s2, h2);
             s3 += h3 + c;
             uint64_t r0, r1, r2, r3;
-            divRemPow10_256(s0, s1, s2, s3, j, &s0, &s1, &r0, &r1, &r2, &r3);
+            divRemPow10_256(&s0, &s1, &r0, &r1, &r2, &r3, s0, s1, s2, s3, j);
             inexact = (r0 != h0) || (r1 != h1) || (r2 != h2) || (r3 != h3);
             s2 = 0; // the quotient is below 10^34 + 1
             s3 = 0;
@@ -132,53 +132,53 @@ static PRIM_NOINLINE BID_UINT128 fmaWords(BID_UINT128 x, BID_UINT128 y, BID_UINT
         // below half a unit and only says the result is inexact).
         int m = 34 - da;
         uint64_t t0 = (uint64_t)pow10_128_dw0(m), t1 = (uint64_t)pow10_128_dw1(m);
-        s0 = umulFull_64_64x64(al, t0, &s1);
+        s0 = umulFull_64_64x64(&s1, al, t0);
         s1 += al * t1 + ah * t0;
         exp = ea - m;
         int d = exp - ep;
         uint64_t q0 = 0, q1 = 0, h0 = 0, h1 = 0, h2 = 0, h3 = 0;
         bool rbZero = false, rbBelowHalf = false, rbHalf = false;
         if (d <= 76) {
-            pow10_4(d, &h0, &h1, &h2, &h3);
+            pow10_4(&h0, &h1, &h2, &h3, d);
             h0 = (h0 >> 1) | (h1 << 63);
             h1 = (h1 >> 1) | (h2 << 63);
             h2 = (h2 >> 1) | (h3 << 63);
             h3 = h3 >> 1;
             uint64_t u0, u1, u2, u3;
-            c = addCarry64(0, p0, h0, &u0);
-            c = addCarry64(c, p1, h1, &u1);
-            c = addCarry64(c, p2, h2, &u2);
+            c = addCarry64(&u0, 0, p0, h0);
+            c = addCarry64(&u1, c, p1, h1);
+            c = addCarry64(&u2, c, p2, h2);
             u3 = p3 + h3 + c;
             uint64_t r0, r1, r2, r3;
-            divRemPow10_256(u0, u1, u2, u3, d, &q0, &q1, &r0, &r1, &r2, &r3);
+            divRemPow10_256(&q0, &q1, &r0, &r1, &r2, &r3, u0, u1, u2, u3, d);
             rbZero = ((r0 | r1 | r2 | r3) == 0);
-            uint64_t lt = subBorrow64(0, r0, h0, &z);
-            lt = subBorrow64(lt, r1, h1, &z);
-            lt = subBorrow64(lt, r2, h2, &z);
-            lt = subBorrow64(lt, r3, h3, &z);
+            uint64_t lt = subBorrow64(&z, 0, r0, h0);
+            lt = subBorrow64(&z, lt, r1, h1);
+            lt = subBorrow64(&z, lt, r2, h2);
+            lt = subBorrow64(&z, lt, r3, h3);
             rbBelowHalf = (lt != 0);
             rbHalf = (r0 == h0) && (r1 == h1) && (r2 == h2) && (r3 == h3);
         }
         inexact = !rbHalf;
         sign = aSign; // a scaled is the larger magnitude
         if (pSign == aSign) {
-            c = addCarry64(0, s0, q0, &s0);
+            c = addCarry64(&s0, 0, s0, q0);
             s1 += q1 + c;
-            uint64_t bw = subBorrow64(0, s0, (uint64_t)pow10_128_dw0(34), &z);
-            bw = subBorrow64(bw, s1, (uint64_t)pow10_128_dw1(34), &z);
+            uint64_t bw = subBorrow64(&z, 0, s0, (uint64_t)pow10_128_dw0(34));
+            bw = subBorrow64(&z, bw, s1, (uint64_t)pow10_128_dw1(34));
             if (bw == 0) {
                 // 35 digits: rounded once more, at exp + 1, from the truncated sum
                 // and whether anything below it is nonzero.
                 if ((d <= 76) && rbBelowHalf) {
-                    c = subBorrow64(0, s0, 1, &s0);
+                    c = subBorrow64(&s0, 0, s0, 1);
                     s1 -= c;
                 }
                 bool sticky = (d > 76) || !rbHalf;
                 uint64_t u, u1;
-                divRemPow10_recip128(s0, s1, 1, &s0, &s1, &u, &u1);
+                divRemPow10_recip128(&s0, &s1, &u, &u1, s0, s1, 1);
                 inexact = sticky || (u != 0);
                 if ((u > 5) || ((u == 5) && (sticky || ((s0 & 1) != 0)))) {
-                    c = addCarry64(0, s0, 1, &s0);
+                    c = addCarry64(&s0, 0, s0, 1);
                     s1 += c;
                 }
                 exp = exp + 1;
@@ -186,14 +186,14 @@ static PRIM_NOINLINE BID_UINT128 fmaWords(BID_UINT128 x, BID_UINT128 y, BID_UINT
                 s0 &= ~(uint64_t)1; // a tie: the even neighbour
             }
         } else {
-            c = subBorrow64(0, s0, q0, &s0);
+            c = subBorrow64(&s0, 0, s0, q0);
             s1 -= q1 + c;
             if (rbZero) {
-                c = addCarry64(0, s0, s0 & 1, &s0); // halfway: the even one
+                c = addCarry64(&s0, 0, s0, s0 & 1); // halfway: the even one
                 s1 += c;
             }
-            uint64_t bw = subBorrow64(0, (uint64_t)pow10_128_dw0(33), s0, &z);
-            bw = subBorrow64(bw, (uint64_t)pow10_128_dw1(33), s1, &z);
+            uint64_t bw = subBorrow64(&z, 0, (uint64_t)pow10_128_dw0(33), s0);
+            bw = subBorrow64(&z, bw, (uint64_t)pow10_128_dw1(33), s1);
             if (bw == 0) {
                 // At most 10^33: a digit was lost to the scale.
                 return d128bid_fmaGeneral(x, y, a, 0, pfpsf);
@@ -205,8 +205,8 @@ static PRIM_NOINLINE BID_UINT128 fmaWords(BID_UINT128 x, BID_UINT128 y, BID_UINT
     if (((s3 | s2) != 0) || (exp < -6176) || (exp > 6111)) {
         return d128bid_fmaGeneral(x, y, a, 0, pfpsf);
     }
-    uint64_t bw = subBorrow64(0, s0, (uint64_t)pow10_128_dw0(34), &z);
-    bw = subBorrow64(bw, s1, (uint64_t)pow10_128_dw1(34), &z);
+    uint64_t bw = subBorrow64(&z, 0, s0, (uint64_t)pow10_128_dw0(34));
+    bw = subBorrow64(&z, bw, s1, (uint64_t)pow10_128_dw1(34));
     if (bw == 0) {
         return d128bid_fmaGeneral(x, y, a, 0, pfpsf);
     }

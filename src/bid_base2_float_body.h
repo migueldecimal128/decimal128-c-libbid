@@ -92,7 +92,7 @@ static inline Base2Float W(mulw)(Base2Float a, uint64_t m) {
 // a / 10^k, k from 0 to 19: W(divw) by 10^k with reciprocal multiplies, no divide
 static inline Base2Float W(divPow10w)(Base2Float a, int k) {
     uint64_t q[BN + 2], r = 0;
-    for (int i = BN + 1; i >= 0; i--) q[i] = udiv128_pow10(r, (i >= 2) ? a.w[i - 2] : 0, k, &r);
+    for (int i = BN + 1; i >= 0; i--) q[i] = udiv128_pow10(&r, r, (i >= 2) ? a.w[i - 2] : 0, k);
     return W(norm)(q, BN + 2, a.e, a.neg);
 }
 
@@ -133,10 +133,10 @@ static inline Base2Float W(add)(Base2Float a, Base2Float b) {
     }
     shr_u64Array(z, BN + 2, y, BN + 2, a.e - b.e);
     if (a.neg == b.neg) {
-        for (int i = 0; i < BN + 2; i++) c = addCarry64(c, x[i], z[i], &x[i]);
+        for (int i = 0; i < BN + 2; i++) c = addCarry64(&x[i], c, x[i], z[i]);
         return W(norm)(x, BN + 2, a.e + 64, a.neg);
     }
-    for (int i = 0; i < BN + 2; i++) c = subBorrow64(c, x[i], z[i], &x[i]);
+    for (int i = 0; i < BN + 2; i++) c = subBorrow64(&x[i], c, x[i], z[i]);
     if (c != 0) neg_u64Array(x, BN + 2);
     return W(norm)(x, BN + 2, a.e + 64, a.neg != (c != 0));
 }

@@ -9,7 +9,7 @@ bool d128bid_fixed_decimal(const uint64_t *m, int n, int sh, int *guess, int win
     for (int tries = 0;; tries++) {
         if ((tries == 4) || (d > 33) || (d < -42)) return false;
         uint64_t t[4];
-        pow10_4(33 - d, &t[0], &t[1], &t[2], &t[3]);
+        pow10_4(&t[0], &t[1], &t[2], &t[3], 33 - d);
         mul_u64Array(p + 1, m, n, t, 4); // and 64 more fraction bits, so that sh + 64 >= 256
         shr_u64Array(o, 7, p, n + 5, sh - 192);
         z = pack_128_64x64(o[5], o[4]);
@@ -70,7 +70,7 @@ bool d128bid_fixed_slow(FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd, _I
     for (int k = -q; k > 0; k -= 19) {
         int d = (k < 19) ? k : 19;
         uint64_t r = 0;
-        for (int i = 9; i >= 0; i--) y[i] = udiv128_pow10(r, y[i], d, &r);
+        for (int i = 9; i >= 0; i--) y[i] = udiv128_pow10(&r, r, y[i], d);
     }
     bool log = (fn == FIXED_LOG) || (fn == FIXED_LOG2) || (fn == FIXED_LOG10);
     if (fn == FIXED_EXP2) { // e^(x ln 2)
@@ -99,14 +99,14 @@ bool d128bid_fixed_slow(FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd, _I
             div512(s, (uint64_t)n);
         }
         for (int i = 0; i < 9; i++) {
-            b = subtract ? subBorrow64(b, one[i], s[i], &s[i]) : addCarry64(b, one[i], s[i], &s[i]);
+            b = subtract ? subBorrow64(&s[i], b, one[i], s[i]) : addCarry64(&s[i], b, one[i], s[i]);
         }
     }
     if (fn == FIXED_EXPM1) {
         uint64_t b = 0;
         s[8]--;
         if (neg) {
-            for (int i = 0; i < 9; i++) b = subBorrow64(b, 0, s[i], &s[i]);
+            for (int i = 0; i < 9; i++) b = subBorrow64(&s[i], b, 0, s[i]);
         }
         int d = q + digitLen_u128((uint64_t)c, (uint64_t)(c >> 64)) - 1;
         return d128bid_fixed_round(s, 9, 512, d, neg, 240, rnd, pfpsf, res);

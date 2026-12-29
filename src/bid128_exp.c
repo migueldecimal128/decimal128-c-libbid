@@ -75,7 +75,7 @@ BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
         u128 whole = c * p10lo((q < 0) ? 0 : q);
         if (q < 0) {
             uint64_t q0, q1, r0, r1; // c is below 10^34, so the quotient is below 2^120
-            divRemPow10_recip128((uint64_t)c, (uint64_t)(c >> 64), -q, &q0, &q1, &r0, &r1);
+            divRemPow10_recip128(&q0, &q1, &r0, &r1, (uint64_t)c, (uint64_t)(c >> 64), -q);
             whole = ((u128)q1 << 64) | q0;
         }
         if (((q >= 0) || (whole * unit == c)) && (whole <= (neg ? 50u : 112u))) {
@@ -116,7 +116,7 @@ BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
         } else if (((unsigned)c0 & ((1u << ((-q < 31) ? -q : 31)) - 1)) == 0) { // 2^-q divides c
             u128 unit = pack_128_64x64(p10hi(-q), p10lo(-q));
             uint64_t q1, r0, r1; // c is below 10^34, so the quotient is below 2^120
-            divRemPow10_recip128((uint64_t)c, (uint64_t)(c >> 64), -q, &w, &q1, &r0, &r1);
+            divRemPow10_recip128(&w, &q1, &r0, &r1, (uint64_t)c, (uint64_t)(c >> 64), -q);
             whole = w * unit == c;
         }
         if (whole) {
@@ -166,11 +166,11 @@ static PRIM_NOINLINE BID_UINT128 expm1Near0(bool neg, u128 c, int q, int sci, _I
     Fixed192 h = load_fixed192(FIXED_FACT[13]);
     for (int n = 12; n >= 2; n--) {
         Fixed192 t = mul_fixed192(h, f);
-        h = neg ? sub_fixed192(load_fixed192(FIXED_FACT[n]), t) : add_fixed192(load_fixed192(FIXED_FACT[n]), t, &carry);
+        h = neg ? sub_fixed192(load_fixed192(FIXED_FACT[n]), t) : add_fixed192(&carry, load_fixed192(FIXED_FACT[n]), t);
     }
     Fixed192 t = mul_fixed192(z, mul_fixed192(f, h));
     carry = 0;
-    Fixed192 y = neg ? sub_fixed192(z, t) : add_fixed192(z, t, &carry);
+    Fixed192 y = neg ? sub_fixed192(z, t) : add_fixed192(&carry, z, t);
     uint64_t m[4] = {y.w[0], y.w[1], y.w[2], carry};
     BID_UINT128 res;
     if (d128bid_fixed_round(m, 4, 192 + g, sci, neg, 70, rnd_mode, pfpsf, &res)) return res;
@@ -207,7 +207,7 @@ BID_UINT128 d128bid_expm1(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
     }
     Fixed192 y;
     int k;
-    if (!expCore(o, neg, &y, &k)) return expSlow(FIXED_EXPM1, neg, c, q, sci, rnd_mode, pfpsf);
+    if (!expCore(&y, &k, o, neg)) return expSlow(FIXED_EXPM1, neg, c, q, sci, rnd_mode, pfpsf);
     // |e^x - 1|, 192 fraction bits. The error is below 2^-185 (e^x), and |x| is at least 2^-16, so
     // that is below 2^-55 of a unit in the last place.
     uint64_t m[6] = {0};
@@ -226,7 +226,7 @@ BID_UINT128 d128bid_expm1(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
         mul_u64Array(scaled, y.w, 3, &unit, 1);
         mul_u64Array(w, scaled, 4, FIXED_P10[j], 4);
         shr_u64Array(m, 3, w, 8, 188 + FIXED_P10_SHIFT[j] - 192);
-        for (int i = 0; i < 3; i++) b = subBorrow64(b, 0, m[i], &m[i]);
+        for (int i = 0; i < 3; i++) b = subBorrow64(&m[i], b, 0, m[i]);
         guess = (sci < 0) ? sci : -1;
     }
     if (!d128bid_fixed_round(m, 6, 192, guess, neg, 55, rnd_mode, pfpsf, &res)) {

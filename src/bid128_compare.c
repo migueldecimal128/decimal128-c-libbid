@@ -28,7 +28,7 @@ PRIM_NOINLINE int d128bid_compareScaled(uint64_t x0, uint64_t x1, int xe, uint64
     }
     // Here the product is below 2^114.
     uint64_t lo;
-    uint64_t hi = mul64(a0, t0, &lo) + a0 * t1 + a1 * t0;
+    uint64_t hi = mul64(&lo, a0, t0) + a0 * t1 + a1 * t0;
     if ((hi == b1) && (lo == b0)) {
         return CMP754_EQ;
     }
