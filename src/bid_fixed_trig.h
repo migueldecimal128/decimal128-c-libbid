@@ -24,29 +24,29 @@ typedef enum { TRIG_PI_FUNCTION_SIN, TRIG_PI_FUNCTION_COS, TRIG_PI_FUNCTION_TAN,
 // to g in (0, 1/4], then the half-revolution kernels. The bits a fraction loses near a multiple of
 // pi/2 narrow the rounding window, so that a result it cannot decide goes to the wide-precision
 // kernel.
-bool d128bid_fixed_trig(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
-                        BID_UINT128 *res);
+bool d128bid_fixed_trig(BID_UINT128 *res, TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode,
+                        _IDEC_flags *pfpsf);
 
 // The same for |x| from 10^-20 to below 10^-3, in a 4-word binary floating point and a window of
 // 130 bits, for the short x whose series' first terms are exact in 34 digits and so leave the result
 // too near a rounding boundary for d128bid_fixed_trig.
-bool d128bid_fixed_trig_near_zero(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
-                                  BID_UINT128 *res);
+bool d128bid_fixed_trig_near_zero(BID_UINT128 *res, TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode,
+                                  _IDEC_flags *pfpsf);
 
 // The angle of the point (xc, yc 10^q) or, if left, (-xc, yc 10^q), yc and xc nonzero, in radians
 // or, if pi, in half-revolutions, times 10^e10, with the sign neg. q from -73 to 73.
-bool d128bid_fixed_angle(bool pi, bool neg, bool left, u128 yc, u128 xc, int q, int e10, _IDEC_round rnd_mode,
-                         _IDEC_flags *pfpsf, BID_UINT128 *res);
+bool d128bid_fixed_angle(BID_UINT128 *res, bool pi, bool neg, bool left, u128 yc, u128 xc, int q, int e10,
+                         _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 // asin (or acos, if acos) of a = (-1)^neg c 10^q, |a| from 10^-74 to below 1, in radians or, if pi,
 // in half-revolutions.
-bool d128bid_fixed_arc_sin_cos(bool acos, bool pi, bool neg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
-                               BID_UINT128 *res);
+bool d128bid_fixed_arc_sin_cos(BID_UINT128 *res, bool acos, bool pi, bool neg, u128 c, int q, _IDEC_round rnd_mode,
+                               _IDEC_flags *pfpsf);
 
 // asin (if asin) or atan of t = (yc / xc) 10^q, |t| from 10^-41 to below 10^-3, with the sign neg, in
 // a 4-word binary floating point and a window of 130 bits, for the short t that leave the result
 // too near a rounding boundary for d128bid_fixed_angle and d128bid_fixed_arc_sin_cos.
-bool d128bid_fixed_arc_near_zero(bool asin, bool neg, u128 yc, u128 xc, int q, _IDEC_round rnd_mode,
-                                 _IDEC_flags *pfpsf, BID_UINT128 *res);
+bool d128bid_fixed_arc_near_zero(BID_UINT128 *res, bool asin, bool neg, u128 yc, u128 xc, int q,
+                                 _IDEC_round rnd_mode, _IDEC_flags *pfpsf);
 
 #endif

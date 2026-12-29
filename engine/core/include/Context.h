@@ -77,8 +77,8 @@ static inline bool context_isUnderflow(const Context *ctx) {
 
 // Canonical letter rendering of the signaled exceptions (see Flags). out must
 // hold at least 6 bytes; returns the letter count.
-static inline int context_exceptionLetters(const Context *ctx, char *out) {
-    return flags_exceptionLetters(ctx->flags, out);
+static inline int context_exceptionLetters(char *out, const Context *ctx) {
+    return flags_exceptionLetters(out, ctx->flags);
 }
 
 // The raised exception flags as the raw `Int` bit word, bit positions per

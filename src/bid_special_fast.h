@@ -103,7 +103,7 @@ PRIM_ALWAYS_INLINE FF ff_decimal(u128 c, int q) { // -80 <= q <= 40
 PRIM_ALWAYS_INLINE Fixed192 ff_fraction(FF a) { return shr_fixed192(a.m, -a.e); } // e <= 0
 
 // v 10^k, of relative error below 2^-safe
-static bool fastRound(FF v, int k, bool neg, int safe, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+static bool fastRound(BID_UINT128 *res, FF v, int k, bool neg, int safe, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     if ((v.e > 120) || (v.e < -130) || (safe < 120)) return false;
     int d = (int)(((double)v.e - 0.5) * 0.30102999566398120 + 64) - 64;
     uint64_t t[6] = {0}, m[6] = {v.m.w[0], v.m.w[1], v.m.w[2], 0, 0, 0};
@@ -121,7 +121,7 @@ static bool fastRound(FF v, int k, bool neg, int safe, _IDEC_round rnd_mode, _ID
     }
     u128 z;
     bool half;
-    if (!d128bid_fixed_decimal(p, n, sh, &d, safe - 114, &z, &half)) return false;
+    if (!d128bid_fixed_decimal(&z, &half, p, n, sh, &d, safe - 114)) return false;
     int e = d - 33 + k;
     if ((e < -6176) || (e > 6110)) {
         *res = d128bid_wide_result(neg, z, e, half ? RESIDUE_GT_HALF : RESIDUE_LT_HALF, rnd_mode, pfpsf);
@@ -207,7 +207,7 @@ PRIM_ALWAYS_INLINE Fixed192 ln1pHalf(Fixed192 a, bool neg) {
 
 // s = ln Gamma(x), for x = c 10^q from 24 to 10^17. 192 fraction bits; s[3] is the integer.
 // The error is below 2^-188 x.
-PRIM_ALWAYS_INLINE void stirlingFixed(uint64_t s[4], u128 c, int q, FF *xOut) {
+PRIM_ALWAYS_INLINE void stirlingFixed(uint64_t s[4], FF *xOut, u128 c, int q) {
     const int n = (int)(sizeof STIRLING / sizeof STIRLING[0]);
     uint64_t o[5], l[4], none;
     ofDecimal_fixed64_256(o, c, q);
@@ -250,15 +250,15 @@ PRIM_ALWAYS_INLINE FF sineFF(FF f) {
 
 // x = +- c 10^q, not whole or zero (or whole and positive); fracC 10^q is the distance to the
 // nearest whole number, which is below |x| if not up.
-static bool fastGamma(bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u128 whole, bool up, bool odd,
-                      _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+static bool fastGamma(BID_UINT128 *res, bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u128 whole, bool up,
+                      bool odd, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     if (q < -79) {
         // ln|Gamma(x)| = -ln|x| - 0.577 x, and the last is below 2^-150 of the first
         if (!log || (sci > -46)) return false;
         uint64_t s[4];
         lnDecimal(s, c, q);
         bool neg = makePositive(s);
-        return fastRound(ff_words(s, 4, 192), 0, !neg, 145, rnd_mode, pfpsf, res);
+        return fastRound(res, ff_words(s, 4, 192), 0, !neg, 145, rnd_mode, pfpsf);
     }
     if ((sci < 1) || ((sci == 1) && (whole <= 24))) {
         if (sci < -30 && !log) return false;
@@ -278,7 +278,7 @@ static bool fastGamma(bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u
                 t = sub_fixed192(f3_half(ln1pHalf(a, zneg)), t);
                 neg = zneg;
             }
-            return fastRound(ff_mul(ff_norm(t, 2), zf), 0, neg, 150, rnd_mode, pfpsf, res);
+            return fastRound(res, ff_mul(ff_norm(t, 2), zf), 0, neg, 150, rnd_mode, pfpsf);
         }
         Fixed192 t = mul_fixed192(a, r); // |z R| / 2
         Fixed192 half = {{0, 0, UINT64_C(1) << 63}};
@@ -294,13 +294,13 @@ static bool fastGamma(bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u
         }
         FF v = ff_inv(d);
         if (top) v = ff_mul(v, p);
-        if (!log) return fastRound(v, 0, xneg && !odd, 165, rnd_mode, pfpsf, res);
+        if (!log) return fastRound(res, v, 0, xneg && !odd, 165, rnd_mode, pfpsf);
         uint64_t s[4];
         lnFF(s, v);
         bool neg = makePositive(s);
         if ((s[2] | s[3]) == 0) return false;
         FF l = ff_words(s, 4, 192);
-        return fastRound(l, 0, neg, 172 + ((l.e < 0) ? l.e : 0), rnd_mode, pfpsf, res);
+        return fastRound(res, l, 0, neg, 172 + ((l.e < 0) ? l.e : 0), rnd_mode, pfpsf);
     }
     uint64_t s[4];
     if (sci > 16) { // x (ln x - 1 - (ln x - ln 2 pi) / 2x): only for lgamma, x > 0
@@ -322,10 +322,10 @@ static bool fastGamma(bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u
             for (int i = 0; i < 4; i++) b = subBorrow64(&h[i], b, h[i], k4[i]);
         }
         FF m = ff_mul(ff_words(h, 4, 192), ff_decimal(c, -20));
-        return fastRound(m, q + 20, false, 160, rnd_mode, pfpsf, res);
+        return fastRound(res, m, q + 20, false, 160, rnd_mode, pfpsf);
     }
     FF x;
-    stirlingFixed(s, c, q, &x);
+    stirlingFixed(s, &x, c, q);
     if (!log) {
         uint64_t o[5] = {0, s[0], s[1], s[2], s[3]};
         Fixed192 y;
@@ -333,7 +333,7 @@ static bool fastGamma(bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u
         if ((s[3] > 14200) || !expCore(&y, &k, o, xneg)) return false;
         FF v = ff_norm(y, 4);
         if (xneg) v = ff_mul(v, ff_inv(ff_mul(x, sineFF(ff_decimal(fracC, q)))));
-        return fastRound(v, k, xneg && !odd, 160, rnd_mode, pfpsf, res);
+        return fastRound(res, v, k, xneg && !odd, 160, rnd_mode, pfpsf);
     }
     bool neg = false;
     if (xneg) { // -ln Gamma(|x|) - ln(|x| sine)
@@ -345,7 +345,7 @@ static bool fastGamma(bool log, bool xneg, u128 c, int q, int sci, u128 fracC, u
     }
     FF l = ff_words(s, 4, 192);
     int safe = 184 - x.e + l.e;
-    return fastRound(l, 0, neg, (safe > 160) ? 160 : safe, rnd_mode, pfpsf, res);
+    return fastRound(res, l, 0, neg, (safe > 160) ? 160 : safe, rnd_mode, pfpsf);
 }
 
 // m 10^k 2^e as a fraction below 1, for -47 <= k <= 0
@@ -355,8 +355,8 @@ PRIM_ALWAYS_INLINE Fixed192 decimalFraction(FF v, int k) {
 }
 
 // x = +- c 10^q; below 120, and for erf below 9
-static bool fastErf(bool complement, bool xneg, u128 c, int q, int sci, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
-                    BID_UINT128 *res) {
+static bool fastErf(BID_UINT128 *res, bool complement, bool xneg, u128 c, int q, int sci, _IDEC_round rnd_mode,
+                    _IDEC_flags *pfpsf) {
     uint64_t none;
     if (sci < 0) {
         // x 2/sqrt(pi) (1 - x^2/3 + ...), over 2
@@ -378,13 +378,13 @@ static bool fastErf(bool complement, bool xneg, u128 c, int q, int sci, _IDEC_ro
         for (; i >= 0; i--) p = sub_fixed192(load_fixed192(ERF[i]), mul_fixed192(p, u));
         FF g = ff_norm(p, 1);
         if (!complement) {
-            return (sci > -30) ? fastRound(ff_mul(g, xf), 0, xneg, 165, rnd_mode, pfpsf, res)
-                               : fastRound(ff_mul(g, ff_decimal(c, -20)), q + 20, xneg, 165, rnd_mode, pfpsf, res);
+            return (sci > -30) ? fastRound(res, ff_mul(g, xf), 0, xneg, 165, rnd_mode, pfpsf)
+                               : fastRound(res, ff_mul(g, ff_decimal(c, -20)), q + 20, xneg, 165, rnd_mode, pfpsf);
         }
         if (sci <= -40) return false;
         Fixed192 e = f3_half(mul_fixed192(p, a)), half = {{0, 0, UINT64_C(1) << 63}}; // erf / 4
         e = add_fixed192(&none, e, e);                                            // erf / 2
-        return fastRound(ff_norm(xneg ? add_fixed192(&none, half, e) : sub_fixed192(half, e), 1), 0, false, 165, rnd_mode, pfpsf, res);
+        return fastRound(res, ff_norm(xneg ? add_fixed192(&none, half, e) : sub_fixed192(half, e), 1), 0, false, 165, rnd_mode, pfpsf);
     }
     // erfc(x) = (2h/pi) x e^-x^2 sum a_k / (x^2 + h^2 k^2) - 2 / (e^(2 pi x / h) - 1), h = 0.3,
     // to a relative 2^-155. The sum is p/q, with q kept as 2^-sc per factor, and p as 2^-g too
@@ -438,15 +438,15 @@ static bool fastErf(bool complement, bool xneg, u128 c, int q, int sci, _IDEC_ro
             v = ff_norm(sub_fixed192(v.m, shr_fixed192(g.m, v.e - g.e)), v.e);
         }
     }
-    if (complement && !xneg) return fastRound(v, k, false, 146, rnd_mode, pfpsf, res);
+    if (complement && !xneg) return fastRound(res, v, k, false, 146, rnd_mode, pfpsf);
     // 1 - that, or 2 - that
     if (k < -60) return false;
     Fixed192 e = f3_half(decimalFraction(v, k)), half = {{0, 0, UINT64_C(1) << 63}};
     if (complement) {
         Fixed192 m = sub_fixed192((Fixed192){{0, 0, 0}}, e); // (2 - v) / 2
-        return fastRound(ff_norm(m, 1), 0, false, 146, rnd_mode, pfpsf, res);
+        return fastRound(res, ff_norm(m, 1), 0, false, 146, rnd_mode, pfpsf);
     }
-    return fastRound(ff_norm(sub_fixed192(half, e), 1), 0, xneg, 146, rnd_mode, pfpsf, res);
+    return fastRound(res, ff_norm(sub_fixed192(half, e), 1), 0, xneg, 146, rnd_mode, pfpsf);
 }
 
 #endif

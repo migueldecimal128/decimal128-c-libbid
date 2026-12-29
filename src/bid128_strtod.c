@@ -68,7 +68,7 @@ static bool wordAt(Text t, size_t i, const char *word) {
 
 // The length of the number at the start of the text, or 0 if there is none. Odd cases
 // are as in libbid (LIBBID_QUIRKS.md).
-static size_t scan(Text t, bool *isNaN) {
+static size_t scan(bool *isNaN, Text t) {
     size_t i = (at(t, 0) == L'+' || at(t, 0) == L'-') ? 1 : 0;
     *isNaN = false;
     if (wordAt(t, i, "inf")) {
@@ -99,10 +99,10 @@ static size_t scan(Text t, bool *isNaN) {
     return i;
 }
 
-static BID_UINT128 convert(Text t, size_t *length, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
+static BID_UINT128 convert(size_t *length, Text t, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     BID_UINT128 res = BID128_INIT_LOW_HIGH(0, 0x3040000000000000u);
     bool isNaN;
-    *length = scan(t, &isNaN);
+    *length = scan(&isNaN, t);
     if (*length == 0) {
         return res;
     }
@@ -132,7 +132,7 @@ BID_UINT128 d128bid_strtod(const char *ps_in, char **endptr, _IDEC_round rnd_mod
             ps_in++;
         }
         Text t = {ps_in, NULL};
-        res = convert(t, &length, rnd_mode, pfpsf);
+        res = convert(&length, t, rnd_mode, pfpsf);
         ps_in += length;
     }
     if (endptr != NULL) {
@@ -149,7 +149,7 @@ BID_UINT128 d128bid_wcstod(const wchar_t *ps_in, wchar_t **endptr, _IDEC_round r
             ps_in++;
         }
         Text t = {NULL, ps_in};
-        res = convert(t, &length, rnd_mode, pfpsf);
+        res = convert(&length, t, rnd_mode, pfpsf);
         ps_in += length;
     }
     if (endptr != NULL) {

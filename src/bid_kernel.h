@@ -134,26 +134,26 @@ typedef unsigned __int128 bid_u128;
 PRIM_ALWAYS_INLINE bid_u128 bid_coeff(BID_UINT128 x) { return ((bid_u128)(x.w[BID_HIGH_128W] & BID_HI49) << 64) | x.w[BID_LOW_128W]; }
 PRIM_ALWAYS_INLINE bid_u128 bid_ten(int k) { return ((bid_u128)p10hi(k) << 64) | p10lo(k); } // k is 0 to 38
 // c / 10^k, k from 0 to 19, with c mod 10^k in *rem: reciprocal multiplies, no divide.
-PRIM_ALWAYS_INLINE bid_u128 bid_divPow10(bid_u128 c, int k, uint64_t *rem) {
+PRIM_ALWAYS_INLINE bid_u128 bid_divPow10(uint64_t *rem, bid_u128 c, int k) {
     uint64_t hi, lo;
     udiv128by64_pow10(&hi, &lo, rem, (uint64_t)(c >> 64), (uint64_t)c, k);
     return ((bid_u128)hi << 64) | lo;
 }
 
 // c / 10^k, k from 0 to 38, 19 digits at a time; *exact says whether nothing was left over.
-PRIM_ALWAYS_INLINE bid_u128 bid_divPow10Wide(bid_u128 c, int k, bool *exact) {
+PRIM_ALWAYS_INLINE bid_u128 bid_divPow10Wide(bool *exact, bid_u128 c, int k) {
     uint64_t rem, left = 0;
     for (; k > 19; k -= 19) {
-        c = bid_divPow10(c, 19, &rem);
+        c = bid_divPow10(&rem, c, 19);
         left |= rem;
     }
-    c = bid_divPow10(c, k, &rem);
+    c = bid_divPow10(&rem, c, k);
     *exact = (left | rem) == 0;
     return c;
 }
 
 // Whether 5 divides c, and then c / 5 in *q: the inverse of 5 modulo 2^128 and one compare.
-PRIM_ALWAYS_INLINE bool bid_divExact5(bid_u128 c, bid_u128 *q) {
+PRIM_ALWAYS_INLINE bool bid_divExact5(bid_u128 *q, bid_u128 c) {
     bid_u128 t = c * (((bid_u128)inv5pow_128(3) << 64) | inv5pow_128(2));
     if (t > ~(bid_u128)0 / 5) return false;
     *q = t;
@@ -190,7 +190,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 bid_quiet2(BID_UINT128 x, BID_UINT128 y, _IDEC_fl
 }
 
 // c / 10^k as an integer, rounded; c < 10^34 and k > 0.
-PRIM_ALWAYS_INLINE bid_u128 bid_dropDigits(bid_u128 c, int k, bool negative, Round round, bool *inexact) {
+PRIM_ALWAYS_INLINE bid_u128 bid_dropDigits(bool *inexact, bid_u128 c, int k, bool negative, Round round) {
     uint64_t q0 = 0, q1 = 0;
     int half = -1; // the discarded part against one half: -1 below, 0 equal, 1 above
     *inexact = c != 0;

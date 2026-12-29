@@ -39,7 +39,7 @@ PRIM_ALWAYS_INLINE void divideByLn10(uint64_t s[4]) {
 static PRIM_NOINLINE BID_UINT128 logNear1(Base base, u128 d, int q, bool neg, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     BID_UINT128 res;
     uint64_t m[4];
-    int shift = lnNear1(d, q, neg, m);
+    int shift = lnNear1(m, d, q, neg);
     int guess = q + digitLen_u128((uint64_t)d, (uint64_t)(d >> 64)) - 1;
     if (base == BASE_2) {
         divideByLn2(m);
@@ -47,18 +47,18 @@ static PRIM_NOINLINE BID_UINT128 logNear1(Base base, u128 d, int q, bool neg, _I
     } else if (base == BASE_10) {
         divideByLn10(m);
     }
-    if (d128bid_fixed_round(m, 4, shift, guess, neg, 70, rnd_mode, pfpsf, &res)) return res;
+    if (d128bid_fixed_round(&res, m, 4, shift, guess, neg, 70, rnd_mode, pfpsf)) return res;
     FixedFn fn = (base == BASE_2) ? FIXED_LOG2 : (base == BASE_10) ? FIXED_LOG10 : FIXED_LOG;
-    if ((guess < -12) && d128bid_fixed_slow(fn, neg, d, q, rnd_mode, pfpsf, &res)) return res;
+    if ((guess < -12) && d128bid_fixed_slow(&res, fn, neg, d, q, rnd_mode, pfpsf)) return res;
     // Still undecided, which no input is known to be: as it is.
-    d128bid_fixed_round(m, 4, shift, guess, neg, 0, rnd_mode, pfpsf, &res);
+    d128bid_fixed_round(&res, m, 4, shift, guess, neg, 0, rnd_mode, pfpsf);
     return res;
 }
 
 // Whether x = 2^n. 2^n fits 34 digits from n = -48 to 112; no other log2 is exact.
-static PRIM_NOINLINE bool powerOfTwo(u128 c, int q, int *n) {
+static PRIM_NOINLINE bool powerOfTwo(int *n, u128 c, int q) {
     for (uint64_t r; ((uint64_t)c & 1) == 0 && (q < 0);) {
-        u128 t = bid_divPow10(c, 1, &r);
+        u128 t = bid_divPow10(&r, c, 1);
         if (r != 0) break;
         c = t;
         q++;
@@ -66,7 +66,7 @@ static PRIM_NOINLINE bool powerOfTwo(u128 c, int q, int *n) {
     if ((q > 0) || (q < -48)) return false;
     *n = q;
     for (int i = q; i < 0; i++) {
-        if (!bid_divExact5(c, &c)) return false;
+        if (!bid_divExact5(&c, c)) return false;
     }
     if ((c & (c - 1)) != 0) return false;
     for (; c != 1; c >>= 1) ++*n;
@@ -74,7 +74,7 @@ static PRIM_NOINLINE bool powerOfTwo(u128 c, int q, int *n) {
 }
 
 // Whether x = 10^n; no other log10 is exact.
-PRIM_ALWAYS_INLINE bool powerOfTen(u128 c, int q, int *n) {
+PRIM_ALWAYS_INLINE bool powerOfTen(int *n, u128 c, int q) {
     int digits = digitLen_u128((uint64_t)c, (uint64_t)(c >> 64));
     *n = q + digits - 1;
     return c == bid_ten(digits - 1);
@@ -102,7 +102,7 @@ PRIM_ALWAYS_INLINE BID_UINT128 logAny(Base base, BID_UINT128 x, _IDEC_round rnd_
     u128 c = pack_128_64x64(c1, c0);
     int q = bid_qExp(x), n;
     BID_UINT128 res;
-    if ((base == BASE_10) && powerOfTen(c, q, &n)) return wholeResult(n);
+    if ((base == BASE_10) && powerOfTen(&n, c, q)) return wholeResult(n);
     if ((q <= 0) && (q >= -34)) {
         u128 one = pack_128_64x64(p10hi(-q), p10lo(-q));
         bool below = c < one;
@@ -133,10 +133,10 @@ PRIM_ALWAYS_INLINE BID_UINT128 logAny(Base base, BID_UINT128 x, _IDEC_round rnd_
         s[0] <<= 1;
     }
     int guess = firstDigit(s);
-    if (d128bid_fixed_round(s, 4, 192, guess, neg, 58, rnd_mode, pfpsf, &res)) return res;
+    if (d128bid_fixed_round(&res, s, 4, 192, guess, neg, 58, rnd_mode, pfpsf)) return res;
     // An exact log2 is always undecided.
-    if ((base == BASE_2) && powerOfTwo(c, q, &n)) return wholeResult(n);
-    d128bid_fixed_round(s, 4, 192, guess, neg, 0, rnd_mode, pfpsf, &res); // as for logNear1
+    if ((base == BASE_2) && powerOfTwo(&n, c, q)) return wholeResult(n);
+    d128bid_fixed_round(&res, s, 4, 192, guess, neg, 0, rnd_mode, pfpsf); // as for logNear1
     return res;
 }
 
@@ -219,8 +219,8 @@ BID_UINT128 d128bid_log1p(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
     bool minus = (int64_t)s[3] < 0;
     if (minus) neg_u64Array(s, 4);
     int guess = firstDigit(s);
-    if (!d128bid_fixed_round(s, 4, 192, guess, minus, 58, rnd_mode, pfpsf, &res)) {
-        d128bid_fixed_round(s, 4, 192, guess, minus, 0, rnd_mode, pfpsf, &res);
+    if (!d128bid_fixed_round(&res, s, 4, 192, guess, minus, 58, rnd_mode, pfpsf)) {
+        d128bid_fixed_round(&res, s, 4, 192, guess, minus, 0, rnd_mode, pfpsf);
     }
     return res;
 }

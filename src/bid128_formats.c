@@ -129,7 +129,7 @@ static u128 pow10_128(int n) {
 }
 
 // Divides by 10^n and rounds a magnitude.
-static u128 roundOff(u128 coeff, int n, bool sign, _IDEC_round rnd, bool *exact) {
+static u128 roundOff(bool *exact, u128 coeff, int n, bool sign, _IDEC_round rnd) {
     u128 ten = pow10_128(n);
     u128 q, rem;
     if ((n >= 1) && (n <= 34)) {
@@ -139,7 +139,7 @@ static u128 roundOff(u128 coeff, int n, bool sign, _IDEC_round rnd, bool *exact)
         rem = ((u128)r1 << 64) | r0;
     } else { // n is at most 0, or above 34
         bool unused;
-        q = bid_divPow10Wide(coeff, (n < 0) ? 0 : n, &unused);
+        q = bid_divPow10Wide(&unused, coeff, (n < 0) ? 0 : n);
         rem = coeff - q * ten;
     }
     *exact = (rem == 0);
@@ -171,7 +171,7 @@ static Narrow narrow(u128 coeff, int expon, bool sign, Format fmt, _IDEC_round r
             r.expon = 0;
         }
         // Further below, only the sign matters, and the last step decides.
-        coeff = roundOff(coeff, extra, sign, rnd, &exact);
+        coeff = roundOff(&exact, coeff, extra, sign, rnd);
         if (!exact) {
             *pfpsf |= INEXACT | ((tiny) ? UNDERFLOW : 0);
         }
@@ -187,7 +187,7 @@ static Narrow narrow(u128 coeff, int expon, bool sign, Format fmt, _IDEC_round r
             *pfpsf |= UNDERFLOW | INEXACT;
             r.coeff = away;
         } else {
-            r.coeff = (uint64_t)roundOff(r.coeff, -r.expon, sign, rnd, &exact);
+            r.coeff = (uint64_t)roundOff(&exact, r.coeff, -r.expon, sign, rnd);
             // An inexact flag the caller already had counts as inexact here.
             if ((*pfpsf & INEXACT) != 0) {
                 *pfpsf |= UNDERFLOW;
@@ -233,7 +233,7 @@ BID_UINT64 d128bid_to_bid64(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pf
         if ((extra > 0) && (e2 < (unsigned)fmt.maxExpon)) {
             uint64_t s = x.w[BID_HIGH_128W] & SIGN_BIT;
             bool inexact;
-            uint64_t q = (uint64_t)bid_dropDigits(c, extra, s != 0, shim_round(rnd_mode), &inexact);
+            uint64_t q = (uint64_t)bid_dropDigits(&inexact, c, extra, s != 0, shim_round(rnd_mode));
             *pfpsf |= inexact ? INEXACT : 0;
             if (q == 10000000000000000u) {
                 q = 1000000000000000u;
@@ -272,7 +272,7 @@ BID_UINT32 d128bid_to_bid32(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pf
     if (!bid_isFinite(x)) {
         u128 payload = ((u128)(x.w[BID_HIGH_128W] & 0x00003fffffffffffu) << 64) | x.w[BID_LOW_128W];
         *pfpsf |= bid_isSNaN(x) ? INVALID : 0;
-        return ((uint32_t)(x.w[BID_HIGH_128W] >> 32) & 0xfc000000u) | (uint32_t)bid_divPow10Wide(payload, 27, &(bool){false});
+        return ((uint32_t)(x.w[BID_HIGH_128W] >> 32) & 0xfc000000u) | (uint32_t)bid_divPow10Wide(&(bool){false}, payload, 27);
     }
     int expon = bid_qExp(x) + fmt.bias;
     if (bid_coeff(x) == 0) {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "bid_fixed.h"
 
-bool d128bid_fixed_decimal(const uint64_t *m, int n, int sh, int *guess, int window, u128 *zOut, bool *half) {
+bool d128bid_fixed_decimal(u128 *zOut, bool *half, const uint64_t *m, int n, int sh, int *guess, int window) {
     int d = *guess;
     uint64_t p[14] = {0}, o[7]; // o: 256 fraction bits, then 192 integer bits
     u128 z;
@@ -37,11 +37,11 @@ bool d128bid_fixed_decimal(const uint64_t *m, int n, int sh, int *guess, int win
     return true;
 }
 
-bool d128bid_fixed_round(const uint64_t *m, int n, int sh, int d, bool neg, int window, _IDEC_round rnd,
-                         _IDEC_flags *pfpsf, BID_UINT128 *res) {
+bool d128bid_fixed_round(BID_UINT128 *res, const uint64_t *m, int n, int sh, int d, bool neg, int window,
+                         _IDEC_round rnd, _IDEC_flags *pfpsf) {
     u128 z;
     bool half;
-    if (!d128bid_fixed_decimal(m, n, sh, &d, window, &z, &half)) return false;
+    if (!d128bid_fixed_decimal(&z, &half, m, n, sh, &d, window)) return false;
     *res = fixed_result(z, half, neg, d - 33, rnd, pfpsf);
     return true;
 }
@@ -62,7 +62,7 @@ static void div512(uint64_t a[9], uint64_t d) {
     }
 }
 
-bool d128bid_fixed_slow(FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+bool d128bid_fixed_slow(BID_UINT128 *res, FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd, _IDEC_flags *pfpsf) {
     // x = c * 10^q, 512 fraction bits
     uint64_t y[10] = {0};
     y[8] = (uint64_t)c;
@@ -109,9 +109,9 @@ bool d128bid_fixed_slow(FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd, _I
             for (int i = 0; i < 9; i++) b = subBorrow64(&s[i], b, 0, s[i]);
         }
         int d = q + digitLen_u128((uint64_t)c, (uint64_t)(c >> 64)) - 1;
-        return d128bid_fixed_round(s, 9, 512, d, neg, 240, rnd, pfpsf, res);
+        return d128bid_fixed_round(res, s, 9, 512, d, neg, 240, rnd, pfpsf);
     }
-    if (!log) return d128bid_fixed_round(s, 9, 512, neg ? -1 : 0, false, 240, rnd, pfpsf, res);
+    if (!log) return d128bid_fixed_round(res, s, 9, 512, neg ? -1 : 0, false, 240, rnd, pfpsf);
     mul512(s, y);
     int sh = 512;
     if (fn == FIXED_LOG2) {
@@ -120,5 +120,5 @@ bool d128bid_fixed_slow(FixedFn fn, bool neg, u128 c, int q, _IDEC_round rnd, _I
     }
     if (fn == FIXED_LOG10) mul512(s, FIXED_INVLN10_512);
     int d = q + digitLen_u128((uint64_t)c, (uint64_t)(c >> 64)) - 1;
-    return d128bid_fixed_round(s, 9, sh, d, neg, 240, rnd, pfpsf, res);
+    return d128bid_fixed_round(res, s, 9, sh, d, neg, 240, rnd, pfpsf);
 }

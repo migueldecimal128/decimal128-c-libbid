@@ -12,7 +12,7 @@
 
 // Rounds |x| to an integer below 2^64. False if it is not below that, or x is an infinity
 // or a NaN. A non-canonical x is a zero.
-PRIM_ALWAYS_INLINE bool magnitude(BID_UINT128 x, Round round, uint64_t *mag, bool *inexact) {
+PRIM_ALWAYS_INLINE bool magnitude(uint64_t *mag, bool *inexact, BID_UINT128 x, Round round) {
     *inexact = false;
     *mag = 0;
     if (!bid_admit(x)) {
@@ -31,7 +31,7 @@ PRIM_ALWAYS_INLINE bool magnitude(BID_UINT128 x, Round round, uint64_t *mag, boo
         return hi == 0;
     }
     bool negative = (x.w[BID_HIGH_128W] >> 63) != 0;
-    bid_u128 q = bid_dropDigits(bid_coeff(x), -expon, negative, round, inexact);
+    bid_u128 q = bid_dropDigits(inexact, bid_coeff(x), -expon, negative, round);
     *mag = (uint64_t)q;
     return (q >> 64) == 0;
 }
@@ -41,7 +41,7 @@ static int64_t toSigned(BID_UINT128 x, Round round, bool exact, int64_t min, int
     bool inexact;
     bool negative = (x.w[BID_HIGH_128W] >> 63) != 0;
     uint64_t limit = (uint64_t)max + negative; // -min is max + 1
-    if (!magnitude(x, round, &mag, &inexact) || (mag > limit)) {
+    if (!magnitude(&mag, &inexact, x, round) || (mag > limit)) {
         *pfpsf |= 0x01;
         return min;
     }
@@ -53,7 +53,7 @@ static uint64_t toUnsigned(BID_UINT128 x, Round round, bool exact, uint64_t max,
     uint64_t mag;
     bool inexact;
     bool negative = (x.w[BID_HIGH_128W] >> 63) != 0;
-    if (!magnitude(x, round, &mag, &inexact) || (mag > ((negative) ? 0 : max))) {
+    if (!magnitude(&mag, &inexact, x, round) || (mag > ((negative) ? 0 : max))) {
         *pfpsf |= 0x01;
         return max / 2 + 1;
     }

@@ -63,6 +63,6 @@ static inline bool flags_eq(const Flags *lhs, const Flags *rhs) {
 // Writes the letters plus a terminating NUL into out (which must hold at least
 // 6 bytes) and returns the letter count. Swift returns a String; the no-library
 // C port writes into a caller buffer (§4.7.2).
-int flags_exceptionLetters(const Flags *flags, char *out);
+int flags_exceptionLetters(char *out, const Flags *flags);
 
 #endif

@@ -49,7 +49,7 @@ PRIM_NOINLINE static BID_UINT128 quantizeGeneral(BID_UINT128 x, BID_UINT128 y, _
     bid_u128 c = bid_coeff(x);
     if (gap < 0) {
         bool inexact;
-        c = bid_dropDigits(c, -gap, sign != 0, shim_round(rnd_mode), &inexact);
+        c = bid_dropDigits(&inexact, c, -gap, sign != 0, shim_round(rnd_mode));
         *pfpsf |= inexact ? BID_INEXACT : 0;
     } else if ((gap > 0) && (c != 0)) {
         if ((gap > 33) || (bid_digits(c) + gap > 34)) {

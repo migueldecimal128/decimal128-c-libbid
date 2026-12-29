@@ -187,7 +187,7 @@ static void conditionsToFlags(const char *rhs, char *out) {
         tok[o] = '\0';
         setConditionFlag(&f, tok);
     }
-    flags_exceptionLetters(&f, out);
+    flags_exceptionLetters(out, &f);
 }
 
 bool dt_parseLine(DectestEnv *env, const char *line, RosettaCase *out) {

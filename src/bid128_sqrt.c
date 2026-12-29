@@ -29,7 +29,7 @@ static PRIM_NOINLINE BID_UINT128 sqrtSpecial(BID_UINT128 x, _IDEC_flags *pfpsf) 
 }
 
 // floor(sqrt(a)) for a >= 2^126, and the remainder.
-PRIM_ALWAYS_INLINE uint64_t sqrt128(u128 a, u128 *rem) {
+PRIM_ALWAYS_INLINE uint64_t sqrt128(u128 *rem, u128 a) {
     // Right to about 53 bits, then one step of Newton's method makes it right to within
     // a unit or two.
     double d = sqrt((double)(uint64_t)(a >> 64)) * 4294967296.0;
@@ -75,7 +75,7 @@ BID_UINT128 d128bid_sqrt(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
     // The root's high word, then its low word by one division (Zimmermann's Karatsuba
     // square root, without its last correction).
     u128 rem;
-    uint64_t high = sqrt128(((u128)n3 << 64) | n2, &rem);
+    uint64_t high = sqrt128(&rem, ((u128)n3 << 64) | n2);
     uint64_t num1 = (uint64_t)(rem >> 1), num0 = ((uint64_t)rem << 63) | (n1 >> 1);
     uint64_t low = UINT64_MAX;
     if (num1 < high) {

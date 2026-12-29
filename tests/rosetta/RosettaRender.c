@@ -51,7 +51,7 @@ void rr_flagLetters(const char *letters, char *out, size_t outSize) {
         i += 1;
     }
     char buf[8];
-    flags_exceptionLetters(&f, buf);
+    flags_exceptionLetters(buf, &f);
     size_t n = strlen(buf);
     if (n >= outSize) { n = outSize - 1; }
     memcpy(out, buf, n);

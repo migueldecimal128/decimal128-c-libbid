@@ -14,7 +14,7 @@
 
 // fn of x = (-1)^neg c 10^q, for the x that d128bid_base2FloatHyperbolic takes and with |x| at least 10^-20
 // (bid128_trig.c nudges smaller ones); tanh's |x| is below 100.
-bool d128bid_fixed_hyper(HyperbolicFunction fn, bool neg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
-                         BID_UINT128 *res);
+bool d128bid_fixed_hyper(BID_UINT128 *res, HyperbolicFunction fn, bool neg, u128 c, int q, _IDEC_round rnd_mode,
+                         _IDEC_flags *pfpsf);
 
 #endif

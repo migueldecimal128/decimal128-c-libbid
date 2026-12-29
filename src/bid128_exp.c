@@ -34,8 +34,8 @@ BID_UINT128 d128bid_exp(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf)
     ofDecimal_fixed64_256(o, c, q);
     BID_UINT128 res;
     if (o[4] > 14200) return expSlow(FIXED_EXP, neg, c, q, sci, rnd_mode, pfpsf);
-    if (expFixed(o, neg, 0, false, false, 74, rnd_mode, pfpsf, &res)) return res;
-    if ((sci < -12) && d128bid_fixed_slow(FIXED_EXP, neg, c, q, rnd_mode, pfpsf, &res)) return res;
+    if (expFixed(&res, o, neg, 0, false, false, 74, rnd_mode, pfpsf)) return res;
+    if ((sci < -12) && d128bid_fixed_slow(&res, FIXED_EXP, neg, c, q, rnd_mode, pfpsf)) return res;
     return expSlow(FIXED_EXP, neg, c, q, sci, rnd_mode, pfpsf);
 }
 
@@ -51,7 +51,7 @@ static PRIM_NOINLINE BID_UINT128 exp2Whole(int n, _IDEC_round rnd_mode, _IDEC_fl
     int e = (n < 0) ? n : 0;
     if (n < -48) { // 35 digits, the last one a 5
         uint64_t r;
-        z = bid_divPow10(z, 1, &r);
+        z = bid_divPow10(&r, z, 1);
         e++;
         z += (rnd_mode == 2) || (rnd_mode == 4) || ((rnd_mode == 0) && ((z & 1) != 0));
         *pfpsf |= BID_INEXACT;
@@ -89,8 +89,8 @@ BID_UINT128 d128bid_exp2(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
     for (int i = 0; i < 5; i++) o[i] = p[i + 4];
     BID_UINT128 res;
     if (o[4] > 14200) return expSlow(FIXED_EXP2, neg, c, q, sci, rnd_mode, pfpsf);
-    if (expFixed(o, neg, 0, false, false, 74, rnd_mode, pfpsf, &res)) return res;
-    if ((sci < -12) && d128bid_fixed_slow(FIXED_EXP2, neg, c, q, rnd_mode, pfpsf, &res)) return res;
+    if (expFixed(&res, o, neg, 0, false, false, 74, rnd_mode, pfpsf)) return res;
+    if ((sci < -12) && d128bid_fixed_slow(&res, FIXED_EXP2, neg, c, q, rnd_mode, pfpsf)) return res;
     return expSlow(FIXED_EXP2, neg, c, q, sci, rnd_mode, pfpsf);
 }
 
@@ -147,8 +147,8 @@ BID_UINT128 d128bid_exp10(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
     }
     p[8] = carry;
     BID_UINT128 res;
-    if (expFixed(p + 4, false, n, false, false, 74, rnd_mode, pfpsf, &res)) return res;
-    if ((sci < -12) && d128bid_fixed_slow(FIXED_EXP10, neg, c, q, rnd_mode, pfpsf, &res)) return res;
+    if (expFixed(&res, p + 4, false, n, false, false, 74, rnd_mode, pfpsf)) return res;
+    if ((sci < -12) && d128bid_fixed_slow(&res, FIXED_EXP10, neg, c, q, rnd_mode, pfpsf)) return res;
     return expSlow(FIXED_EXP10, neg, c, q, sci, rnd_mode, pfpsf);
 }
 
@@ -173,10 +173,10 @@ static PRIM_NOINLINE BID_UINT128 expm1Near0(bool neg, u128 c, int q, int sci, _I
     Fixed192 y = neg ? sub_fixed192(z, t) : add_fixed192(&carry, z, t);
     uint64_t m[4] = {y.w[0], y.w[1], y.w[2], carry};
     BID_UINT128 res;
-    if (d128bid_fixed_round(m, 4, 192 + g, sci, neg, 70, rnd_mode, pfpsf, &res)) return res;
-    if ((sci < -12) && d128bid_fixed_slow(FIXED_EXPM1, neg, c, q, rnd_mode, pfpsf, &res)) return res;
+    if (d128bid_fixed_round(&res, m, 4, 192 + g, sci, neg, 70, rnd_mode, pfpsf)) return res;
+    if ((sci < -12) && d128bid_fixed_slow(&res, FIXED_EXPM1, neg, c, q, rnd_mode, pfpsf)) return res;
     // Still undecided, which no input is known to be: as it is.
-    d128bid_fixed_round(m, 4, 192 + g, sci, neg, 0, rnd_mode, pfpsf, &res);
+    d128bid_fixed_round(&res, m, 4, 192 + g, sci, neg, 0, rnd_mode, pfpsf);
     return res;
 }
 
@@ -202,7 +202,7 @@ BID_UINT128 d128bid_expm1(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
     BID_UINT128 res;
     if (neg ? (o[4] >= 85) : (o[4] >= 77)) {
         if (neg) return d128bid_nudge(true, 1, 0, false, rnd_mode, pfpsf); // e^-85 < 10^-36
-        if ((o[4] <= 14200) && expFixed(o, false, 0, true, false, 74, rnd_mode, pfpsf, &res)) return res;
+        if ((o[4] <= 14200) && expFixed(&res, o, false, 0, true, false, 74, rnd_mode, pfpsf)) return res;
         return expSlow(FIXED_EXPM1, neg, c, q, sci, rnd_mode, pfpsf);
     }
     Fixed192 y;
@@ -229,8 +229,8 @@ BID_UINT128 d128bid_expm1(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfps
         for (int i = 0; i < 3; i++) b = subBorrow64(&m[i], b, 0, m[i]);
         guess = (sci < 0) ? sci : -1;
     }
-    if (!d128bid_fixed_round(m, 6, 192, guess, neg, 55, rnd_mode, pfpsf, &res)) {
-        d128bid_fixed_round(m, 6, 192, guess, neg, 0, rnd_mode, pfpsf, &res); // as for expm1Near0
+    if (!d128bid_fixed_round(&res, m, 6, 192, guess, neg, 55, rnd_mode, pfpsf)) {
+        d128bid_fixed_round(&res, m, 6, 192, guess, neg, 0, rnd_mode, pfpsf); // as for expm1Near0
     }
     return res;
 }

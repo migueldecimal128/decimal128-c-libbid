@@ -33,13 +33,13 @@ static bool roundValue(BID_UINT128 *res, Base2Float v, int window, bool neg, _ID
     int guess = (int)floor(((double)v.e - 1) * 0.30102999566398120);
     u128 z;
     bool aboveHalf;
-    if (!d128bid_fixed_decimal(m, 5, 320 - v.e, &guess, window, &z, &aboveHalf)) return false;
+    if (!d128bid_fixed_decimal(&z, &aboveHalf, m, 5, 320 - v.e, &guess, window)) return false;
     *res = d128bid_fixed_rounded(neg, z, aboveHalf, guess - 33, rnd_mode, pfpsf);
     return true;
 }
 
 // s = ln v, for v at least 1: 192 fraction bits and a whole word.
-static void lnOfValue(Base2Float v, uint64_t s[4]) {
+static void lnOfValue(uint64_t s[4], Base2Float v) {
     // v = 2^(e - 1) (1 + f), f being the 192 bits after the first
     uint64_t f[3] = {(v.w[1] << 1) | (v.w[0] >> 63), (v.w[2] << 1) | (v.w[1] >> 63), (v.w[3] << 1) | (v.w[2] >> 63)};
     s[0] = s[1] = s[2] = s[3] = 0;
@@ -49,7 +49,7 @@ static void lnOfValue(Base2Float v, uint64_t s[4]) {
 
 // s = ln 2|x| for |x| = c 10^q at least 10^30, which is asinh |x| and acosh |x| but for 1/(4x^2),
 // below 2^-199.
-static void lnOfTwice(u128 c, int q, uint64_t s[4]) {
+static void lnOfTwice(uint64_t s[4], u128 c, int q) {
     uint64_t hi = (uint64_t)(c >> 64);
     int e = ((hi != 0) ? 64 + bitLen_u64(hi) : bitLen_u64((uint64_t)c)) - 1;
     u128 cf = (e == 0) ? 0 : c << (128 - e); // c = 2^e (1 + v)
@@ -77,7 +77,7 @@ static bool roundLog(BID_UINT128 *res, uint64_t s[4], bool halve, bool neg, _IDE
     int guess = (int)floor((double)(b - 193) * 0.30102999566398120);
     u128 z;
     bool aboveHalf;
-    if (!d128bid_fixed_decimal(s, 4, 192, &guess, window, &z, &aboveHalf)) return false;
+    if (!d128bid_fixed_decimal(&z, &aboveHalf, s, 4, 192, &guess, window)) return false;
     *res = d128bid_fixed_rounded(neg, z, aboveHalf, guess - 33, rnd_mode, pfpsf);
     return true;
 }
@@ -158,7 +158,7 @@ static bool expBased(BID_UINT128 *res, HyperbolicFunction fn, bool neg, u128 c, 
         uint64_t b = 0;
         for (int i = 0; i < 4; i++) b = subBorrow64(&o[i], b, o[i], FIXED_LN2[i]);
         o[4] -= b;
-        return expFixed(o, false, 0, false, neg, 74, rnd_mode, pfpsf, res);
+        return expFixed(res, o, false, 0, false, neg, 74, rnd_mode, pfpsf);
     }
     // (e^|x| -+ e^-|x|) / 2. The error of each is below 2^-185.4 of it: for the difference d and
     // the sum s, below 2^-185.4 s, so R = 184.4 - (s.e - d.e).
@@ -177,13 +177,13 @@ static bool lnBased(BID_UINT128 *res, HyperbolicFunction fn, bool neg, u128 c, i
     int sci = q + bid_digits(c) - 1;
     uint64_t s[4];
     if (sci >= 30) { // asinh or acosh: ln 2|x|
-        lnOfTwice(c, q, s);
+        lnOfTwice(s, c, q);
         return roundLog(res, s, false, neg, rnd_mode, pfpsf);
     }
     Base2Float x = decimalValue(c, q), one = W(of)(1);
     if ((fn != HYPERBOLIC_FUNCTION_ACOSH) && (x.e <= -16)) return nearZero(res, fn, neg, x, rnd_mode, pfpsf); // below 2^-16
     if (fn == HYPERBOLIC_FUNCTION_ASINH) {
-        lnOfValue(W(add)(x, W(sqrt)(W(add)(W(sqr)(x), one))), s); // ln(|x| + sqrt(x^2 + 1))
+        lnOfValue(s, W(add)(x, W(sqrt)(W(add)(W(sqr)(x), one)))); // ln(|x| + sqrt(x^2 + 1))
         return roundLog(res, s, false, neg, rnd_mode, pfpsf);
     }
     // |x - 1|, exactly when q is from -34 to 0
@@ -195,15 +195,15 @@ static bool lnBased(BID_UINT128 *res, HyperbolicFunction fn, bool neg, u128 c, i
         return roundValue(res, W(scale)(W(mul)(y, asinhOverX(half)), 1), 130, false, rnd_mode, pfpsf);
     }
     if (fn == HYPERBOLIC_FUNCTION_ACOSH) { // ln(1 + d + sqrt(d (d + 2))), d = x - 1
-        lnOfValue(W(add)(one, W(add)(less, W(sqrt)(W(mul)(less, W(add)(less, W(of)(2)))))), s);
+        lnOfValue(s, W(add)(one, W(add)(less, W(sqrt)(W(mul)(less, W(add)(less, W(of)(2)))))));
         return roundLog(res, s, false, false, rnd_mode, pfpsf);
     }
-    lnOfValue(W(div)(W(add)(one, x), less), s); // atanh: ln((1 + |x|) / (1 - |x|)) / 2
+    lnOfValue(s, W(div)(W(add)(one, x), less)); // atanh: ln((1 + |x|) / (1 - |x|)) / 2
     return roundLog(res, s, true, neg, rnd_mode, pfpsf);
 }
 
-bool d128bid_fixed_hyper(HyperbolicFunction fn, bool neg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
-                         BID_UINT128 *res) {
+bool d128bid_fixed_hyper(BID_UINT128 *res, HyperbolicFunction fn, bool neg, u128 c, int q, _IDEC_round rnd_mode,
+                         _IDEC_flags *pfpsf) {
     if ((fn == HYPERBOLIC_FUNCTION_SINH) || (fn == HYPERBOLIC_FUNCTION_COSH) || (fn == HYPERBOLIC_FUNCTION_TANH)) return expBased(res, fn, neg, c, q, rnd_mode, pfpsf);
     return lnBased(res, fn, neg, c, q, rnd_mode, pfpsf);
 }

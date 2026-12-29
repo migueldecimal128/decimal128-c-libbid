@@ -79,7 +79,7 @@ PRIM_ALWAYS_INLINE bool expCore(Fixed192 *yOut, int *kOut, uint64_t o[5], bool n
 
 // The same rounded, with the sign resultNeg and an error below 2^-window of a unit, times 10^n or, when less1, minus 1, rounded; with less1 the result is above 10^33.
 // False when undecided, or near the ends of the range.
-PRIM_ALWAYS_INLINE bool expFixed(uint64_t o[5], bool neg, int n, bool less1, bool resultNeg, int window, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+PRIM_ALWAYS_INLINE bool expFixed(BID_UINT128 *res, uint64_t o[5], bool neg, int n, bool less1, bool resultNeg, int window, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     Fixed192 y;
     int k;
     if (!expCore(&y, &k, o, neg)) return false;
@@ -160,7 +160,7 @@ PRIM_ALWAYS_INLINE void lnCore(uint64_t v[3], uint64_t s[4]) {
 
 // |ln(1 + d * 10^q)| or, when neg, |ln(1 - d * 10^q)|, as m / 2^(the return value), for
 // d * 10^q below 2^-16. The error is below 2^-187 of it.
-PRIM_ALWAYS_INLINE int lnNear1(u128 d, int q, bool neg, uint64_t m[4]) {
+PRIM_ALWAYS_INLINE int lnNear1(uint64_t m[4], u128 d, int q, bool neg) {
     uint64_t p[7];
     int sh = ofDecimal_u64Array(p, d, q), top = 6;
     while (p[top] == 0) top--;

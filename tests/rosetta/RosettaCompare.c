@@ -194,7 +194,7 @@ static Verdict cairo(const RosettaCase *tc, const ResultValue *observed,
 Verdict rcmp_reconcile(const RosettaCase *tc, const ResultValue *observed,
                        const ResultValue *expected, Context *ctx) {
     char observedFlags[8];
-    flags_exceptionLetters(ctx->flags, observedFlags);
+    flags_exceptionLetters(observedFlags, ctx->flags);
     switch (tc->source) {
     case SRC_DECTEST:
     case SRC_INTEL:

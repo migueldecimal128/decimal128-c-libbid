@@ -20,7 +20,7 @@ static bool roundValue(BID_UINT128 *res, Base2Float v, int e10, int window, bool
     int guess = (int)floor(((double)v.e - 1) * 0.30102999566398120);
     u128 z;
     bool aboveHalf;
-    if (!d128bid_fixed_decimal(m, 5, 320 - v.e, &guess, window, &z, &aboveHalf)) return false;
+    if (!d128bid_fixed_decimal(&z, &aboveHalf, m, 5, 320 - v.e, &guess, window)) return false;
     *res = d128bid_fixed_rounded(neg, z, aboveHalf, guess - 33 + e10, rnd_mode, pfpsf);
     return true;
 }
@@ -105,7 +105,7 @@ static bool roundWords(BID_UINT128 *res, Fixed192 m, int sh, int e10, int window
     int guess = (int)floor((double)(top - sh - 1) * 0.30102999566398120);
     u128 z;
     bool aboveHalf;
-    if (!d128bid_fixed_decimal(w, 6, sh + 192, &guess, window, &z, &aboveHalf)) return false;
+    if (!d128bid_fixed_decimal(&z, &aboveHalf, w, 6, sh + 192, &guess, window)) return false;
     *res = d128bid_fixed_rounded(neg, z, aboveHalf, guess - 33 + e10, rnd_mode, pfpsf);
     return true;
 }
@@ -175,7 +175,7 @@ static bool trigPiOfU64Array(BID_UINT128 *res, TrigPiFunction fn, bool neg, cons
 }
 
 // c mod 10^k, and whether c / 10^k, rounded down, is odd: k from 1 to 34, c below 10^34.
-static u128 fractionOfTen(u128 c, int k, bool *odd) {
+static u128 fractionOfTen(bool *odd, u128 c, int k) {
     uint64_t q0, q1, r0, r1; // c is below 10^34, so the quotient is below 2^120
     divRemPow10_recip128(&q0, &q1, &r0, &r1, (uint64_t)c, (uint64_t)(c >> 64), k);
     *odd = (q0 & 1) != 0;
@@ -222,7 +222,7 @@ static bool trigPiOfFraction(BID_UINT128 *res, TrigPiFunction fn, bool neg, cons
     return trigPiOfU64Array(res, fn, neg, o, 9, FIXED_P10_SHIFT[j] + 768 + a - bits, rel, rnd_mode, pfpsf);
 }
 
-bool d128bid_fixed_trig(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+bool d128bid_fixed_trig(BID_UINT128 *res, TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     // |x| / pi = c 10^q / pi = y / (2^512 10^k): y low by below X 2^-512 of a unit, below 2^128 last
     // places.
     u128 x = c;
@@ -244,7 +244,7 @@ bool d128bid_fixed_trig(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round r
     if (k == 0) {
         odd = (y[8] & 1) != 0;
     } else {
-        ri = fractionOfTen(yi, k, &odd);
+        ri = fractionOfTen(&odd, yi, k);
     }
     u128 ten = bid_ten(k);
     uint64_t n[10] = {y[0], y[1], y[2], y[3], y[4], y[5], y[6], y[7], (uint64_t)ri, (uint64_t)(ri >> 64)};
@@ -270,7 +270,7 @@ bool d128bid_fixed_trig(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round r
     return trigPiOfFraction(res, kn, neg, g, 1, k, rnd_mode, pfpsf);
 }
 
-bool d128bid_fixed_trig_near_zero(TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+bool d128bid_fixed_trig_near_zero(BID_UINT128 *res, TrigFunction fn, bool xneg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     // The series in x itself, each 4-word step within 2^-252 of it: R above 244, so the window
     // can be 130, as for the hyperbolic functions near 0. It must be that wide for a short x,
     // whose first terms can be exact in 34 digits: cos 1E-15 = 1 - 5E-31 + 4.2E-62.
@@ -406,8 +406,8 @@ static bool angleRound(BID_UINT128 *res, bool pi, bool neg, bool left, Fixed192 
     return roundWords(res, v, sh, e10, 56, neg, rnd_mode, pfpsf);
 }
 
-bool d128bid_fixed_angle(bool pi, bool neg, bool left, u128 yc, u128 xc, int q, int e10, _IDEC_round rnd_mode, _IDEC_flags *pfpsf,
-                     BID_UINT128 *res) {
+bool d128bid_fixed_angle(BID_UINT128 *res, bool pi, bool neg, bool left, u128 yc, u128 xc, int q, int e10, _IDEC_round rnd_mode,
+                     _IDEC_flags *pfpsf) {
     Fixed192 ym, xm;
     int ey, ex;
     decimalToBinary(&ym, &ey, yc, q);
@@ -432,7 +432,7 @@ static Fixed192 halfRootReciprocal(Fixed192 v) {
     return s;
 }
 
-bool d128bid_fixed_arc_sin_cos(bool acos, bool pi, bool neg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+bool d128bid_fixed_arc_sin_cos(BID_UINT128 *res, bool acos, bool pi, bool neg, u128 c, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     Fixed192 am, vm;
     int ea, ev;
     decimalToBinary(&am, &ea, c, q);
@@ -471,7 +471,7 @@ bool d128bid_fixed_arc_sin_cos(bool acos, bool pi, bool neg, u128 c, int q, _IDE
     return angleRound(res, pi, neg, false, am, ea, rm, er, 0, rnd_mode, pfpsf);
 }
 
-bool d128bid_fixed_arc_near_zero(bool asin, bool neg, u128 yc, u128 xc, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+bool d128bid_fixed_arc_near_zero(BID_UINT128 *res, bool asin, bool neg, u128 yc, u128 xc, int q, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     // As d128bid_fixed_trig_near_zero: the series in t = y/x itself, for a short t whose first terms can
     // be exact in 34 digits (asin 6E-16 = 6E-16 + 3.6E-47 + ...). t below 10^-3: 13 terms leave out
     // below t^28 < 2^-279 of it; each 4-word step is within 2^-252, so R is above 244 and the window

@@ -59,8 +59,8 @@ static BID_UINT128 trig(TrigFunction fn, BID_UINT128 x, _IDEC_round rnd_mode, _I
         return nudged(sign != 0, c, q, fn == TRIG_FUNCTION_TAN, rnd_mode, pfpsf);
     }
     BID_UINT128 r;
-    if ((q + n <= 38) && d128bid_fixed_trig(fn, sign != 0, c, q, rnd_mode, pfpsf, &r)) return r;
-    if ((q + n <= -3) && d128bid_fixed_trig_near_zero(fn, sign != 0, c, q, rnd_mode, pfpsf, &r)) return r;
+    if ((q + n <= 38) && d128bid_fixed_trig(&r, fn, sign != 0, c, q, rnd_mode, pfpsf)) return r;
+    if ((q + n <= -3) && d128bid_fixed_trig_near_zero(&r, fn, sign != 0, c, q, rnd_mode, pfpsf)) return r;
     return d128bid_base2FloatTrig(fn, sign != 0, c, q, rnd_mode, pfpsf);
 }
 
@@ -95,7 +95,7 @@ static bool quotient(u128 *zOut, int *eOut, u128 yc, int yq, u128 xc, int xq) {
     int ny = 0;
     for (u128 t = yc; t != 0; ny++) {
         uint64_t r;
-        t = bid_divPow10(t, 1, &r);
+        t = bid_divPow10(&r, t, 1);
         digits[ny] = (unsigned)r;
     }
     u128 z = 0, r = 0, limit = bid_ten(35);
@@ -143,8 +143,8 @@ static BID_UINT128 angle(bool neg, bool left, u128 yc, int yq, u128 xc, int xq, 
         bool exact = quotient(&z, &e, yc, yq, xc, xq);
         return quotientRounded(neg, z, e, exact, rnd_mode, pfpsf);
     }
-    if (d128bid_fixed_angle(false, neg, left, yc, xc, yq - xq, 0, rnd_mode, pfpsf, &r)) return r;
-    if (!left && (delta <= -3) && d128bid_fixed_arc_near_zero(false, neg, yc, xc, yq - xq, rnd_mode, pfpsf, &r)) return r;
+    if (d128bid_fixed_angle(&r, false, neg, left, yc, xc, yq - xq, 0, rnd_mode, pfpsf)) return r;
+    if (!left && (delta <= -3) && d128bid_fixed_arc_near_zero(&r, false, neg, yc, xc, yq - xq, rnd_mode, pfpsf)) return r;
     if (!left && (delta <= -19)) {
         // A y/x below 10^-18 that is exact in 36 digits leaves atan(y/x) = y/x (1 - (y/x)^2/3 + ...)
         // too near it for the fixed-point bound; it is y/x nudged down.
@@ -178,8 +178,8 @@ static BID_UINT128 arc(bool sine, BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_fla
         return nudged(neg, c, q, true, rnd_mode, pfpsf); // x + x^3/6
     }
     BID_UINT128 r;
-    if (d128bid_fixed_arc_sin_cos(!sine, false, neg, c, q, rnd_mode, pfpsf, &r)) return r;
-    if (sine && (sci <= -3) && d128bid_fixed_arc_near_zero(true, neg, c, 1, q, rnd_mode, pfpsf, &r)) return r;
+    if (d128bid_fixed_arc_sin_cos(&r, !sine, false, neg, c, q, rnd_mode, pfpsf)) return r;
+    if (sine && (sci <= -3) && d128bid_fixed_arc_near_zero(&r, true, neg, c, 1, q, rnd_mode, pfpsf)) return r;
     if (!sine) return d128bid_base2FloatAngle(ARC_FUNCTION_ACOS, false, neg, 0, 0, c, q, rnd_mode, pfpsf);
     return d128bid_base2FloatAngle(ARC_FUNCTION_ASIN, neg, false, c, q, 0, 0, rnd_mode, pfpsf);
 }
@@ -268,7 +268,7 @@ static BID_UINT128 hyper(HyperbolicFunction fn, BID_UINT128 x, _IDEC_round rnd_m
         return d128bid_wide_result(neg, powerOfTen128(33), 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
     }
     BID_UINT128 r;
-    if (d128bid_fixed_hyper(fn, neg, c, q, rnd_mode, pfpsf, &r)) return r;
+    if (d128bid_fixed_hyper(&r, fn, neg, c, q, rnd_mode, pfpsf)) return r;
     return d128bid_base2FloatHyperbolic(fn, neg, c, q, rnd_mode, pfpsf);
 }
 

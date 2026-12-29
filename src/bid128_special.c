@@ -61,11 +61,11 @@ PRIM_ALWAYS_INLINE bool atLeast(const Arg *a, unsigned n) {
 
 // |Gamma(x)| = 1/|x| - 0.577... for tiny x > 0, and + for x < 0. Decided by that only when
 // 1/|x| is, or is half way between, 34-digit numbers: c, without zeros, is a power of 2 or 5.
-static bool tinyGamma(const Arg *a, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BID_UINT128 *res) {
+static bool tinyGamma(BID_UINT128 *res, const Arg *a, _IDEC_round rnd_mode, _IDEC_flags *pfpsf) {
     u128 c = a->c, m = 1;
     int e = -a->q;
     for (uint64_t r;;) { // the zeros off c
-        u128 t = bid_divPow10(c, 1, &r);
+        u128 t = bid_divPow10(&r, c, 1);
         if (r != 0) break;
         c = t;
         e--;
@@ -76,7 +76,7 @@ static bool tinyGamma(const Arg *a, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BI
         if (m >= ten(34)) return false;
         m *= 5;
     }
-    for (u128 t; bid_divExact5(c, &t);) {
+    for (u128 t; bid_divExact5(&t, c);) {
         c = t;
         e--;
         m *= 2;
@@ -88,7 +88,7 @@ static bool tinyGamma(const Arg *a, _IDEC_round rnd_mode, _IDEC_flags *pfpsf, BI
         e--;
     }
     uint64_t lastDigit;
-    u128 z = bid_divPow10(m, 1, &lastDigit);
+    u128 z = bid_divPow10(&lastDigit, m, 1);
     unsigned last = (unsigned)lastDigit;
     if ((last != 0) && (last != 5)) return false;
     e++;
@@ -138,7 +138,7 @@ BID_UINT128 d128bid_tgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfp
     }
     if (a.sci > 3) return d128bid_wide_result(a.neg && !a.odd, powerOfTen128(33), a.neg ? -9000 : 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
     if (a.isInt) {
-        unsigned n = (a.q < 0) ? (unsigned)bid_divPow10Wide(a.c, (-a.q > 38) ? 38 : -a.q, &(bool){false})
+        unsigned n = (a.q < 0) ? (unsigned)bid_divPow10Wide(&(bool){false}, a.c, (-a.q > 38) ? 38 : -a.q)
                                : (unsigned)a.c * (unsigned)p10lo(a.q);
         if (n <= 37) { // (n - 1)! is exact
             u128 m = 1;
@@ -146,7 +146,7 @@ BID_UINT128 d128bid_tgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfp
             for (unsigned i = 2; i < n; i++) {
                 m *= i;
                 for (uint64_t r;;) {
-                    u128 t = bid_divPow10(m, 1, &r);
+                    u128 t = bid_divPow10(&r, m, 1);
                     if (r != 0) break;
                     m = t;
                     e++;
@@ -156,8 +156,8 @@ BID_UINT128 d128bid_tgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfp
             return bid_make((int64_t)m, (int64_t)(((uint64_t)(e + 6176) << 49) | (uint64_t)(m >> 64)));
         }
     }
-    if ((a.sci < -40) && tinyGamma(&a, rnd_mode, pfpsf, &res)) return res;
-    if (fastGamma(false, a.neg, a.c, a.q, a.sci, a.fracC, a.whole, a.up, a.odd, rnd_mode, pfpsf, &res)) return res;
+    if ((a.sci < -40) && tinyGamma(&res, &a, rnd_mode, pfpsf)) return res;
+    if (fastGamma(&res, false, a.neg, a.c, a.q, a.sci, a.fracC, a.whole, a.up, a.odd, rnd_mode, pfpsf)) return res;
     return d128bid_base2FloatGamma(false, a.neg, a.c, a.q, a.fracC, a.q, a.odd, rnd_mode, pfpsf);
 }
 
@@ -178,7 +178,7 @@ BID_UINT128 d128bid_lgamma(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfp
         if ((a.sci == 0) && atLeast(&a, 1) && !atLeast(&a, 3)) return whole(false, 0);
     }
     if (a.sci > 6141) return d128bid_wide_result(false, powerOfTen128(33), 9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
-    if (fastGamma(true, a.neg, a.c, a.q, a.sci, a.fracC, a.whole, a.up, a.odd, rnd_mode, pfpsf, &res)) return res;
+    if (fastGamma(&res, true, a.neg, a.c, a.q, a.sci, a.fracC, a.whole, a.up, a.odd, rnd_mode, pfpsf)) return res;
     return d128bid_base2FloatGamma(true, a.neg, a.c, a.q, a.fracC, a.q, a.odd, rnd_mode, pfpsf);
 }
 
@@ -196,7 +196,7 @@ BID_UINT128 d128bid_erf(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf)
     if ((a.sci > 0) || ((a.sci == 0) && atLeast(&a, 9))) {
         return d128bid_wide_result(a.neg, 10 * powerOfTen128(33) - 1, -34, RESIDUE_GT_HALF, rnd_mode, pfpsf);
     }
-    if (fastErf(false, a.neg, a.c, a.q, a.sci, rnd_mode, pfpsf, &res)) return res;
+    if (fastErf(&res, false, a.neg, a.c, a.q, a.sci, rnd_mode, pfpsf)) return res;
     return d128bid_base2FloatErf(false, a.neg, a.c, a.q, rnd_mode, pfpsf);
 }
 
@@ -217,6 +217,6 @@ BID_UINT128 d128bid_erfc(BID_UINT128 x, _IDEC_round rnd_mode, _IDEC_flags *pfpsf
     if ((a.sci > 2) || ((a.sci == 2) && !a.neg && atLeast(&a, 120))) { // below 10^-6250
         return d128bid_wide_result(false, powerOfTen128(33), -9000, RESIDUE_LT_HALF, rnd_mode, pfpsf);
     }
-    if (fastErf(true, a.neg, a.c, a.q, a.sci, rnd_mode, pfpsf, &res)) return res;
+    if (fastErf(&res, true, a.neg, a.c, a.q, a.sci, rnd_mode, pfpsf)) return res;
     return d128bid_base2FloatErf(true, a.neg, a.c, a.q, rnd_mode, pfpsf);
 }

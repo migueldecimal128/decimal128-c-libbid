@@ -130,7 +130,7 @@ BID_UINT128 d128bid_hypot(BID_UINT128 x, BID_UINT128 y, _IDEC_round rnd_mode, _I
         // Back to the exponent 10^low, or as near as 34 digits allow
         u128 z = pack_128_64x64(r[1], r[0]);
         for (uint64_t r; e < low;) {
-            u128 t = bid_divPow10(z, 1, &r);
+            u128 t = bid_divPow10(&r, z, 1);
             if (r != 0) break;
             z = t;
             e++;

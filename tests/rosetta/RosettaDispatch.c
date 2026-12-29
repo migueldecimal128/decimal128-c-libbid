@@ -74,7 +74,7 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     out.rule = rule_for(tc->canonicalOp, v, &out.ruleResult, &invalid);
     if (out.rule != RULE_NONE) {
         if (invalid) flags_set(&flags, EXC754_INVALID_OPERATION);
-        flags_exceptionLetters(&flags, out.ruleFlags);
+        flags_exceptionLetters(out.ruleFlags, &flags);
     }
     int m = rnd(ctx->round);
     _IDEC_flags f = 0;

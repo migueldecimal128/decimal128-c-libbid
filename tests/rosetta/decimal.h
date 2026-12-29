@@ -30,7 +30,7 @@ static inline Flags flags_make(void) { return (Flags){0}; }
 static inline void flags_set(Flags *f, Exception754 e) { f->bits |= 1u << e; }
 static inline bool flags_isSet(const Flags *f, Exception754 e) { return (f->bits >> e) & 1; }
 static inline Context context_make(Round r, Flags *f) { return (Context){r, f}; }
-int flags_exceptionLetters(const Flags *f, char *out); // in the order x u o z i
+int flags_exceptionLetters(char *out, const Flags *f); // in the order x u o z i
 
 #define impossible(msg) do { fprintf(stderr, "rosetta: %s\n", msg); abort(); } while (0)
 #define demand(msg, cond) do { if (!(cond)) impossible(msg); } while (0)

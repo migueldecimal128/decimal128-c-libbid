@@ -129,7 +129,7 @@ int main(int argc, char **argv) {
                 v = rcmp_reconcile(&tc, &r.observed, &r.expected, &ctx);
                 if (r.rule != RULE_NONE) {
                     char letters[RC_FLAGS];
-                    flags_exceptionLetters(&flags, letters);
+                    flags_exceptionLetters(letters, &flags);
                     bool ok = d128_bitwiseEQ(r.observed.dec, r.ruleResult) && strcmp(letters, r.ruleFlags) == 0;
                     differs = ok && !v.pass;
                     rule_counts[r.rule] += differs;

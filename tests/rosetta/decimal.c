@@ -12,7 +12,7 @@ static const uint64_t NEGATIVE = 1ull << 63;
 static const uint64_t INFINITY_HI = 0x7800000000000000;
 static const uint64_t QNAN_HI = 0x7c00000000000000, SNAN_HI = 0x7e00000000000000;
 
-int flags_exceptionLetters(const Flags *f, char *out) {
+int flags_exceptionLetters(char *out, const Flags *f) {
     static const struct { char letter; Exception754 e; } all[] = {
         {'x', EXC754_INEXACT}, {'u', EXC754_UNDERFLOW}, {'o', EXC754_OVERFLOW},
         {'z', EXC754_DIVISION_BY_ZERO}, {'i', EXC754_INVALID_OPERATION}};

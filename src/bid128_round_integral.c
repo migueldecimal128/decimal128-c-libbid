@@ -17,7 +17,7 @@ PRIM_NOINLINE static BID_UINT128 integralGeneral(BID_UINT128 x, Round round, boo
     }
     uint64_t sign = x.w[BID_HIGH_128W] & (uint64_t)BID_SIGN;
     bool inexact;
-    bid_u128 q = bid_dropDigits(bid_coeff(x), -expon, sign != 0, round, &inexact);
+    bid_u128 q = bid_dropDigits(&inexact, bid_coeff(x), -expon, sign != 0, round);
     *pfpsf |= (signalInexact && inexact) ? BID_INEXACT : 0;
     return bid_pack(sign, 6176, q);
 }
